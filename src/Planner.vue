@@ -18,6 +18,8 @@ import {
   state,
   basket,
   basketId,
+  isChecked,
+  setChecked,
   tab,
   dialog,
   open,
@@ -55,12 +57,10 @@ const items = computed(() =>
   basket.value ? shopping(basket.value, state.value.recipes) : [],
 );
 const checkedCount = computed(
-  () => items.value.filter((i) => basket.value.checked.includes(i.key)).length,
+  () => items.value.filter((i) => isChecked(i.key)).length,
 );
 const list = computed(() =>
-  items.value
-    .map((i) => (basket.value.checked.includes(i.key) ? "☑ " : "☐ ") + i.text)
-    .join("\n"),
+  items.value.map((i) => (isChecked(i.key) ? "☑ " : "☐ ") + i.text).join("\n"),
 );
 const manual = ref(false);
 const shareable = !!navigator.share;
@@ -184,13 +184,10 @@ function date(d: string) {
         <label class="line" v-for="i in items" :key="i.key"
           ><Checkbox
             binary
-            :model-value="basket.checked.includes(i.key)"
-            :disabled="busy"
-            @update:model-value="
-              send('check', { basket: basket.id, key: i.key, checked: $event })
-            "
+            :model-value="isChecked(i.key)"
+            @update:model-value="setChecked(i.key, $event)"
           />
-          <span :class="{ checked: basket.checked.includes(i.key) }">{{
+          <span :class="{ checked: isChecked(i.key) }">{{
             i.text
           }}</span></label
         >

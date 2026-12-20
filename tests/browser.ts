@@ -454,6 +454,8 @@ try {
     await field("Quantité", "100");
     await field("Unité", "g");
     await field("Ingrédient", "farine");
+    await click("Ajouter un ingrédient");
+    await page.getByLabel("Ingrédient", { exact: true }).last().fill("Sel");
     await click("Enregistrer la recette");
     await page.getByRole("searchbox").fill("galette");
     await page.locator("article img").waitFor();
@@ -464,8 +466,54 @@ try {
     await click("Retirer une personne");
     await page.getByText("2 pers.", { exact: true }).waitFor();
     await click("Voir la liste de courses");
-    await page.getByText("100 g farine").click();
-    await page.getByText("1 / 1 articles cochés").waitFor();
+    // Hold the first write while another item is checked and the first is undone.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const changeUrl = "**/rest/v1/rpc/meal_change";
+    await page.route(
+      changeUrl,
+      async (route) => {
+        await gate;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const flour = page.getByText("100 g farine");
+    const firstWrite = page.waitForRequest(changeUrl);
+    await flour.click();
+    await firstWrite;
+    const salt = page.getByRole("checkbox", { name: "Sel" });
+    assert(await salt.isEnabled());
+    await page.getByText("Sel", { exact: true }).click();
+    await page.getByText("2 / 2 articles cochés").waitFor();
+    await flour.click();
+    await page.getByText("1 / 2 articles cochés").waitFor();
+    const undone = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/rpc/meal_change") &&
+        response.request().postDataJSON().args.checked === false,
+    );
+    release();
+    assert((await undone).ok());
+    assert(await salt.isChecked());
+    assert(
+      !(await page.getByRole("checkbox", { name: "100 g farine" }).isChecked()),
+    );
+    await page.route(
+      changeUrl,
+      (route) =>
+        route.fulfill({
+          status: 400,
+          json: { code: "P0001", message: "Article invalide" },
+        }),
+      { times: 1 },
+    );
+    await page.getByText("Sel", { exact: true }).click();
+    await page.locator(".p-toast").getByText("Article invalide").waitFor();
+    assert(await salt.isChecked());
+    await page.getByText("1 / 2 articles cochés").waitFor();
     await navigate("Paniers");
     await click("Retirer");
     await page

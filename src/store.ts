@@ -36,6 +36,36 @@ export function authorized() {
   open("Connexion");
   return false;
 }
+const pendingChecks = ref(new Map<string, boolean>());
+const checkId = (id: string, key: string) => id + ":" + key;
+
+export function isChecked(key: string) {
+  const { id, checked } = basket.value;
+  return pendingChecks.value.get(checkId(id, key)) ?? checked.includes(key);
+}
+
+// Keep only the latest intent per item while its previous write is in flight.
+export async function setChecked(key: string, checked: boolean) {
+  const id = basket.value.id;
+  const item = checkId(id, key);
+  const pending = pendingChecks.value;
+  const saving = pending.has(item);
+  pending.set(item, checked);
+  if (saving) return;
+  error.value = "";
+  try {
+    while (pending.has(item)) {
+      const desired = pending.get(item);
+      await change("check", { basket: id, key, checked: desired });
+      if (pending.get(item) === desired) break;
+    }
+  } catch (e) {
+    if (pending.has(item)) report(e);
+  } finally {
+    pending.delete(item);
+  }
+}
+
 const sync = cookbookSync(
   (data) => {
     state.value = data;
@@ -45,6 +75,7 @@ const sync = cookbookSync(
 let authChange = false;
 async function switchUser(uid: string) {
   if (sync.user !== uid) {
+    pendingChecks.value.clear();
     sync.connect(uid);
     state.value = empty();
     recipeId.value = "";
