@@ -12,7 +12,7 @@ export default defineConfig({
         short_name: "Meal Buddy",
         description: "Recettes, menus et listes de courses en famille",
         lang: "fr",
-        theme_color: "#df582e",
+        theme_color: "#ffffff",
         background_color: "#faf9f5",
         display: "standalone",
         start_url: "/",

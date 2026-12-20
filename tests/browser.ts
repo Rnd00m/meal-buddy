@@ -244,6 +244,25 @@ try {
     await swipe(250, 410, -160);
     await swipe(60, 410, 160);
     await checkSettled("Recettes", "Les recettes");
+    await session.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { top: 47, bottom: 34 },
+    });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    assert.equal((await page.locator(".tools").boundingBox())!.y, 47);
+    assert.deepEqual(
+      await page.evaluate(() =>
+        ["::before", "::after"].map((pseudo) => {
+          const style = getComputedStyle(document.body, pseudo);
+          return [style.height, style.backgroundColor];
+        }),
+      ),
+      [
+        ["47px", "rgb(255, 255, 255)"],
+        ["34px", "rgb(250, 249, 245)"],
+      ],
+    );
+    await session.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await session.detach();
     await page.setViewportSize({ width: 1120, height: 900 });
     await click("Connexion");
@@ -561,6 +580,8 @@ try {
       await page.request.get(new URL("/manifest.webmanifest", page.url()).href)
     ).json();
     assert.equal(manifest.display, "standalone");
+    assert.equal(manifest.theme_color, "#ffffff");
+    assert.equal(manifest.background_color, "#faf9f5");
     for (const icon of manifest.icons) {
       const file = await page.request.get(new URL(icon.src, page.url()).href);
       assert(file.ok());

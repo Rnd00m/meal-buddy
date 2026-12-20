@@ -4,7 +4,10 @@
     sans-serif;
   color: var(--p-text-color);
   --control-height: 44px;
+  --header-background: #fff;
   --page-background: #faf9f5;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--page-background);
   --green: var(--p-text-hover-color);
   --orange: var(--p-primary-color);
@@ -18,6 +21,28 @@ h1,
 h3,
 p {
   margin: 0;
+}
+body {
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom)
+    env(safe-area-inset-left, 0px);
+}
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset-inline: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+body::before {
+  top: 0;
+  height: var(--safe-top);
+  background: var(--header-background);
+}
+body::after {
+  bottom: 0;
+  height: var(--safe-bottom);
+  background: var(--page-background);
 }
 button,
 input,
@@ -52,22 +77,23 @@ svg {
 }
 .pages {
   --page-padding: clamp(12px, 4.5vw, 24px);
-  --menu-offset: 0px;
-  min-height: 100dvh;
+  --menu-offset: var(--safe-top);
+  min-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
 }
 @media (width > 760px) {
   .pages {
-    --menu-offset: 83px;
+    --menu-height: 83px;
+    --menu-offset: calc(var(--safe-top) + var(--menu-height));
   }
   .pages > header {
     position: sticky;
-    top: 0;
+    top: var(--safe-top);
     z-index: 2;
-    height: var(--menu-offset);
+    height: var(--menu-height);
   }
 }
 header {
-  background: white;
+  background: var(--header-background);
   border-bottom: 1px solid var(--line);
 }
 .bar,
@@ -197,7 +223,9 @@ body .p-button:not(.p-button-icon-only, .p-button-text) {
   overflow-anchor: none;
 }
 .recipe-results.pinned {
-  min-height: calc(100dvh - var(--menu-offset) - var(--page-padding));
+  min-height: calc(
+    100dvh - var(--menu-offset) - var(--page-padding) - var(--safe-bottom)
+  );
 }
 .tools {
   position: sticky;
