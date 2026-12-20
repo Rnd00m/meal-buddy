@@ -32,8 +32,9 @@ const tab = defineModel<string>({ required: true });
 .p-tab {
   flex: 1;
   justify-content: center;
+  padding-block: 10px;
 }
 .p-tabpanels {
-  padding: 1rem 0 0;
+  padding: 12px 0 0;
 }
 </style>

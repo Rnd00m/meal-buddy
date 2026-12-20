@@ -149,7 +149,12 @@ try {
     assert((await addButton.boundingBox())!.width <= 48);
     assert(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth));
     const session = await page.context().newCDPSession(page);
-    const swipe = async (x: number, y: number, dx: number, dy = 0) => {
+    const swipe = async (
+      x: number,
+      y: number,
+      dx: number,
+      preview?: string,
+    ) => {
       await session.send("Input.dispatchTouchEvent", {
         type: "touchStart",
         touchPoints: [{ x, y }],
@@ -157,8 +162,19 @@ try {
       for (let i = 1; i <= 5; i++)
         await session.send("Input.dispatchTouchEvent", {
           type: "touchMove",
-          touchPoints: [{ x: x + (dx * i) / 5, y: y + (dy * i) / 5 }],
+          touchPoints: [{ x: x + (dx * i) / 5, y }],
         });
+      if (preview) {
+        const neighbor = page.locator(".page-preview h1");
+        await neighbor.waitFor();
+        assert.equal(await neighbor.textContent(), preview);
+        const track = await page.locator(".page-track").boundingBox();
+        assert(
+          track &&
+            Math.sign(track.x) === Math.sign(dx) &&
+            Math.abs(track.x) < track.width,
+        );
+      }
       await session.send("Input.dispatchTouchEvent", {
         type: "touchEnd",
         touchPoints: [],
@@ -175,13 +191,17 @@ try {
     const filters = await page.locator(".filters").boundingBox();
     await swipe(250, filters!.y + 16, -160);
     await selectedPage("Recettes");
-    await swipe(250, 410, -160);
+    await swipe(250, 410, -42, "Mes paniers");
+    await page.locator(".page-preview").waitFor({ state: "detached" });
+    await selectedPage("Recettes");
+    assert.equal((await page.locator(".page-track").boundingBox())!.x, 0);
+    await swipe(250, 410, -160, "Mes paniers");
     await selectedPage("Paniers");
     await checkMobileBasketButton();
-    await swipe(250, 410, -160);
+    await swipe(250, 410, -160, "Liste de courses");
     await selectedPage("Courses");
     await checkMobileBasketButton();
-    await swipe(60, 410, 160);
+    await swipe(60, 410, 160, "Mes paniers");
     await selectedPage("Paniers");
     await swipe(60, 410, 160);
     await selectedPage("Recettes");

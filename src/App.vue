@@ -355,9 +355,12 @@ window.addEventListener("hashchange", handleInvite);
         </div>
       </div>
     </section>
-    <template #planner><Planner @replace="startReplacement" /></template>
+    <template #planner="{ page }"
+      ><Planner :page="page" @replace="startReplacement"
+    /></template>
   </PageTabs>
   <Modal
+    :class="{ 'creation-dialog': dialog === 'Ajouter une recette' }"
     modal
     :visible="!!dialog && dialog !== 'Nouveau panier'"
     :header="dialog === 'Recette' ? current?.title : dialog"

@@ -51,7 +51,8 @@ svg {
   stroke-width: 1.9;
 }
 .wrap {
-  width: min(1190px, 91%);
+  --page-gutter: 4.5%;
+  width: min(1190px, 100% - 2 * var(--page-gutter));
   margin: auto;
 }
 header {
@@ -109,9 +110,6 @@ header {
 .pages {
   min-height: 100dvh;
 }
-.pages main.wrap {
-  margin-block: 0;
-}
 .page-nav.p-tablist,
 .page-nav .p-tablist-content {
   border: none;
@@ -135,8 +133,11 @@ header {
   background: #e8f1e9;
   color: var(--green);
 }
+.page-track .wrap {
+  padding-top: var(--page-gutter);
+}
 section {
-  padding: 52px 0 80px;
+  padding-bottom: 80px;
 }
 .spread,
 .tools {
@@ -180,7 +181,7 @@ body .p-button:not(.p-button-icon-only, .p-button-text) {
   gap: 9px;
 }
 .recipe-results {
-  margin-top: 24px;
+  margin-top: 6px;
   /* Reserve the full viewport before results change, even with the keyboard open. */
   min-height: 100vh;
   min-height: 100lvh;
@@ -414,6 +415,12 @@ body .line .p-button-text {
   width: min(760px, calc(100vw - 24px));
   overflow-wrap: anywhere;
 }
+.creation-dialog .p-dialog-header {
+  padding-bottom: 10px;
+}
+.creation-dialog .p-dialog-content {
+  padding-top: 0;
+}
 .p-dialog-content {
   line-height: 1.45;
 }
@@ -430,7 +437,7 @@ body .line .p-button-text {
 }
 .panel {
   max-width: 720px;
-  margin: 32px auto;
+  margin: 16px auto 32px;
   padding: 24px;
 }
 .line {
@@ -463,7 +470,7 @@ body .line .p-button-text {
   align-items: center;
   text-align: center;
   max-width: 480px;
-  margin: 70px auto;
+  margin: 24px auto 70px;
 }
 .p-toast-message,
 .p-confirmdialog-message {
@@ -524,14 +531,11 @@ body .line .p-button-text {
     width: 16px;
     height: 16px;
   }
-  section {
-    padding-top: 28px;
-  }
   .search input {
     font-size: 16px;
   }
   .recipe-results {
-    margin-top: 10px;
+    margin-top: 0;
   }
   .tools {
     margin-bottom: 10px;
@@ -561,6 +565,7 @@ body .line .p-button-text {
     height: 23px;
   }
   .panel {
+    margin-top: 10px;
     padding: 16px;
   }
   .row {
@@ -576,8 +581,13 @@ body .line .p-button-text {
     padding-inline: 6px;
   }
 
+  .creation-dialog .p-dialog-header {
+    padding: 15px 15px 8px;
+  }
   .p-dialog-content {
-    padding: 15px !important;
+    padding-inline: 15px !important;
+    padding-bottom: 15px !important;
+    padding-top: 15px;
   }
 }
 

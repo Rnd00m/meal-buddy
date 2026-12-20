@@ -29,6 +29,7 @@ import { shopping, type Meal, type Basket } from "../shared/model";
 import ServingPicker from "./ServingPicker.vue";
 import { menuTitle } from "./menu";
 
+defineProps<{ page: string }>();
 const title = ref("");
 const defaultServings = ref<number>();
 const confirm = useConfirm();
@@ -106,9 +107,9 @@ function date(d: string) {
 }
 </script>
 <template>
-  <section v-if="tab !== 'Recettes'">
+  <section>
     <div class="row spread intro">
-      <h1>{{ tab === "Paniers" ? "Mes paniers" : "Liste de courses" }}</h1>
+      <h1>{{ page === "Paniers" ? "Mes paniers" : "Liste de courses" }}</h1>
       <PButton class="page-add" aria-label="Nouveau panier" @click="create"
         ><Plus /><span>Nouveau panier</span></PButton
       >
@@ -133,7 +134,7 @@ function date(d: string) {
           manual = false;
         "
       />
-      <template v-if="tab === 'Paniers'">
+      <template v-if="page === 'Paniers'">
         <div v-for="m in basket.meals" :key="m.id" class="line meal">
           <div class="meal-info">
             <small v-if="m.date || m.slot">
@@ -212,6 +213,7 @@ function date(d: string) {
     </div>
   </section>
   <Modal
+    class="creation-dialog"
     modal
     :visible="dialog === 'Nouveau panier'"
     header="Nouveau panier"
