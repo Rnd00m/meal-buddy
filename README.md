@@ -1,0 +1,194 @@
+<h1 align="center">
+  <img src="./docs/meal-buddy.png" alt="Meal Buddy" width="317">
+</h1>
+
+<p align="center">
+  <strong>A shared recipe book, meal planner and shopping list for your household.</strong>
+</p>
+
+<p align="center">
+  <strong>Vue 3</strong> · <strong>TypeScript</strong> · <strong>PrimeVue</strong> · <strong>Node.js</strong> · <strong>Express</strong> · <strong>SQLite</strong>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#plan-your-first-menu">First menu</a> ·
+  <a href="#testing">Testing</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#project-structure">Project structure</a>
+</p>
+
+Meal Buddy helps you decide what to cook and how much to buy. Save a recipe once, choose how many people will eat each meal, then check off groceries from your phone. You can use a private cookbook or share one with your family.
+
+For example, a recipe that calls for 200 g of flour for two people needs 400 g for four. If another meal needs 100 g, the shopping list shows a single **500 g** entry.
+
+The interface is in French. This guide uses the labels you will see on screen.
+
+## Technology stack
+
+| Area | Technologies | Role |
+| --- | --- | --- |
+| Frontend | **Vue 3**, **TypeScript**, Vite 8 | Reactive components, shared types and production builds |
+| Interface | **PrimeVue 5**, Aura, Lucide | Forms, dialogs, notifications and icons with a custom orange and green theme |
+| Backend | **Node.js 24**, **Express 5**, tsx | Serves the application and its JSON API from one process |
+| Storage | **SQLite** via `node:sqlite` | Stores accounts, sessions, invitations, cookbooks and baskets in a local file |
+| Validation and import | Zod, parse5, ipaddr.js | Validates requests and extracts structured recipe data from public HTTPS pages |
+| Development and testing | **pnpm**, vue-tsc, Node.js test runner, **Playwright** | Reproducible installs, type checking, API tests and Chromium journeys |
+
+The [package manifest](./package.json) defines the scripts and pins pnpm. The [lockfile](./pnpm-lock.yaml) records the resolved dependency versions.
+
+## Quick start
+
+Run the following commands from the project root in a Bash shell on Linux or Ubuntu under WSL. You need Node.js 24 and pnpm 12.30.1. No separate database server is required. See [PrimeUI license](#primeui-license) to configure your key.
+
+### 1. Prepare Node.js and pnpm
+
+If you use nvm, it reads the Node.js version from [`.nvmrc`](./.nvmrc).
+
+```bash
+nvm install
+nvm use
+corepack enable pnpm
+node --version
+pnpm --version
+```
+
+If Node.js 24 and the pinned pnpm version are already available, skip this step.
+
+### 2. Install and start
+
+```bash
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). The home page shows six sample recipes. A new account starts with an empty private cookbook.
+
+Express runs Vite in development mode and serves the API under `/api`. Leave the terminal open while using the app. Vue changes reload automatically. Restart `pnpm dev` after changing the server code. Press **Ctrl+C** to stop the server.
+
+## Plan your first menu
+
+1. **Create an account.** Select **Connexion** → **Créer un compte**. Enter a nickname, email address and password. The live checklist requires at least 12 characters, an uppercase letter, a lowercase letter, a digit and a special character.
+2. **Save a recipe.** Select **Ajouter une recette**. Enter the ingredients, base servings and instructions, or paste a recipe URL and select **Importer**. Review the quantities and units before saving.
+3. **Create a menu.** Open **Paniers** → **Nouveau panier**. The suggested title uses the current ISO week number. Choose an optional default serving count. If you skip this step, adding your first meal creates a basket automatically.
+4. **Choose meals.** Search by recipe or ingredient, filter by category or favorites, then adjust servings with **−** and **+**. Use the separate add button on the card. A basket icon indicates that the recipe is already in the selected basket.
+5. **Adjust the plan.** Change servings directly in **Paniers**. **Remplacer** opens the recipe search and keeps the original meal until you choose a replacement. Each recipe can appear once per basket.
+6. **Shop.** Open **Courses** to check off items. Meal changes recalculate quantities and reset check marks. Use the device share menu when available, or copy the list into Google Keep. Interactive checkboxes stay in Meal Buddy.
+
+### How imports and quantities work
+
+- **Recipe import** reads `Recipe` data embedded as JSON-LD. Compatible pages include recipes on Marmiton and Jow. Pages that block requests or generate their data with JavaScript may require manual entry. Images remain on their original hosts.
+- **Shopping lists** combine matching ingredient names and units, ignoring case. The app converts kilograms to grams and liters or centiliters to milliliters. Ingredients without a quantity remain on the list. Review spelling and units when importing from different sites.
+- **Deletion** has two scopes. Deleting a basket removes its meals and checklist but keeps the recipes. Deleting a recipe removes it from every basket in the current cookbook. Remaining shopping items keep their check marks.
+
+## Share a cookbook
+
+Open your account menu and choose **Créer une famille**. Your cookbook and baskets become the shared family space. Enter a member’s email and select **Créer un lien d’invitation**. Send the link privately. Meal Buddy does not send email.
+
+The recipient opens the link, signs in or registers with the invited address, then selects **Accepter l’invitation**. Links expire after seven days and can be used once. Members share recipes, baskets and shopping progress. Favorites are personal, and recipe details show who marked them.
+
+An account can belong to one family at a time. Invited members regain their private cookbook when they leave. Recipes they added to the family stay there. An open, visible page refreshes every 15 seconds. Concurrent edits to the same item keep the last save.
+
+**Try it locally** by opening the invitation in a private browser window with a second account. A localhost link works on the same machine. Sharing across devices requires a common reachable URL.
+
+## Testing
+
+### Unit and API tests
+
+```bash
+pnpm test
+```
+
+This runs the `tests/*.test.ts` files. It covers recipe extraction, quantity calculations, ISO week numbering, account validation, family access, duplicate meals and deletion. The API tests start their own server on port **5198** with an in-memory database.
+
+### Browser tests
+
+Install the Chromium headless shell once. On Linux or WSL, the first command may request administrator privileges to install system libraries.
+
+```bash
+pnpm exec playwright install --with-deps chromium --only-shell
+```
+
+Rebuild the client before each browser test run so Chromium exercises your latest changes.
+
+```bash
+pnpm build
+pnpm test:browser
+```
+
+The browser test starts a production-mode server on port **5197** with an in-memory database. It checks desktop and mobile layouts, registration, recipe editing controls, baskets, shopping and deletion. Neither test suite needs a running development server or modifies your local cookbook.
+
+### Other useful commands
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm exec vue-tsc --noEmit` | Check TypeScript and Vue templates without building |
+| `pnpm build` | Run type checks and build the frontend into `dist/` |
+| `pnpm exec prettier --check src server shared tests` | Check source and test formatting |
+| `pnpm test && pnpm build && pnpm test:browser` | Run all checks and browser tests after installing Chromium |
+
+## Configuration
+
+### PrimeUI license
+
+Copy `.env.example` to `.env.local` in the project root if the local file does not exist. Paste your [PrimeUI license key](https://blog.primeui.dev/blog/setting-up-a-primeui-license-key/#primevue) after the equals sign.
+
+```dotenv
+VITE_PRIMEUI_LICENSE_KEY=
+```
+
+Restart `pnpm dev` after changing the key. For production, set the variable before running `pnpm build` and deploy the rebuilt files. Git ignores `.env.local`, but Vite embeds this value in the browser bundle. Only use the license key intended for the PrimeVue client. Keep server secrets out of `VITE_` variables.
+
+### Server settings
+
+Set environment variables in the shell that starts the server.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `5173` | HTTP port on `127.0.0.1` |
+| `DB_FILE` | `~/.meal-buddy.sqlite` | SQLite file in the current user's home directory |
+| `NODE_ENV` | Unset in development | `pnpm start` sets it to `production` and serves `dist/` |
+
+For a disposable session, stop any running development server, run the following command and open [http://localhost:5180](http://localhost:5180). All data from this session disappears when the process stops.
+
+```bash
+PORT=5180 DB_FILE=:memory: pnpm dev
+```
+
+To back up the default database, stop the server and copy `$HOME/.meal-buddy.sqlite` to a private location. Under WSL, the file is in your Linux home directory. For a custom path, create the parent directory first and keep it outside the web root.
+
+### Production mode
+
+```bash
+pnpm build
+pnpm start
+```
+
+The server listens on the loopback interface. For access from other devices, put it behind an HTTPS reverse proxy. Production session cookies use the `Secure` flag. Keep the database on persistent storage and restrict file access.
+
+The current design targets a small household with one server process. Each cookbook is stored as a JSON document in SQLite. Email ownership verification and password recovery are not implemented. Before public deployment, review proxy rate limits and outbound network access for recipe imports.
+
+## Project structure
+
+| Path | Contents |
+| --- | --- |
+| [`src/`](./src/) | Vue views and reusable controls for accounts, recipes, meal planning and shopping |
+| [`src/store.ts`](./src/store.ts) | Shared reactive state, API calls and synchronization |
+| [`src/theme.ts`](./src/theme.ts) | PrimeVue theme and color palette |
+| [`server/index.ts`](./server/index.ts) | Express routes, authentication, SQLite initialization and persistence |
+| [`server/import.ts`](./server/import.ts) | Remote page retrieval and recipe parsing |
+| [`shared/`](./shared/) | Common data types, validation rules and quantity calculations |
+| [`tests/`](./tests/) | Unit, API integration and browser tests |
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| `node:sqlite` cannot be loaded | Run `node --version` in the same terminal. Use `nvm use` to select Node.js 24. |
+| `pnpm` is missing | Run `corepack enable pnpm` after switching Node.js versions. |
+| The server reports `EADDRINUSE` | Stop the other process or set a different `PORT`. Tests use fixed ports 5197 and 5198. |
+| Vite reports a WebSocket conflict on port 24678 | Stop the other `pnpm dev` process. Changing `PORT` only moves the HTTP server. |
+| Chromium cannot launch | Run the Playwright installation command in the same Linux or WSL environment that runs the tests. |
+| Browser tests show an old interface | Run `pnpm build` again before `pnpm test:browser`. |
+| Your recipes appear to be missing | Check the signed-in account, family membership and `DB_FILE` used by the running server. |
+

@@ -1,0 +1,30 @@
+import { createApp } from "vue";
+import PrimeVue from "primevue/config";
+import { mealBuddyTheme } from "./theme";
+import ToastService from "primevue/toastservice";
+import ConfirmationService from "primevue/confirmationservice";
+import Button from "primevue/button";
+import Dialog from "primevue/dialog";
+import "@fontsource-variable/dm-sans";
+import "@fontsource/fraunces/600.css";
+import "./style.css";
+import App from "./App.vue";
+createApp(App)
+  .use(PrimeVue, {
+    license: import.meta.env.VITE_PRIMEUI_LICENSE_KEY?.trim() || undefined,
+    locale: {
+      emptyMessage: "Aucune option disponible",
+      emptyFilterMessage: "Aucun résultat",
+      aria: {
+        close: "Fermer",
+        showPassword: "Afficher le mot de passe",
+        hidePassword: "Masquer le mot de passe",
+      },
+    },
+    theme: { preset: mealBuddyTheme, options: { darkModeSelector: false } },
+  })
+  .use(ToastService)
+  .use(ConfirmationService)
+  .component("PButton", Button)
+  .component("Modal", Dialog)
+  .mount("#app");

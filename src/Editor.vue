@@ -1,0 +1,149 @@
+<script setup lang="ts">
+import InputText from "primevue/inputtext";
+import InputNumber from "primevue/inputnumber";
+import Select from "primevue/select";
+import Textarea from "primevue/textarea";
+import { ref } from "vue";
+import { Trash2, Plus, Link2 } from "@lucide/vue";
+import { useNotifications } from "./notifications";
+import { current, send, busy, open } from "./store";
+import type { Recipe } from "../shared/model";
+const notify = useNotifications();
+const blank = () => ({ qty: null, unit: "", name: "" });
+const url = ref("");
+const draft = ref<Recipe>(
+  current.value
+    ? JSON.parse(JSON.stringify(current.value))
+    : {
+        title: "",
+        minutes: 20,
+        category: "Plat",
+        image: "",
+        servings: 2,
+        steps: "",
+        ingredients: [blank()],
+      },
+);
+function load() {
+  send<Recipe>("import", { url: url.value }, (r) => {
+    draft.value = r;
+    if (!r.ingredients.length) r.ingredients.push(blank());
+  });
+}
+function save() {
+  send(
+    "save",
+    {
+      id: current.value?.id,
+      recipe: {
+        ...draft.value,
+        ingredients: draft.value.ingredients.map((i) => ({
+          ...i,
+          qty: i.qty || null,
+        })),
+      },
+    },
+    () => {
+      open("");
+      notify.success("Recette enregistrée · " + draft.value.title);
+    },
+  );
+}
+</script>
+<template>
+  <form v-if="!current" class="row" @submit.prevent="load">
+    <InputText
+      v-model="url"
+      type="url"
+      required
+      placeholder="Lien Marmiton, Jow…"
+      aria-label="Lien de recette"
+    /><PButton type="submit" :loading="busy"><Link2 />Importer</PButton>
+  </form>
+  <form @submit.prevent="save">
+    <label>Nom de la recette<InputText required v-model="draft.title" /></label>
+    <label
+      >Photo (URL HTTPS facultative)<InputText
+        v-model="draft.image"
+        type="url"
+        pattern="https://.*"
+    /></label>
+    <div class="recipe-fields">
+      <div class="field">
+        <span id="category-label">Catégorie</span>
+        <Select
+          v-model="draft.category"
+          aria-labelledby="category-label"
+          :options="[
+            'Entrée',
+            'Plat',
+            'Dessert',
+            'Petit-déjeuner',
+            'Boisson',
+            'Autre',
+          ]"
+        />
+      </div>
+      <label
+        >Minutes<InputNumber
+          required
+          v-model="draft.minutes"
+          :min="0"
+          :max="10000"
+          :use-grouping="false"
+      /></label>
+      <label
+        >Personnes<InputNumber
+          required
+          v-model="draft.servings"
+          :min="1"
+          :max="999"
+      /></label>
+    </div>
+    <strong>Ingrédients</strong>
+    <div
+      class="ingredient"
+      v-for="(i, index) in draft.ingredients"
+      :key="index"
+    >
+      <InputNumber
+        v-model="i.qty"
+        aria-label="Quantité"
+        locale="fr-FR"
+        :min="0.001"
+        :max-fraction-digits="6"
+        :use-grouping="false"
+        placeholder="Qté"
+      />
+      <InputText
+        aria-label="Unité"
+        v-model="i.unit"
+        placeholder="Unité"
+      /><InputText
+        aria-label="Ingrédient"
+        v-model="i.name"
+        required
+        placeholder="Ingrédient"
+      /><PButton
+        variant="text"
+        type="button"
+        :disabled="draft.ingredients.length === 1"
+        aria-label="Retirer"
+        @click="draft.ingredients.splice(index, 1)"
+      >
+        <Trash2 />
+      </PButton>
+    </div>
+    <PButton
+      variant="text"
+      type="button"
+      @click="draft.ingredients.push(blank())"
+    >
+      <Plus /> Ajouter un ingrédient
+    </PButton>
+    <label
+      >Préparation<Textarea rows="5" v-model="draft.steps"></Textarea>
+    </label>
+    <PButton type="submit" :disabled="busy">Enregistrer la recette</PButton>
+  </form>
+</template>

@@ -1,0 +1,424 @@
+<script setup lang="ts">
+import Toast from "primevue/toast";
+import ConfirmDialog from "primevue/confirmdialog";
+import { useConfirm } from "primevue/useconfirm";
+import IconField from "primevue/iconfield";
+import InputIcon from "primevue/inputicon";
+import { useNotifications } from "./notifications";
+import InputText from "primevue/inputtext";
+import { ref, computed, watch, defineAsyncComponent } from "vue";
+import {
+  ArrowLeftRight,
+  BookOpen,
+  ShoppingBasket,
+  ShoppingCart,
+  Heart,
+  Plus,
+  Search,
+  ChefHat,
+  UserRound,
+  Pencil,
+  Trash2,
+  LayoutGrid,
+  Salad,
+  Utensils,
+  CakeSlice,
+  Croissant,
+} from "@lucide/vue";
+import {
+  state,
+  dialog,
+  tab,
+  error,
+  busy,
+  basket,
+  basketId,
+  current,
+  recipeId,
+  refresh,
+  open,
+  send,
+  authorized,
+} from "./store";
+import { amount, scale, type Card, type Meal } from "../shared/model";
+import ServingPicker from "./ServingPicker.vue";
+import RecipeDuration from "./RecipeDuration.vue";
+import { menuTitle } from "./menu";
+const Account = defineAsyncComponent(() => import("./Account.vue"));
+const Editor = defineAsyncComponent(() => import("./Editor.vue"));
+const Planner = defineAsyncComponent(() => import("./Planner.vue"));
+const notify = useNotifications();
+const confirm = useConfirm();
+function confirmRecipeDeletion(recipe: Card) {
+  const affected = state.value.baskets.filter((b) =>
+    b.meals.some((m) => m.recipeId === recipe.id),
+  );
+  const scope = state.value.family ? " pour toute la famille" : "";
+  const impact = affected.length
+    ? ` La recette sera retirée des paniers suivants et leurs listes de courses seront recalculées. ${affected.map((b) => b.title).join(" · ")}`
+    : "";
+  confirm.require({
+    header: "Supprimer la recette ?",
+    message: `« ${recipe.title} » sera définitivement supprimée du carnet${scope}.${impact}`,
+    defaultFocus: "reject",
+    rejectProps: { label: "Annuler", variant: "text" },
+    acceptProps: { label: "Confirmer la suppression", severity: "danger" },
+    accept: () =>
+      send("deleteRecipe", { id: recipe.id }, () => {
+        delete servings.value[recipe.id];
+        open("");
+        recipeId.value = "";
+        notify.success("Recette supprimée · " + recipe.title);
+      }),
+  });
+}
+watch(error, (message) => {
+  if (message) notify.error(message);
+});
+const replacement = ref<Meal>();
+const basketRecipes = computed(
+  () => new Map(basket.value?.meals.map((meal) => [meal.recipeId, meal.count])),
+);
+function basketAction(recipe: Card) {
+  if (basketRecipes.value.has(recipe.id)) return "Déjà dans le panier";
+  return replacement.value
+    ? "Remplacer par " + recipe.title
+    : "Ajouter au panier";
+}
+const original = computed(() =>
+  state.value.recipes.find((r) => r.id === replacement.value?.recipeId),
+);
+function startReplacement(meal: Meal) {
+  basketId.value = basket.value.id;
+  replacement.value = meal;
+  search.value = "";
+  filter.value = "Toutes";
+  tab.value = "Recettes";
+  window.scrollTo(0, 0);
+}
+watch(tab, (page) => {
+  if (page !== "Recettes") replacement.value = undefined;
+});
+const servings = ref<Record<string, number>>({});
+function selectedCount(recipe: Card) {
+  return (
+    basketRecipes.value.get(recipe.id) ??
+    servings.value[recipe.id] ??
+    replacement.value?.count ??
+    basket.value?.defaultServings ??
+    recipe.servings
+  );
+}
+watch([() => basket.value?.id, replacement], () => {
+  servings.value = {};
+});
+function addToBasket(id: string, count: number) {
+  if (!authorized() || basketRecipes.value.has(id)) return;
+  const target = basket.value;
+  const previous = replacement.value;
+  send(
+    "meal",
+    {
+      ...previous,
+      basket: target?.id,
+      title: target ? undefined : menuTitle(),
+      recipeId: id,
+      count,
+    },
+    () => {
+      basketId.value = target?.id ?? state.value.baskets[0]?.id ?? "";
+      delete servings.value[id];
+      open("");
+      if (previous) tab.value = "Paniers";
+      notify.success(
+        (previous ? "Repas remplacé · " : "Ajouté au panier · ") +
+          basket.value.title,
+      );
+    },
+  );
+}
+const nav = [
+  ["Recettes", BookOpen],
+  ["Paniers", ShoppingBasket],
+  ["Courses", ShoppingCart],
+] as const;
+const filters = [
+  ["Toutes", LayoutGrid],
+  ["Favoris", Heart],
+  ["Entrée", Salad],
+  ["Plat", Utensils],
+  ["Dessert", CakeSlice],
+  ["Petit-déjeuner", Croissant],
+  ["Boisson", Utensils],
+  ["Autre", Utensils],
+] as const;
+const search = ref(""),
+  filter = ref("Toutes"),
+  count = ref(2);
+const normalize = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+const favorite = (r: Card) => r.fans.includes(state.value.email);
+const list = computed(() =>
+  state.value.recipes.filter(
+    (r) =>
+      r.id !== replacement.value?.recipeId &&
+      (filter.value === "Toutes" ||
+        filter.value === r.category ||
+        (filter.value === "Favoris" && favorite(r))) &&
+      normalize(
+        [r.title, ...r.ingredients.map((i) => i.name)].join(" "),
+      ).includes(normalize(search.value)),
+  ),
+);
+function show(r: Card) {
+  recipeId.value = r.id;
+  count.value = selectedCount(r);
+  open("Recette");
+}
+function add() {
+  if (authorized()) {
+    recipeId.value = "";
+    open("Ajouter une recette");
+  }
+}
+function account() {
+  open(state.value.email ? "Ma famille" : "Connexion");
+}
+watch(
+  () => state.value.email,
+  () => {
+    filter.value = "Toutes";
+    search.value = "";
+  },
+);
+refresh().then(() => {
+  if (location.hash) account();
+});
+window.addEventListener("hashchange", () => {
+  if (location.hash) account();
+});
+setInterval(() => {
+  if (!document.hidden && !busy.value) refresh();
+}, 15000);
+</script>
+<template>
+  <Toast position="bottom-center" :base-z-index="2000" :limit="3" />
+  <ConfirmDialog :draggable="false" />
+  <header>
+    <div class="wrap bar">
+      <PButton unstyled class="logo" @click="tab = 'Recettes'">
+        <span><ChefHat /></span>Meal Buddy
+      </PButton>
+      <nav>
+        <PButton
+          unstyled
+          v-for="[title, icon] in nav"
+          :key="title"
+          :class="{ active: tab === title }"
+          @click="tab = title"
+        >
+          <component :is="icon" />{{ title }}
+        </PButton>
+      </nav>
+      <PButton unstyled class="account" @click="account">
+        <UserRound />{{
+          state.email ? state.family || state.name : "Connexion"
+        }}
+      </PButton>
+    </div>
+  </header>
+  <main class="wrap">
+    <section v-if="tab === 'Recettes'">
+      <div class="row spread intro">
+        <div>
+          <h1>{{ state.email ? "Mes recettes" : "Les recettes" }}</h1>
+          <p>
+            {{
+              state.email
+                ? state.recipes.length +
+                  " recette" +
+                  (state.recipes.length > 1 ? "s" : "") +
+                  " dans votre carnet"
+                : "Découvrez les recettes et créez votre carnet en famille."
+            }}
+          </p>
+        </div>
+        <PButton @click="add"><Plus />Ajouter une recette</PButton>
+      </div>
+      <div v-if="replacement" class="row spread replacing">
+        <strong
+          >Remplacer « {{ original?.title }} » dans {{ basket?.title }}</strong
+        >
+        <PButton variant="text" :disabled="busy" @click="tab = 'Paniers'"
+          >Annuler</PButton
+        >
+      </div>
+      <div class="tools">
+        <div class="filters">
+          <template v-for="[name, icon] in filters" :key="name"
+            ><PButton
+              unstyled
+              v-if="
+                ['Toutes', 'Favoris'].includes(name) ||
+                state.recipes.some((r) => r.category === name)
+              "
+              :class="{ chosen: filter === name }"
+              @click="filter = name"
+            >
+              <component :is="icon" />{{
+                ["Entrée", "Plat", "Dessert", "Boisson"].includes(name)
+                  ? name + "s"
+                  : name
+              }}
+            </PButton></template
+          >
+        </div>
+        <IconField class="search"
+          ><InputIcon><Search /></InputIcon
+          ><InputText
+            aria-label="Rechercher une recette"
+            v-model="search"
+            type="search"
+            placeholder="Rechercher une recette…"
+        /></IconField>
+      </div>
+      <div class="grid">
+        <article v-for="r in list" :key="r.id">
+          <PButton
+            unstyled
+            class="picture"
+            :aria-label="r.title"
+            @click="show(r)"
+          >
+            <ChefHat /><img
+              v-if="r.image"
+              :key="r.image"
+              :src="r.image"
+              alt=""
+              referrerpolicy="no-referrer"
+              @error="($event.target as HTMLElement).hidden = true"
+            />
+          </PButton>
+          <PButton
+            unstyled
+            class="like"
+            :aria-pressed="favorite(r)"
+            :aria-label="'Favori ' + r.title"
+            @click="authorized() && send('favorite', { id: r.id })"
+          >
+            <Heart />
+          </PButton>
+          <div class="info">
+            <small>{{ r.category }}</small><PButton
+              unstyled
+              class="title"
+              @click="show(r)"
+            >
+              {{ r.title }}
+            </PButton>
+            <div class="meta">
+              <RecipeDuration :minutes="r.minutes" />
+              <ServingPicker
+                :model-value="selectedCount(r)"
+                :disabled="basketRecipes.has(r.id)"
+                @update:model-value="servings[r.id] = $event"
+              />
+              <PButton
+                unstyled
+                :disabled="busy || basketRecipes.has(r.id)"
+                :aria-label="basketAction(r)"
+                :title="basketAction(r)"
+                @click="addToBasket(r.id, selectedCount(r))"
+              >
+                <ShoppingBasket v-if="basketRecipes.has(r.id)" />
+                <ArrowLeftRight v-else-if="replacement" />
+                <Plus v-else />
+              </PButton>
+            </div>
+          </div>
+        </article>
+      </div>
+      <div v-if="!list.length" class="empty">
+        <BookOpen />
+        <h3>
+          {{
+            replacement && state.recipes.length === 1
+              ? "Ajoutez une autre recette pour remplacer ce repas"
+              : state.recipes.length
+                ? "Aucune recette trouvée"
+                : "Votre carnet est vide"
+          }}
+        </h3>
+        <PButton
+          unstyled
+          v-if="
+            state.recipes.length && (!replacement || state.recipes.length > 1)
+          "
+          @click="
+            filter = 'Toutes';
+            search = '';
+          "
+        >
+          Réinitialiser les filtres</PButton
+        ><PButton unstyled v-else @click="add">
+          Saisir une recette ou importer un lien
+        </PButton>
+      </div>
+    </section>
+    <Planner v-if="tab !== 'Recettes'" @replace="startReplacement" />
+  </main>
+  <Modal
+    modal
+    :visible="!!dialog && dialog !== 'Nouveau panier'"
+    :header="dialog === 'Recette' ? current?.title : dialog"
+    @update:visible="open('')"
+  >
+    <Account
+      v-if="['Connexion', 'Inscription', 'Ma famille'].includes(dialog)"
+    />
+    <Editor
+      v-else-if="
+        ['Ajouter une recette', 'Modifier la recette'].includes(dialog)
+      "
+    />
+    <div v-else-if="current" class="stack">
+      <img
+        v-if="current.image"
+        class="cover"
+        :src="current.image"
+        alt=""
+        referrerpolicy="no-referrer"
+      />
+      <div class="row spread">
+        <RecipeDuration :minutes="current.minutes" />
+        <ServingPicker v-model="count" />
+      </div>
+      <small v-if="current.fans.length"
+        >En favori chez {{ current.fans.join(", ") }}</small
+      >
+      <h3>Ingrédients</h3>
+      <div v-for="(i, n) in scale(current, count)" :key="n">
+        <b>{{ amount(i.qty) }} {{ i.unit }}</b> {{ i.name }}
+      </div>
+      <h3 v-if="current.steps">Préparation</h3>
+      <div style="white-space: pre-line">{{ current.steps }}</div>
+      <PButton
+        :disabled="busy || basketRecipes.has(current.id)"
+        @click="addToBasket(current.id, count)"
+        >{{ basketAction(current) }}</PButton
+      >
+      <PButton unstyled v-if="state.email" @click="open('Modifier la recette')">
+        <Pencil />Modifier la recette
+      </PButton>
+      <PButton
+        v-if="state.email"
+        severity="danger"
+        variant="text"
+        :disabled="busy"
+        @click="confirmRecipeDeletion(current)"
+      >
+        <Trash2 />Supprimer la recette
+      </PButton>
+    </div>
+  </Modal>
+</template>
