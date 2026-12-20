@@ -93,6 +93,23 @@ try {
     );
     for (const width of [1120, 320]) {
       await page.setViewportSize({ width, height: 680 });
+      const edges = await page.evaluate(() => {
+        const title = document.querySelector(".intro")!.getBoundingClientRect();
+        const header = document
+          .querySelector("header")!
+          .getBoundingClientRect();
+        const grid = document.querySelector(".grid")!.getBoundingClientRect();
+        return [
+          title.left,
+          title.top - header.bottom,
+          document.documentElement.clientWidth - title.right,
+          document.documentElement.scrollHeight - grid.bottom - scrollY,
+        ];
+      });
+      assert(
+        Math.max(...edges) - Math.min(...edges) < 1,
+        "Espacement uniforme autour du contenu",
+      );
       const search = page.getByRole("searchbox");
       const toolbar = page.locator(".tools");
       const checkPinned = async () => {

@@ -180,12 +180,17 @@ const list = computed(() =>
   ),
 );
 const results = ref<HTMLElement>();
+const keepSearchPinned = ref(false);
+watch(results, () => {
+  keepSearchPinned.value = false;
+});
 watch([search, filter], async () => {
   const panel = results.value;
   // Only restore an already pinned search. The list can shrink during patching.
   if (!panel) return;
   const offset = parseFloat(getComputedStyle(panel).scrollMarginTop);
-  if (panel.getBoundingClientRect().top > offset + 1) return;
+  keepSearchPinned.value = panel.getBoundingClientRect().top <= offset + 1;
+  if (!keepSearchPinned.value) return;
   await nextTick();
   if (results.value !== panel) return;
   const top = Math.ceil(
@@ -262,7 +267,11 @@ window.addEventListener("hashchange", handleInvite);
           >Annuler</PButton
         >
       </div>
-      <div ref="results" class="recipe-results">
+      <div
+        ref="results"
+        class="recipe-results"
+        :class="{ pinned: keepSearchPinned }"
+      >
         <div class="tools">
           <div class="filters">
             <template v-for="[name, icon] in filters" :key="name"

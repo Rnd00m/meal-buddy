@@ -139,7 +139,7 @@ function endSwipe(event: TouchEvent) {
     @touchcancel="resetSwipe"
   >
     <header>
-      <div class="wrap bar">
+      <div class="bar">
         <PButton unstyled class="logo" @click="tab = 'Recettes'">
           <span><ChefHat /></span>Meal Buddy
         </PButton>
@@ -171,7 +171,7 @@ function endSwipe(event: TouchEvent) {
           :inert="title !== tab"
           :aria-hidden="title !== tab"
         >
-          <div v-if="title === tab || title === preview" class="wrap">
+          <div v-if="title === tab || title === preview" class="page-container">
             <slot v-if="title === 'Recettes'" />
             <slot v-else name="planner" :page="title" />
           </div>
