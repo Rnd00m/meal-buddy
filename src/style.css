@@ -206,6 +206,12 @@ body .p-button:not(.p-button-icon-only),
   padding-block: 0.5rem;
   line-height: 1.25;
 }
+.p-selectbutton .p-togglebutton + .p-togglebutton {
+  border-inline-start: 1px solid transparent;
+}
+.p-selectbutton .p-togglebutton-content {
+  align-self: stretch;
+}
 body .p-select-label {
   align-content: center;
 }
