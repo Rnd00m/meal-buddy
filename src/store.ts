@@ -1,4 +1,6 @@
-import { ref, computed } from "vue";
+import { clearCookbook, readCookbook, saveCookbook } from "./utils/offline";
+import { offline } from "./pwa";
+import { ref, computed, watch } from "vue";
 import { recipe, type State, type Recipe } from "../shared/model";
 import { client, supabase } from "./utils/supabase";
 import { cookbookSync } from "./sync";
@@ -31,7 +33,13 @@ export function open(title: string) {
   error.value = "";
   dialog.value = title;
 }
+function requireConnection() {
+  if (!offline.value) return true;
+  error.value = "Cette action nécessite une connexion Internet.";
+  return false;
+}
 export function authorized() {
+  if (!requireConnection()) return false;
   if (state.value.email) return true;
   open("Connexion");
   return false;
@@ -46,6 +54,7 @@ export function isChecked(key: string) {
 
 // Keep only the latest intent per item while its previous write is in flight.
 export async function setChecked(key: string, checked: boolean) {
+  if (!requireConnection()) return;
   const id = basket.value.id;
   const item = checkId(id, key);
   const pending = pendingChecks.value;
@@ -69,17 +78,35 @@ export async function setChecked(key: string, checked: boolean) {
 const sync = cookbookSync(
   (data) => {
     state.value = data;
+    void saveCookbook(sync.user, data).catch(() => {
+      error.value = "Le carnet n’a pas pu être enregistré hors connexion.";
+    });
   },
-  (message) => (error.value = message),
+  (message) => {
+    if (!offline.value) error.value = message;
+  },
 );
 let authChange = false;
-async function switchUser(uid: string) {
+async function switchUser(uid: string, email = "") {
   if (sync.user !== uid) {
     pendingChecks.value.clear();
     sync.connect(uid);
     state.value = empty();
     recipeId.value = "";
     basketId.value = "";
+  }
+  if (!uid) {
+    await clearCookbook().catch(() =>
+      report(new Error("Impossible d’effacer le carnet hors connexion.")),
+    );
+  }
+  if (offline.value) {
+    if (uid) {
+      const cached = await readCookbook(uid);
+      if (cached && sync.user === uid && offline.value)
+        state.value = { ...empty(), ...cached, email };
+    }
+    return;
   }
   if (uid) {
     await sync.update();
@@ -101,13 +128,20 @@ export async function initialize() {
         return;
       setTimeout(() => {
         open("");
-        void switchUser(uid).catch(report);
+        void switchUser(uid, session?.user.email).catch(report);
       }, 0);
     });
   }
+  watch(offline, (disconnected) => {
+    if (!disconnected) void restoreSession();
+  });
+  await restoreSession();
+}
+async function restoreSession() {
   try {
     const session = await supabase?.auth.getSession();
-    await switchUser(session?.data.session?.user.id ?? "");
+    const user = session?.data.session?.user;
+    await switchUser(user?.id ?? "", user?.email);
   } catch (e) {
     report(e);
   }
@@ -217,7 +251,7 @@ export async function send<T = unknown>(
   body: Payload = {},
   done: (result: T) => void = () => open(""),
 ) {
-  if (busy.value) return;
+  if (busy.value || !requireConnection()) return;
   busy.value = true;
   error.value = "";
   try {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { offline } from "./pwa";
 import { useConfirm } from "primevue/useconfirm";
 import ProgressBar from "primevue/progressbar";
 import { useNotifications } from "./notifications";
@@ -184,6 +185,7 @@ function date(d: string) {
         <label class="line" v-for="i in items" :key="i.key"
           ><Checkbox
             binary
+            :disabled="offline"
             :model-value="isChecked(i.key)"
             @update:model-value="setChecked(i.key, $event)"
           />

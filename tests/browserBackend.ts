@@ -26,6 +26,7 @@ export async function browserBackend() {
   let uid = "";
   app.use(express.json(), express.static(temp));
   app.get("/api/examples", (_, res) => res.json(examples));
+  app.post("/auth/v1/logout", (_, res) => res.sendStatus(204));
   app.post("/auth/v1/token", (_, res) =>
     res.status(400).json({
       code: "invalid_credentials",

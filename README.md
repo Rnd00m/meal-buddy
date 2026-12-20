@@ -28,6 +28,7 @@ The interface is in French. This guide uses the labels you will see on screen.
 
 | Area | Technologies | Role |
 | --- | --- | --- |
+| Installable app | **vite-plugin-pwa**, Workbox, IndexedDB | Standalone window, offline app shell and a read-only cookbook snapshot |
 | Frontend | **Vue 3**, **TypeScript**, Vite 8 | Reactive components, shared types and production builds |
 | Interface | **PrimeVue 5**, Aura, Lucide | Forms, dialogs, notifications and icons with a custom orange and green theme |
 | Backend | **Node.js 24**, **Express 5**, tsx | Serves the app and public samples, verifies Supabase tokens for recipe imports |
@@ -219,3 +220,25 @@ The server listens on the loopback interface. For access from other devices, put
 | Chromium cannot launch | Run the Playwright installation command in the same Linux or WSL environment that runs the tests. |
 | Sign-in works but sync fails | Check that the migration files have been applied to the configured project before registering users. |
 | Changes only appear after reloading | Verify the Realtime connection and the publication of `public.meal_signals`. |
+
+
+### Install Meal Buddy
+
+The production build includes a web app manifest, PNG icons and a Workbox service worker. For a local installation test, run the following in a POSIX shell and open [localhost on port 4173](http://localhost:4173). The separate port keeps the production service worker away from the Vite development server.
+
+```bash
+pnpm build
+PORT=4173 pnpm start
+```
+
+For phone access, deploy the production server behind HTTPS. A phone's localhost points to the phone itself. Use the same origin for the app and its Express API. The service worker runs at the origin root. Development mode leaves it disabled.
+
+- **Desktop or Android** — Open the account menu and select **Installer Meal Buddy**. If the browser does not offer a native prompt, use its installation menu where supported.
+- **iPhone or iPad** — In Safari, use **Share** → **Add to Home Screen**. Choose **Open as Web App** if prompted.
+- **Updates** — Open the app online to download an update. Close all Meal Buddy windows and tabs, then reopen to use the new version. This keeps an update from interrupting an unsaved recipe.
+
+#### Offline access
+
+Sign in online first and wait for your cookbook to load. While the browser reports that it is offline, a valid local session can reopen the last synchronized recipes, baskets and shopping checklist in read-only mode. Editing, checking items, importing, signing out and downloading photos require a connection. The app synchronizes again when connectivity returns.
+
+The service worker caches static application files. A separate IndexedDB snapshot stores the nickname, recipes (including favorites and image references) and baskets for the last signed-in account on this browser. It contains no authentication tokens or image files. Signing out clears the snapshot. On shared devices, sign out online before handing the device to someone else. Changes to family membership cannot be reflected offline until the device reconnects.

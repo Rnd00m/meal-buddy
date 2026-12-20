@@ -6,10 +6,11 @@ const { stop, remoteFavorite } = await browserBackend();
 try {
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage({
+    const context = await browser.newContext({
       viewport: { width: 1120, height: 900 },
       hasTouch: true,
     });
+    const page = await context.newPage();
     page.setDefaultTimeout(6000);
     let signal: ((stamp: string) => void) | undefined;
     await page.routeWebSocket("**/realtime/v1/websocket**", (socket) => {
@@ -103,8 +104,11 @@ try {
               ),
             ),
         );
-        assert(Math.abs((await toolbar.boundingBox())!.y) < 1);
-        assert((await page.locator("header").boundingBox())!.y < 0);
+        const header = (await page.locator("header").boundingBox())!;
+        if (width > 760) assert.equal(header.y, 0);
+        else assert(header.y + header.height <= 0);
+        const expectedTop = width > 760 ? header.height : 0;
+        assert(Math.abs((await toolbar.boundingBox())!.y - expectedTop) < 1);
       };
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       assert(await page.evaluate(() => window.scrollY > 300));
@@ -121,7 +125,8 @@ try {
       await checkPinned();
       assert.equal(await page.locator("article").count(), 1);
       const card = (await page.locator("article").boundingBox())!;
-      assert(card.y >= (await toolbar.boundingBox())!.height && card.y < 680);
+      const tools = (await toolbar.boundingBox())!;
+      assert(card.y >= tools.y + tools.height && card.y < 680);
       await search.fill("aucun résultat possible");
       await page.getByText("Aucune recette trouvée").waitFor();
       await checkPinned();
@@ -228,6 +233,7 @@ try {
       .filter({ hasText: "Identifiants incorrects" });
     await failure.getByRole("button").click();
     await failure.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Installer Meal Buddy" }).waitFor();
     await click("Créer un compte");
     await field("Pseudo", "Chef_Anne42");
     await field("Adresse e-mail", "anne@example.org");
@@ -514,6 +520,43 @@ try {
     await page.locator(".p-toast").getByText("Article invalide").waitFor();
     assert(await salt.isChecked());
     await page.getByText("1 / 2 articles cochés").waitFor();
+    await page.waitForFunction(
+      async () => !!(await navigator.serviceWorker.getRegistration())?.active,
+    );
+    const manifest = await (
+      await page.request.get(new URL("/manifest.webmanifest", page.url()).href)
+    ).json();
+    assert.equal(manifest.display, "standalone");
+    for (const icon of manifest.icons) {
+      const file = await page.request.get(new URL(icon.src, page.url()).href);
+      assert(file.ok());
+      const image = await file.body();
+      assert.equal(
+        icon.sizes,
+        image.readUInt32BE(16) + "x" + image.readUInt32BE(20),
+      );
+    }
+    const offlinePage = await page.context().newPage();
+    try {
+      await page.context().setOffline(true);
+      await offlinePage.goto(page.url(), { waitUntil: "domcontentloaded" });
+      await offlinePage
+        .getByText(/Consultation en lecture seule/)
+        .waitFor({ timeout: 6000 });
+      await offlinePage
+        .getByText("Galettes", { exact: true })
+        .waitFor({ timeout: 6000 });
+      await offlinePage.getByRole("tab", { name: "Courses" }).click();
+      await offlinePage
+        .getByText("1 / 2 articles cochés")
+        .waitFor({ timeout: 6000 });
+      assert(
+        await offlinePage.getByRole("checkbox", { name: "Sel" }).isDisabled(),
+      );
+    } finally {
+      await offlinePage.close();
+      await page.context().setOffline(false);
+    }
     await navigate("Paniers");
     await click("Retirer");
     await page
@@ -563,7 +606,27 @@ try {
     await page.getByText("Préparez vos prochains repas").waitFor();
     await page.setViewportSize({ width: 375, height: 720 });
     assert(await page.evaluate(() => document.body.scrollWidth <= 375));
-    console.log("Parcours Chromium validé");
+    await click("Chef_Anne42");
+    await click("Se déconnecter");
+    await page.getByRole("button", { name: "Connexion" }).waitFor();
+    assert.equal(
+      await page.evaluate(
+        () =>
+          new Promise<number>((resolve, reject) => {
+            const db = indexedDB.open("keyval-store");
+            db.onerror = () => reject(db.error);
+            db.onsuccess = () => {
+              const count = db.result
+                .transaction("keyval")
+                .objectStore("keyval")
+                .count();
+              count.onsuccess = () => resolve(count.result);
+            };
+          }),
+      ),
+      0,
+    );
+    console.log("Parcours Chromium et PWA validés");
   } finally {
     await browser.close();
   }

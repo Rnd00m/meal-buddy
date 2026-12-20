@@ -1,7 +1,40 @@
+import { VitePWA } from "vite-plugin-pwa";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    VitePWA({
+      injectRegister: "script-defer",
+      manifest: {
+        id: "/",
+        name: "Meal Buddy",
+        short_name: "Meal Buddy",
+        description: "Recettes, menus et listes de courses en famille",
+        lang: "fr",
+        theme_color: "#df582e",
+        background_color: "#faf9f5",
+        display: "standalone",
+        start_url: "/",
+        scope: "/",
+        icons: [
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "/icon-maskable.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ["**/*.{html,js,css,woff2,svg,png,webmanifest}"],
+        navigateFallbackDenylist: [/^\/api\//],
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
   build: {
     rolldownOptions: {
       output: {

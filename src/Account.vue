@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InstallApp from "./InstallApp.vue";
 import { useNotifications } from "./notifications";
 import InputText from "primevue/inputtext";
 import InputPassword from "primevue/inputpassword";
@@ -181,6 +182,7 @@ function reset() {
       >Se déconnecter</PButton
     >
   </div>
+  <InstallApp v-if="!registering" />
 </template>
 
 <style scoped>

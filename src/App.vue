@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { splitSteps } from "../shared/steps";
 import PageTabs from "./PageTabs.vue";
+import { offline } from "./pwa";
+import Message from "primevue/message";
 import Toast from "primevue/toast";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useConfirm } from "primevue/useconfirm";
@@ -181,10 +183,14 @@ const results = ref<HTMLElement>();
 watch([search, filter], async () => {
   const panel = results.value;
   // Only restore an already pinned search. The list can shrink during patching.
-  if (!panel || panel.getBoundingClientRect().top > 1) return;
+  if (!panel) return;
+  const offset = parseFloat(getComputedStyle(panel).scrollMarginTop);
+  if (panel.getBoundingClientRect().top > offset + 1) return;
   await nextTick();
   if (results.value !== panel) return;
-  const top = Math.ceil(window.scrollY + panel.getBoundingClientRect().top);
+  const top = Math.ceil(
+    window.scrollY + panel.getBoundingClientRect().top - offset,
+  );
   window.scrollTo({ top, behavior: "instant" });
 });
 function show(r: Card) {
@@ -217,6 +223,14 @@ window.addEventListener("hashchange", handleInvite);
 <template>
   <Toast position="bottom-center" :base-z-index="2000" :limit="3" />
   <ConfirmDialog :draggable="false" />
+  <Message v-if="offline" severity="warn" :closable="false"
+    >Hors connexion ·
+    {{
+      state.email
+        ? "Consultation en lecture seule"
+        : "Connectez-vous à Internet pour ouvrir votre carnet"
+    }}</Message
+  >
   <PageTabs
     :account-label="state.email ? state.family || state.name : 'Connexion'"
     @account="account"
