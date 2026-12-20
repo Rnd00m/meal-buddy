@@ -2,7 +2,9 @@
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
-import Textarea from "primevue/textarea";
+import RecipeEditorLayout from "./RecipeEditorLayout.vue";
+import StepEditor from "./StepEditor.vue";
+import { splitSteps, joinSteps } from "../shared/steps";
 import { ref } from "vue";
 import { Trash2, Plus, Link2 } from "@lucide/vue";
 import { useNotifications } from "./notifications";
@@ -15,6 +17,7 @@ const processing = ref(false);
 const notify = useNotifications();
 const blank = () => ({ qty: null, unit: "", name: "" });
 const url = ref("");
+const tab = ref("create");
 const draft = ref<Recipe>(
   current.value
     ? JSON.parse(JSON.stringify(current.value))
@@ -28,11 +31,33 @@ const draft = ref<Recipe>(
         ingredients: [blank()],
       },
 );
+function editableSteps(text: string) {
+  const steps = splitSteps(text);
+  return steps.length ? steps : [""];
+}
+const steps = ref(editableSteps(draft.value.steps));
 function load() {
   send<Recipe>("import", { url: url.value }, (r) => {
+    if (current.value) {
+      if (!r.steps.trim()) {
+        notify.warn("Aucune étape trouvée. Votre préparation reste inchangée.");
+        return;
+      }
+      steps.value = editableSteps(r.steps);
+      notify.success(
+        "Étapes importées. Vérifiez la préparation avant d’enregistrer.",
+      );
+      return;
+    }
+    tab.value = "create";
     photoVersion.value++;
     photo.value = undefined;
     draft.value = r;
+    steps.value = editableSteps(r.steps);
+    if (!r.steps)
+      notify.warn(
+        "Aucune étape trouvée sur cette page. Vous pouvez les saisir dans Préparation.",
+      );
     if (!r.ingredients.length) r.ingredients.push(blank());
   });
 }
@@ -45,6 +70,7 @@ function save() {
       photo: photo.value,
       recipe: {
         ...draft.value,
+        steps: joinSteps(steps.value),
         ingredients: draft.value.ingredients.map((i) => ({
           ...i,
           qty: i.qty || null,
@@ -59,103 +85,125 @@ function save() {
 }
 </script>
 <template>
-  <form v-if="!current" class="row" @submit.prevent="load">
-    <InputText
-      v-model="url"
-      type="url"
-      required
-      placeholder="Lien Marmiton, Jow…"
-      aria-label="Lien de recette"
-    /><PButton type="submit" :loading="busy" :disabled="processing"
-      ><Link2 />Importer</PButton
-    >
-  </form>
-  <form @submit.prevent="save">
-    <label>Nom de la recette<InputText required v-model="draft.title" /></label>
-    <PhotoField
-      :key="photoVersion"
-      v-model="draft.image"
-      v-model:file="photo"
-      v-model:processing="processing"
-    />
-    <div class="recipe-fields">
-      <div class="field">
-        <span id="category-label">Catégorie</span>
-        <Select
-          v-model="draft.category"
-          aria-labelledby="category-label"
-          :options="[
-            'Entrée',
-            'Plat',
-            'Dessert',
-            'Petit-déjeuner',
-            'Boisson',
-            'Autre',
-          ]"
-        />
-      </div>
-      <label
-        >Minutes<InputNumber
+  <RecipeEditorLayout v-model="tab" :editing="!!current" :importing="busy">
+    <template #import>
+      <form class="row import-recipe" @submit.prevent="load">
+        <InputText
+          v-model="url"
+          type="url"
           required
-          v-model="draft.minutes"
-          :min="0"
-          :max="10000"
-          :use-grouping="false"
-      /></label>
+          placeholder="Lien Marmiton, Jow…"
+          aria-label="Lien de recette"
+        /><PButton type="submit" :loading="busy" :disabled="processing"
+          ><Link2 />{{
+            current
+              ? joinSteps(steps)
+                ? "Remplacer les étapes"
+                : "Importer les étapes"
+              : "Importer"
+          }}</PButton
+        >
+      </form>
+    </template>
+    <form @submit.prevent="save">
       <label
-        >Personnes<InputNumber
-          required
-          v-model="draft.servings"
-          :min="1"
-          :max="999"
+        >Nom de la recette<InputText required v-model="draft.title"
       /></label>
-    </div>
-    <strong>Ingrédients</strong>
-    <div
-      class="ingredient"
-      v-for="(i, index) in draft.ingredients"
-      :key="index"
-    >
-      <InputNumber
-        v-model="i.qty"
-        aria-label="Quantité"
-        locale="fr-FR"
-        :min="0.001"
-        :max-fraction-digits="6"
-        :use-grouping="false"
-        placeholder="Qté"
+      <PhotoField
+        :key="photoVersion"
+        v-model="draft.image"
+        v-model:file="photo"
+        v-model:processing="processing"
       />
-      <InputText
-        aria-label="Unité"
-        v-model="i.unit"
-        placeholder="Unité"
-      /><InputText
-        aria-label="Ingrédient"
-        v-model="i.name"
-        required
-        placeholder="Ingrédient"
-      /><PButton
+      <div class="recipe-fields">
+        <div class="field">
+          <span id="category-label">Catégorie</span>
+          <Select
+            v-model="draft.category"
+            aria-labelledby="category-label"
+            :options="[
+              'Entrée',
+              'Plat',
+              'Dessert',
+              'Petit-déjeuner',
+              'Boisson',
+              'Autre',
+            ]"
+          />
+        </div>
+        <label
+          >Minutes<InputNumber
+            required
+            v-model="draft.minutes"
+            :min="0"
+            :max="10000"
+            :use-grouping="false"
+        /></label>
+        <label
+          >Personnes<InputNumber
+            required
+            v-model="draft.servings"
+            :min="1"
+            :max="999"
+        /></label>
+      </div>
+      <strong>Ingrédients</strong>
+      <div
+        class="ingredient"
+        v-for="(i, index) in draft.ingredients"
+        :key="index"
+      >
+        <InputNumber
+          v-model="i.qty"
+          aria-label="Quantité"
+          locale="fr-FR"
+          :min="0.001"
+          :max-fraction-digits="6"
+          :use-grouping="false"
+          placeholder="Qté"
+        />
+        <InputText
+          aria-label="Unité"
+          v-model="i.unit"
+          placeholder="Unité"
+        /><InputText
+          aria-label="Ingrédient"
+          v-model="i.name"
+          required
+          placeholder="Ingrédient"
+        /><PButton
+          variant="text"
+          type="button"
+          :disabled="draft.ingredients.length === 1"
+          aria-label="Retirer"
+          @click="draft.ingredients.splice(index, 1)"
+        >
+          <Trash2 />
+        </PButton>
+      </div>
+      <PButton
         variant="text"
         type="button"
-        :disabled="draft.ingredients.length === 1"
-        aria-label="Retirer"
-        @click="draft.ingredients.splice(index, 1)"
+        @click="draft.ingredients.push(blank())"
       >
-        <Trash2 />
+        <Plus /> Ajouter un ingrédient
       </PButton>
-    </div>
-    <PButton
-      variant="text"
-      type="button"
-      @click="draft.ingredients.push(blank())"
-    >
-      <Plus /> Ajouter un ingrédient
-    </PButton>
-    <label
-      >Préparation<Textarea rows="5" v-model="draft.steps"></Textarea>
-    </label>
-    <PButton type="submit" :disabled="busy || processing"
-      >Enregistrer la recette</PButton
-    >
-  </form>
+      <StepEditor v-model="steps" />
+      <PButton type="submit" :disabled="busy || processing"
+        >Enregistrer la recette</PButton
+      >
+    </form>
+  </RecipeEditorLayout>
 </template>
+
+<style scoped>
+.import-recipe {
+  flex-flow: row wrap;
+}
+.import-recipe .p-inputtext {
+  flex: 1 1 180px;
+}
+.import-recipe .p-button {
+  flex: 1 0 auto;
+}
+</style>

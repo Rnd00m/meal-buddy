@@ -1,0 +1,202 @@
+import { load, type CheerioAPI } from "cheerio/slim";
+import type { Recipe } from "../shared/model.ts";
+import { joinSteps } from "../shared/steps.ts";
+import { ingredient } from "./ingredient.ts";
+
+type Entry = Record<string, unknown>;
+const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : [x]);
+const object = (x: unknown): Entry =>
+  x && typeof x === "object" ? (x as Entry) : {};
+const string = (x: unknown) => (typeof x === "string" ? x : "");
+const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+
+function json(source: string) {
+  try {
+    return JSON.parse(source) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+function lines(value: unknown): string[] {
+  let text = string(value);
+  if (/[<&]/.test(text)) {
+    const fragment = load(text);
+    fragment("script,style").remove();
+    fragment("br").replaceWith("\n");
+    fragment("p,li,div").append("\n");
+    text = fragment.root().text();
+  }
+  return text.split(/\r?\n/).map(clean).filter(Boolean);
+}
+
+function instructions(value: unknown, depth = 0): string[] {
+  if (depth > 12) return [];
+  return list(value).flatMap((item) => {
+    if (typeof item === "string") return lines(item);
+    const step = object(item);
+    const children = step.itemListElement ?? step.item;
+    if (children) return instructions(children, depth + 1);
+    const content = step.text || step.description || step.label || step.name;
+    const parts = lines(content);
+    return parts.length ? [parts.join("\n")] : [];
+  });
+}
+
+function structuredRecipe($: CheerioAPI) {
+  let candidate: Entry = {};
+  for (const script of $('script[type*="ld+json"]').toArray()) {
+    const queue = list(json($(script).text()));
+    for (const item of queue) {
+      const row = object(item);
+      for (const key of [
+        "@graph",
+        "mainEntity",
+        "mainEntityOfPage",
+        "itemListElement",
+        "item",
+      ]) {
+        if (row[key]) for (const nested of list(row[key])) queue.push(nested);
+      }
+      if (
+        !list(row["@type"]).some((type) =>
+          /^(?:https?:\/\/schema\.org\/)?Recipe$/i.test(string(type)),
+        )
+      )
+        continue;
+      if (row.recipeIngredient && row.recipeInstructions) return row;
+      if (!candidate.name || row.recipeIngredient) candidate = row;
+    }
+  }
+  return candidate;
+}
+
+function readAll($: CheerioAPI, selector: string) {
+  return $(selector)
+    .toArray()
+    .flatMap((element) => {
+      const node = $(element);
+      return lines(node.attr("content") ?? node.html());
+    });
+}
+
+function pageSteps($: CheerioAPI) {
+  for (const selector of [
+    ".recipe-step .paragraph, .recipe-step > p, .recipe-step__text, .recipe-step-list__container > p", // Marmiton
+    '[id^="step"] p + p', // Jow
+    ".recipe-steps-text", // 750g
+    ".preparation_step > p", // CuisineAZ and Cuisine Actuelle
+    ".bu_cuisine_recette_prepa .grid_last", // Journal des Femmes
+    ".rd-steps > li", // Ptitchef
+    '[itemprop="recipeInstructions"]',
+    ".wprm-recipe-instruction-text, .instructions-section__list-item",
+  ]) {
+    const steps = readAll($, selector);
+    if (steps.length) return steps;
+  }
+  return [];
+}
+
+function pageIngredients($: CheerioAPI) {
+  const marmiton = $(".card-recipe-ingredient__name").parent();
+  if (marmiton.length)
+    return marmiton.toArray().map((node) => ingredient(clean($(node).text())));
+  const items = $(".ingredient_item:has(.ingredient_label)");
+  if (items.length)
+    return items.toArray().map((node) => {
+      const quantity = $(node).find(".ingredient_qte").text();
+      const name = $(node).find(".ingredient_label").text();
+      return ingredient(clean(quantity + " " + name));
+    });
+  return readAll(
+    $,
+    '[itemprop="recipeIngredient"], [itemprop="ingredients"], .recipe-ingredients-item-label, .bu_cuisine_ingredients:first li, .ingredients-ul label, .wprm-recipe-ingredient',
+  ).map(ingredient);
+}
+
+function jowIngredients(recipe: Entry, servings: number) {
+  return list(recipe.constituents)
+    .map(object)
+    .filter((item) => item.name)
+    .map((item) => {
+      const unit = string(object(item.unit).name).toLowerCase();
+      const qty = Number(item.quantityPerCover) * servings;
+      return {
+        name: string(item.name),
+        qty: qty
+          ? Number((unit === "kilogramme" ? qty * 1000 : qty).toFixed(6))
+          : null,
+        unit: unit === "kilogramme" ? "g" : unit === "pièce" ? "" : unit,
+      };
+    });
+}
+
+function minutes(x: unknown) {
+  const m = string(x).match(/PT(?:(\d+)H)?(?:(\d+)M)?/i);
+  return Number(m?.[1] || 0) * 60 + Number(m?.[2] || 0);
+}
+
+export function extract(html: string): Recipe {
+  const $ = load(html);
+  const r = structuredRecipe($);
+  const props = object(json($("#__NEXT_DATA__").text())).props;
+  const page = object(object(props).pageProps);
+  const jow = object(page.recipe);
+  const prop = (key: string) => {
+    const node = $('[itemprop="' + key + '"]').first();
+    return node.attr("content") ?? node.attr("datetime") ?? node.text();
+  };
+  const servings = Number(
+    String(
+      r.recipeYield ||
+        jow.coversCount ||
+        prop("recipeYield") ||
+        $(".recipe-ingredients__servings-input").attr("value") ||
+        $(
+          ".recipe_ingredients_number_people, .ingredient-variator-label, .servings-form .sf-val, .bu_cuisine_title_3--subtitle",
+        )
+          .first()
+          .text(),
+    ).match(/\d+/)?.[0] || 2,
+  );
+  let ingredients = list(r.recipeIngredient ?? r.ingredients)
+    .flatMap(lines)
+    .map(ingredient);
+  if (!ingredients.length) ingredients = jowIngredients(jow, servings);
+  if (!ingredients.length) ingredients = pageIngredients($);
+  // Prefer the publisher's step boundaries. Some pages flatten the entire list.
+  let steps = instructions(jow.directions);
+  if (!steps.length)
+    steps = instructions(r.recipeInstructions ?? r.instructions);
+  if (steps.length < 2) {
+    const visible = pageSteps($);
+    if (visible.length > steps.length) steps = visible;
+  }
+  if (!r["@type"] && (!steps.length || !ingredients.length))
+    throw Error("Recette introuvable");
+  const image = list(r.image)[0];
+  const src = string(
+    object(image).url ??
+      object(image).contentUrl ??
+      image ??
+      jow.imageUrl ??
+      $('meta[property="og:image"]').attr("content"),
+  );
+  return {
+    title: lines(r.name ?? jow.title ?? $("h1").first().text()).join(" "),
+    category: "Plat",
+    image: src.startsWith("https://") ? src : "",
+    servings,
+    minutes:
+      minutes(r.totalTime || prop("totalTime")) ||
+      minutes(r.prepTime || prop("prepTime")) +
+        minutes(r.cookTime || prop("cookTime")) ||
+      Number(jow.preparationTime || 0) + Number(jow.cookingTime || 0),
+    ingredients,
+    steps: joinSteps(
+      steps.map((step) =>
+        step.replace(/^(?:[ée]tape\s+\d+\s*[:.)–-]?|\d+[.)]\s+)\s*/i, ""),
+      ),
+    ),
+  };
+}

@@ -490,3 +490,19 @@ body .line .p-button-text {
     padding: 15px !important;
   }
 }
+
+.preparation {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding-left: 1.65rem;
+}
+.preparation li {
+  padding-left: 0.4rem;
+  white-space: pre-line;
+  line-height: 1.6;
+}
+.preparation li::marker {
+  font-weight: 700;
+  color: var(--orange);
+}

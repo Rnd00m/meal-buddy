@@ -129,7 +129,46 @@ try {
     await page.getByText("Votre carnet est vide").waitFor();
     await page.getByRole("button", { name: "Chef_Anne42" }).waitFor();
     await click("Ajouter une recette");
-    await field("Nom de la recette", "Crêpes");
+    const imports = page.getByRole("tab", { name: "Imports" });
+    const creation = page.getByRole("tab", { name: "Création" });
+    await creation.waitFor();
+    assert.deepEqual(
+      await page.getByRole("dialog").getByRole("tab").allTextContents(),
+      ["Création", "Imports"],
+    );
+    const fieldHeight = (label: string) =>
+      page.getByLabel(label, { exact: true }).evaluate((el) => el.clientHeight);
+    const inputHeight = await fieldHeight("Nom de la recette");
+    assert(await page.getByLabel("Lien de recette").isHidden());
+    await imports.click();
+    assert.equal(await fieldHeight("Lien de recette"), inputHeight);
+    assert(await page.getByLabel("Nom de la recette").isHidden());
+    await page.route("**/api/import", (route) =>
+      route.fulfill({
+        json: {
+          title: "Crêpes",
+          ingredients: [{ qty: null, unit: "", name: "Farine" }],
+          category: "Plat",
+          minutes: 20,
+          servings: 2,
+          image: "",
+          steps: "Cuire.\n\nMélanger.",
+        },
+      }),
+    );
+    await field("Lien de recette", "https://jow.fr/recipes/test");
+    await click("Importer");
+    await page.getByLabel("Étape 2", { exact: true }).waitFor();
+    assert.equal(await creation.getAttribute("aria-selected"), "true");
+    await click("Monter l’étape 2");
+    assert.equal(
+      await page.getByLabel("Étape 1", { exact: true }).inputValue(),
+      "Mélanger.",
+    );
+    await field("Étape 2", "Faire cuire.");
+    await click("Ajouter une étape");
+    await field("Étape 3", "Servir.");
+    await click("Supprimer l’étape 3");
     const choose = async (label: string, option: string) => {
       await page.getByRole("combobox", { name: label, exact: true }).click();
       const item = page.getByRole("option", { name: option, exact: true });
@@ -206,11 +245,28 @@ try {
     });
     assert(await alreadyAdded.isDisabled());
     await click("Crêpes");
+    await page.locator(".preparation li").first().waitFor();
+    assert.deepEqual(await page.locator(".preparation li").allTextContents(), [
+      "Mélanger.",
+      "Faire cuire.",
+    ]);
     assert(
       await page
         .getByRole("dialog")
         .getByRole("button", { name: "Déjà dans le panier" })
         .isDisabled(),
+    );
+    await click("Modifier la recette");
+    await field("Lien de recette", "https://jow.fr/recipes/test");
+    await click("Remplacer les étapes");
+    await page.getByText("Étapes importées.", { exact: false }).waitFor();
+    assert.equal(
+      await page.getByLabel("Étape 1", { exact: true }).inputValue(),
+      "Cuire.",
+    );
+    assert.equal(
+      await page.getByLabel("Ingrédient", { exact: true }).inputValue(),
+      "farine",
     );
     await page.keyboard.press("Escape");
     await page.getByRole("searchbox").waitFor();
@@ -232,6 +288,13 @@ try {
     await click("Remplacer");
     await click("Ajouter une recette");
     await field("Nom de la recette", "Galettes");
+    await imports.click();
+    assert.equal(await fieldHeight("Lien de recette"), inputHeight);
+    await creation.click();
+    assert.equal(
+      await page.getByLabel("Nom de la recette").inputValue(),
+      "Galettes",
+    );
     await field("Lien HTTPS de la photo", "https://example.org/photo.jpg");
     await page.getByText("Fichier", { exact: true }).click();
     assert.equal(await page.getByLabel("Lien HTTPS de la photo").count(), 0);

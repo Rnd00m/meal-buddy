@@ -33,7 +33,7 @@ The interface is in French. This guide uses the labels you will see on screen.
 | Backend | **Node.js 24**, **Express 5**, tsx | Serves the app and public samples, verifies Supabase tokens for recipe imports |
 | Data and identity | **Supabase Auth**, **PostgreSQL**, supabase-js | Email sign-in, user profiles, family membership, recipe and basket records |
 | Synchronization and files | **Supabase Realtime**, **Storage** | Incremental updates and a private bucket for optimized photos |
-| Validation and import | Zod, parse5, ipaddr.js | Validates requests and extracts structured recipe data from public HTTPS pages |
+| Validation and import | Zod, Cheerio, ipaddr.js | Validates requests and extracts structured recipe data from public HTTPS pages |
 | Development and testing | **pnpm**, vue-tsc, Node.js test runner, **Playwright** | Reproducible installs, type checking, API tests and Chromium journeys |
 
 The [package manifest](./package.json) defines the scripts and pins pnpm. The [lockfile](./pnpm-lock.yaml) records the resolved dependency versions.
@@ -102,7 +102,7 @@ Express runs Vite in development mode and serves the API under `/api`. Leave the
 ## Plan your first menu
 
 1. **Create an account.** Select **Connexion** → **Créer un compte**. Enter a nickname, email address and password. The live checklist requires at least 12 characters, an uppercase letter, a lowercase letter, a digit and a special character.
-2. **Save a recipe.** Select **Ajouter une recette**. Enter the ingredients, base servings and instructions, or paste a recipe URL and select **Importer**. Review the quantities and units before saving.
+2. **Save a recipe.** Select **Ajouter une recette**. Use **Création** to enter a recipe manually or open **Imports**, paste a recipe URL and select **Importer**. The prefilled recipe opens in **Création**. Review the quantities and units before saving.
 3. **Create a menu.** Open **Paniers** → **Nouveau panier**. The suggested title uses the current ISO week number. Choose an optional default serving count. If you skip this step, adding your first meal creates a basket automatically.
 4. **Choose meals.** Search by recipe or ingredient, filter by category or favorites, then adjust servings with **−** and **+**. Use the separate add button on the card. A basket icon indicates that the recipe is already in the selected basket.
 5. **Adjust the plan.** Change servings directly in **Paniers**. **Remplacer** opens the recipe search and keeps the original meal until you choose a replacement. Each recipe can appear once per basket.
@@ -110,7 +110,7 @@ Express runs Vite in development mode and serves the API under `/api`. Leave the
 
 ### How imports and quantities work
 
-- **Recipe import** reads `Recipe` data embedded as JSON-LD. Compatible pages include recipes on Marmiton and Jow. Pages that block requests or generate their data with JavaScript may require manual entry.
+- **Recipe import** reads Recipe JSON-LD, including nested sections and HTML lists. When instructions are missing or flattened, the importer also checks Jow page data and HTML patterns used by Marmiton, Jow, 750g, CuisineAZ, Cuisine Actuelle, Le Journal des Femmes and Ptitchef. Other sites using Schema.org recipe markup or WordPress Recipe Maker may also work. Review each numbered step, edit its text or use the arrow buttons to reorder steps before saving. When editing a saved recipe, importing a link updates only the preparation steps in the draft. Save to apply the change. Pages that block requests or generate their data with JavaScript may require manual entry.
 - **Photos** use one source at a time. Choose **Lien** for an external HTTPS image or **Fichier** for a personal JPEG, PNG or WebP up to 15 MiB. Changing modes clears the other source. The browser resizes the longest edge to at most 960 pixels and compresses the photo to WebP at 200 KiB or less before upload. The private `meal-photos` bucket enforces the size and MIME type. PostgreSQL stores only a path or URL. Replacing or deleting the photo also requests deletion of the old object. An interrupted upload or cleanup can leave an unreferenced file.
 - **Shopping lists** combine matching ingredient names and units, ignoring case. The app converts kilograms to grams and liters or centiliters to milliliters. Ingredients without a quantity remain on the list. Review spelling and units when importing from different sites.
 - **Deletion** has two scopes. Deleting a basket removes its meals and checklist but keeps the recipes. Deleting a recipe removes it from every basket in the current cookbook. Remaining shopping items keep their check marks.

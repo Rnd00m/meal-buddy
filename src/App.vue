@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { splitSteps } from "../shared/steps";
 import Toast from "primevue/toast";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useConfirm } from "primevue/useconfirm";
@@ -396,7 +397,11 @@ window.addEventListener("hashchange", handleInvite);
         <b>{{ amount(i.qty) }} {{ i.unit }}</b> {{ i.name }}
       </div>
       <h3 v-if="current.steps">Préparation</h3>
-      <div style="white-space: pre-line">{{ current.steps }}</div>
+      <ol v-if="current.steps" class="preparation">
+        <li v-for="(step, index) in splitSteps(current.steps)" :key="index">
+          {{ step }}
+        </li>
+      </ol>
       <PButton
         :disabled="busy || basketRecipes.has(current.id)"
         @click="addToBasket(current.id, count)"
