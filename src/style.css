@@ -499,8 +499,32 @@ body .line .p-button-text {
   flex: 1 1 200px;
   overflow-wrap: anywhere;
 }
-.meal .portions {
-  margin-right: auto;
+.meal-ingredients {
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--p-text-muted-color);
+}
+.meal-actions {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+.meal-actions .p-button {
+  min-width: var(--control-height);
+}
+@media (max-width: 600px) {
+  .meal-info {
+    flex-basis: 100%;
+  }
+  .meal {
+    gap: 6px;
+  }
+}
+@media (max-width: 400px) {
+  .meal-actions .lucide-arrow-left-right {
+    display: none;
+  }
 }
 .line .checked {
   text-decoration: line-through;

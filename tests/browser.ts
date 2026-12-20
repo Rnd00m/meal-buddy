@@ -520,6 +520,20 @@ try {
     await page.locator("article img").waitFor();
     await click("Remplacer par Galettes");
     await page.locator(".meal").first().getByText("Galettes").waitFor();
+    const meal = page.locator(".meal").first();
+    assert.equal(await meal.locator(".meal-ingredients").innerText(), "farine");
+    for (const width of [1120, 320, 375]) {
+      await page.setViewportSize({ width, height: 720 });
+      const row = (await meal.boundingBox())!;
+      const replace = (await meal
+        .getByRole("button", { name: "Remplacer" })
+        .boundingBox())!;
+      const remove = (await meal
+        .getByRole("button", { name: "Retirer", exact: true })
+        .boundingBox())!;
+      assert(Math.abs(replace.y - remove.y) < 1);
+      assert(Math.abs(row.x + row.width - remove.x - remove.width) < 1);
+    }
     assert.equal(await page.locator(".meal").count(), 1);
     await page.locator(".meal").first().getByText("3 pers.").waitFor();
     await click("Retirer une personne");

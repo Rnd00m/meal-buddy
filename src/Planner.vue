@@ -28,7 +28,7 @@ import {
   authorized,
   busy,
 } from "./store";
-import { shopping, type Meal, type Basket } from "../shared/model";
+import { shopping, type Meal, type Basket, type Recipe } from "../shared/model";
 import ServingPicker from "./ServingPicker.vue";
 import { menuTitle } from "./menu";
 
@@ -54,6 +54,22 @@ function confirmDeletion(target: Basket) {
   });
 }
 const emit = defineEmits<{ replace: [meal: Meal] }>();
+function ingredientSummary(recipe: Recipe) {
+  const names = [...new Set(recipe.ingredients.map(({ name }) => name.trim()))];
+  const main = names.filter((name) => !/^(sel|poivre|eau)$/i.test(name));
+  return (main.length ? main : names).slice(0, 3).join(" · ");
+}
+const meals = computed(() => {
+  const recipes = new Map(
+    state.value.recipes.map((recipe) => [recipe.id, recipe]),
+  );
+  return (
+    basket.value?.meals.map((meal) => ({
+      meal,
+      recipe: recipes.get(meal.recipeId),
+    })) ?? []
+  );
+});
 const items = computed(() =>
   basket.value ? shopping(basket.value, state.value.recipes) : [],
 );
@@ -136,12 +152,15 @@ function date(d: string) {
         "
       />
       <template v-if="page === 'Paniers'">
-        <div v-for="m in basket.meals" :key="m.id" class="line meal">
+        <div v-for="{ meal: m, recipe } in meals" :key="m.id" class="line meal">
           <div class="meal-info">
             <small v-if="m.date || m.slot">
               {{ [m.date && date(m.date), m.slot].filter(Boolean).join(" · ") }}
             </small>
-            <h3>{{ state.recipes.find((r) => r.id === m.recipeId)?.title }}</h3>
+            <h3>{{ recipe?.title }}</h3>
+            <p v-if="recipe" class="meal-ingredients">
+              {{ ingredientSummary(recipe) }}
+            </p>
           </div>
           <ServingPicker
             :model-value="m.count"
@@ -150,16 +169,22 @@ function date(d: string) {
               send('meal', { ...m, basket: basket.id, count: $event })
             "
           />
-          <PButton variant="text" :disabled="busy" @click="emit('replace', m)">
-            <ArrowLeftRight />Remplacer</PButton
-          ><PButton
-            variant="text"
-            aria-label="Retirer"
-            :disabled="busy"
-            @click="send('remove', { basket: basket.id, id: m.id })"
-          >
-            <Trash2 />
-          </PButton>
+          <div class="meal-actions">
+            <PButton
+              variant="text"
+              :disabled="busy"
+              @click="emit('replace', m)"
+            >
+              <ArrowLeftRight />Remplacer</PButton
+            ><PButton
+              variant="text"
+              aria-label="Retirer"
+              :disabled="busy"
+              @click="send('remove', { basket: basket.id, id: m.id })"
+            >
+              <Trash2 />
+            </PButton>
+          </div>
         </div>
         <PButton variant="text" @click="tab = 'Recettes'"
           ><Plus />Ajouter un repas</PButton
