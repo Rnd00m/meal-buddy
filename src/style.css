@@ -3,7 +3,9 @@
     16px "DM Sans Variable",
     sans-serif;
   color: var(--p-text-color);
-  background: #faf9f5;
+  --control-height: 44px;
+  --page-background: #faf9f5;
+  background: var(--page-background);
   --green: var(--p-text-hover-color);
   --orange: var(--p-primary-color);
   --line: #e4e6df;
@@ -59,7 +61,6 @@ header {
 .bar,
 .tools,
 .row,
-nav,
 .filters,
 .line,
 .meta {
@@ -72,6 +73,7 @@ nav,
   justify-content: space-between;
 }
 .logo {
+  white-space: nowrap;
   font: 600 26px Fraunces;
   letter-spacing: -1px;
 }
@@ -89,7 +91,6 @@ nav,
   width: 28px;
   height: 28px;
 }
-nav button,
 .account,
 .filters button {
   padding: 11px 17px;
@@ -105,10 +106,31 @@ nav button,
   max-width: 28%;
   overflow: hidden;
 }
-nav button {
-  color: #69736c;
+.pages {
+  min-height: 100dvh;
 }
-.active,
+.pages main.wrap {
+  margin-block: 0;
+}
+.page-nav.p-tablist,
+.page-nav .p-tablist-content {
+  border: none;
+}
+.page-nav .p-tablist-content {
+  gap: 8px;
+}
+.page-nav .p-tab {
+  color: #69736c;
+  border: none;
+  margin: 0;
+  border-radius: 40px;
+  padding: 11px 17px;
+  font-size: 15px;
+}
+.page-nav .p-tablist-active-bar {
+  display: none;
+}
+.page-nav .p-tab[aria-selected="true"],
 .meta > button {
   background: #e8f1e9;
   color: var(--green);
@@ -130,16 +152,47 @@ p {
   line-height: 1.55;
   margin-top: 6px;
 }
+body .p-inputtext,
+body .p-select,
+body .p-togglebutton,
+body .p-button:not(.p-button-icon-only),
+.filters button,
+.account {
+  min-height: var(--control-height);
+}
+body .p-inputtext,
+body .p-select-label,
+body .p-button:not(.p-button-icon-only),
+.filters button,
+.account {
+  padding-block: 0.5rem;
+  line-height: 1.25;
+}
+body .p-select-label {
+  align-content: center;
+}
 body .p-button:not(.p-button-icon-only, .p-button-text) {
   border-radius: 14px;
-  padding: 14px 20px;
+  padding-inline: 20px;
   font-weight: 650;
   white-space: nowrap;
   display: flex;
   gap: 9px;
 }
+.recipe-results {
+  margin-top: 24px;
+  /* Reserve the full viewport before results change, even with the keyboard open. */
+  min-height: 100vh;
+  min-height: 100lvh;
+  overflow-anchor: none;
+}
 .tools {
-  margin: 34px 0 26px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--page-background);
+  padding-block: 10px;
+  margin-bottom: 16px;
 }
 .filters {
   gap: 8px;
@@ -148,7 +201,7 @@ body .p-button:not(.p-button-icon-only, .p-button-text) {
 }
 .filters button {
   white-space: nowrap;
-  padding: 11px 15px;
+  padding-inline: 15px;
   font-size: 14px;
 }
 .filters svg,
@@ -175,7 +228,7 @@ body .p-button:not(.p-button-icon-only, .p-button-text) {
   padding-left: 42px;
   border-radius: 40px;
   font-size: 14px;
-  height: 46px;
+  height: var(--control-height);
 }
 .grid {
   display: grid;
@@ -431,6 +484,16 @@ body .line .p-button-text {
     order: -1;
   }
 }
+@media (max-width: 960px) {
+  .account {
+    width: 44px;
+    height: var(--control-height);
+    padding: 0;
+  }
+  .account span {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
   .bar {
     height: auto;
@@ -440,25 +503,38 @@ body .line .p-button-text {
   .logo {
     font-size: 22px;
   }
-  .account {
-    max-width: 44%;
+  .page-add span {
+    display: none;
   }
-  nav {
+  .page-nav {
+    order: 1;
     width: 100%;
-    justify-content: space-around;
+  }
+  .page-nav .p-tablist-content {
     gap: 0;
   }
-  nav button,
-  .account {
+  .page-nav .p-tab {
+    flex: 1 1 0;
+    justify-content: center;
     font-size: 13px;
-    padding: 10px;
+    padding: 12px 0;
     gap: 5px;
+  }
+  .page-nav .p-tab svg {
+    width: 16px;
+    height: 16px;
   }
   section {
     padding-top: 28px;
   }
+  .search input {
+    font-size: 16px;
+  }
+  .recipe-results {
+    margin-top: 10px;
+  }
   .tools {
-    margin: 20px 0;
+    margin-bottom: 10px;
   }
   .grid {
     grid-template-columns: 1fr;
@@ -467,8 +543,22 @@ body .line .p-button-text {
   .spread {
     gap: 18px;
   }
-  .intro .p-button {
-    width: 100%;
+  .intro {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .intro h1 {
+    font-size: clamp(30px, 8.5vw, 36px);
+    line-height: 44px;
+  }
+  body .intro .p-button.page-add {
+    flex: 0 0 var(--control-height);
+    height: var(--control-height);
+    padding: 0;
+  }
+  .page-add svg {
+    width: 23px;
+    height: 23px;
   }
   .panel {
     padding: 16px;

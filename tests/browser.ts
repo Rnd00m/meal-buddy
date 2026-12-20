@@ -8,6 +8,7 @@ try {
   try {
     const page = await browser.newPage({
       viewport: { width: 1120, height: 900 },
+      hasTouch: true,
     });
     page.setDefaultTimeout(6000);
     let signal: ((stamp: string) => void) | undefined;
@@ -66,6 +67,8 @@ try {
     page.on("pageerror", console.error);
     const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).first().click();
+    const navigate = (name: string) =>
+      page.getByRole("tab", { name, exact: true }).click();
     const field = (name: string, value: string) =>
       page.getByLabel(name, { exact: true }).fill(value);
     await page.goto("http://127.0.0.1:5197", { waitUntil: "domcontentloaded" });
@@ -82,6 +85,108 @@ try {
         ),
       );
     assert.equal(new Set(bottomGaps).size, 1, "Pieds de carte alignés");
+    const favicon = await page.locator('link[rel="icon"]').getAttribute("href");
+    assert(
+      favicon &&
+        (await page.request.get(new URL(favicon, page.url()).href)).ok(),
+    );
+    for (const width of [1120, 320]) {
+      await page.setViewportSize({ width, height: 680 });
+      const search = page.getByRole("searchbox");
+      const toolbar = page.locator(".tools");
+      const checkPinned = async () => {
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            ),
+        );
+        assert(Math.abs((await toolbar.boundingBox())!.y) < 1);
+        assert((await page.locator("header").boundingBox())!.y < 0);
+      };
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      assert(await page.evaluate(() => window.scrollY > 300));
+      await checkPinned();
+      await search.click();
+      if (width === 320) await page.setViewportSize({ width, height: 390 });
+      for (const letter of "verrines") {
+        await search.pressSequentially(letter);
+        await checkPinned();
+      }
+      await search.press("Enter");
+      await search.blur();
+      await page.setViewportSize({ width, height: 680 });
+      await checkPinned();
+      assert.equal(await page.locator("article").count(), 1);
+      const card = (await page.locator("article").boundingBox())!;
+      assert(card.y >= (await toolbar.boundingBox())!.height && card.y < 680);
+      await search.fill("aucun résultat possible");
+      await page.getByText("Aucune recette trouvée").waitFor();
+      await checkPinned();
+      await search.fill("");
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await click("Desserts");
+      await checkPinned();
+      assert.equal(await page.locator("article").count(), 1);
+      await click("Toutes");
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    const addButton = page.getByRole("button", {
+      name: "Ajouter une recette",
+      exact: true,
+    });
+    const accountButton = page.getByRole("button", {
+      name: "Connexion",
+      exact: true,
+    });
+    const nav = page.getByRole("tablist", { name: "Navigation principale" });
+    await nav.waitFor();
+    assert(
+      (await accountButton.boundingBox())!.y < (await nav.boundingBox())!.y,
+    );
+    assert((await addButton.boundingBox())!.width <= 48);
+    assert(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    const session = await page.context().newCDPSession(page);
+    const swipe = async (x: number, y: number, dx: number, dy = 0) => {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+      });
+      for (let i = 1; i <= 5; i++)
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x + (dx * i) / 5, y: y + (dy * i) / 5 }],
+        });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+    };
+    const selectedPage = (name: string) =>
+      page.getByRole("tab", { name, selected: true }).waitFor();
+    const checkMobileBasketButton = async () => {
+      const button = page.getByRole("button", { name: "Nouveau panier" });
+      await button.locator("svg.lucide-plus").waitFor();
+      assert(await button.locator("span").isHidden());
+      assert.equal((await button.boundingBox())!.width, 44);
+    };
+    const filters = await page.locator(".filters").boundingBox();
+    await swipe(250, filters!.y + 16, -160);
+    await selectedPage("Recettes");
+    await swipe(250, 410, -160);
+    await selectedPage("Paniers");
+    await checkMobileBasketButton();
+    await swipe(250, 410, -160);
+    await selectedPage("Courses");
+    await checkMobileBasketButton();
+    await swipe(60, 410, 160);
+    await selectedPage("Paniers");
+    await swipe(60, 410, 160);
+    await selectedPage("Recettes");
+    await session.detach();
+    await page.setViewportSize({ width: 1120, height: 900 });
     await click("Connexion");
     const submit = page.locator('.p-dialog button[type="submit"]');
     await submit.waitFor();
@@ -142,6 +247,12 @@ try {
     assert(await page.getByLabel("Lien de recette").isHidden());
     await imports.click();
     assert.equal(await fieldHeight("Lien de recette"), inputHeight);
+    const linkBox = (await page.getByLabel("Lien de recette").boundingBox())!;
+    const importBox = (await page
+      .getByRole("button", { name: "Importer", exact: true })
+      .boundingBox())!;
+    assert.equal(importBox.height, linkBox.height);
+    assert(importBox.y >= linkBox.y + linkBox.height);
     assert(await page.getByLabel("Nom de la recette").isHidden());
     await page.route("**/api/import", (route) =>
       route.fulfill({
@@ -213,7 +324,7 @@ try {
     await page.getByText(/Ajouté au panier · Menus de la semaine/).waitFor();
     await basketIcon.waitFor();
     assert.equal(await page.getByRole("dialog").count(), 0);
-    await click("Paniers");
+    await navigate("Paniers");
     await page.getByText("3 pers.").waitFor();
     await click("Nouveau panier");
     const name = page.getByLabel("Nom du panier");
@@ -270,7 +381,7 @@ try {
     );
     await page.keyboard.press("Escape");
     await page.getByRole("searchbox").waitFor();
-    await click("Paniers");
+    await navigate("Paniers");
     const selected = page.getByRole("combobox", { name: "Panier" });
     assert.equal(await selected.innerText(), "Weekend");
     await selected.click();
@@ -335,12 +446,12 @@ try {
     await click("Voir la liste de courses");
     await page.getByText("100 g farine").click();
     await page.getByText("1 / 1 articles cochés").waitFor();
-    await click("Paniers");
+    await navigate("Paniers");
     await click("Retirer");
     await page
       .getByText("Galettes", { exact: true })
       .waitFor({ state: "hidden" });
-    await click("Recettes");
+    await navigate("Recettes");
     await addIcon.waitFor();
     await click("Ajouter au panier");
     await basketIcon.waitFor();
@@ -362,7 +473,7 @@ try {
       .waitFor();
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     assert.equal(await page.locator("article").count(), 0);
-    await click("Paniers");
+    await navigate("Paniers");
     await selected.waitFor();
     assert.equal(await page.locator(".meal").count(), 0);
     await selected.click();

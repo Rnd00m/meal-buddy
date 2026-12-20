@@ -87,7 +87,7 @@ function save() {
 <template>
   <RecipeEditorLayout v-model="tab" :editing="!!current" :importing="busy">
     <template #import>
-      <form class="row import-recipe" @submit.prevent="load">
+      <form @submit.prevent="load">
         <InputText
           v-model="url"
           type="url"
@@ -195,15 +195,3 @@ function save() {
     </form>
   </RecipeEditorLayout>
 </template>
-
-<style scoped>
-.import-recipe {
-  flex-flow: row wrap;
-}
-.import-recipe .p-inputtext {
-  flex: 1 1 180px;
-}
-.import-recipe .p-button {
-  flex: 1 0 auto;
-}
-</style>

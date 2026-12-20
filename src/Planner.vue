@@ -107,9 +107,11 @@ function date(d: string) {
 </script>
 <template>
   <section v-if="tab !== 'Recettes'">
-    <div class="row spread">
+    <div class="row spread intro">
       <h1>{{ tab === "Paniers" ? "Mes paniers" : "Liste de courses" }}</h1>
-      <PButton @click="create"><Plus />Nouveau panier</PButton>
+      <PButton class="page-add" aria-label="Nouveau panier" @click="create"
+        ><Plus /><span>Nouveau panier</span></PButton
+      >
     </div>
     <div v-if="!basket" class="empty">
       <ShoppingBasket />

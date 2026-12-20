@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { splitSteps } from "../shared/steps";
+import PageTabs from "./PageTabs.vue";
 import Toast from "primevue/toast";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useConfirm } from "primevue/useconfirm";
@@ -7,17 +8,15 @@ import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import { useNotifications } from "./notifications";
 import InputText from "primevue/inputtext";
-import { ref, computed, watch, defineAsyncComponent } from "vue";
+import { ref, computed, watch, nextTick, defineAsyncComponent } from "vue";
 import {
   ArrowLeftRight,
   BookOpen,
   ShoppingBasket,
-  ShoppingCart,
   Heart,
   Plus,
   Search,
   ChefHat,
-  UserRound,
   Pencil,
   Trash2,
   LayoutGrid,
@@ -150,11 +149,6 @@ function addToBasket(id: string, count: number) {
     },
   );
 }
-const nav = [
-  ["Recettes", BookOpen],
-  ["Paniers", ShoppingBasket],
-  ["Courses", ShoppingCart],
-] as const;
 const filters = [
   ["Toutes", LayoutGrid],
   ["Favoris", Heart],
@@ -183,6 +177,16 @@ const list = computed(() =>
       ).includes(normalize(search.value)),
   ),
 );
+const results = ref<HTMLElement>();
+watch([search, filter], async () => {
+  const panel = results.value;
+  // Only restore an already pinned search. The list can shrink during patching.
+  if (!panel || panel.getBoundingClientRect().top > 1) return;
+  await nextTick();
+  if (results.value !== panel) return;
+  const top = Math.ceil(window.scrollY + panel.getBoundingClientRect().top);
+  window.scrollTo({ top, behavior: "instant" });
+});
 function show(r: Card) {
   recipeId.value = r.id;
   count.value = selectedCount(r);
@@ -213,31 +217,11 @@ window.addEventListener("hashchange", handleInvite);
 <template>
   <Toast position="bottom-center" :base-z-index="2000" :limit="3" />
   <ConfirmDialog :draggable="false" />
-  <header>
-    <div class="wrap bar">
-      <PButton unstyled class="logo" @click="tab = 'Recettes'">
-        <span><ChefHat /></span>Meal Buddy
-      </PButton>
-      <nav>
-        <PButton
-          unstyled
-          v-for="[title, icon] in nav"
-          :key="title"
-          :class="{ active: tab === title }"
-          @click="tab = title"
-        >
-          <component :is="icon" />{{ title }}
-        </PButton>
-      </nav>
-      <PButton unstyled class="account" @click="account">
-        <UserRound />{{
-          state.email ? state.family || state.name : "Connexion"
-        }}
-      </PButton>
-    </div>
-  </header>
-  <main class="wrap">
-    <section v-if="tab === 'Recettes'">
+  <PageTabs
+    :account-label="state.email ? state.family || state.name : 'Connexion'"
+    @account="account"
+  >
+    <section>
       <div class="row spread intro">
         <div>
           <h1>{{ state.email ? "Mes recettes" : "Les recettes" }}</h1>
@@ -252,7 +236,9 @@ window.addEventListener("hashchange", handleInvite);
             }}
           </p>
         </div>
-        <PButton @click="add"><Plus />Ajouter une recette</PButton>
+        <PButton class="page-add" aria-label="Ajouter une recette" @click="add"
+          ><Plus /><span>Ajouter une recette</span></PButton
+        >
       </div>
       <div v-if="replacement" class="row spread replacing">
         <strong
@@ -262,113 +248,115 @@ window.addEventListener("hashchange", handleInvite);
           >Annuler</PButton
         >
       </div>
-      <div class="tools">
-        <div class="filters">
-          <template v-for="[name, icon] in filters" :key="name"
-            ><PButton
-              unstyled
-              v-if="
-                ['Toutes', 'Favoris'].includes(name) ||
-                state.recipes.some((r) => r.category === name)
-              "
-              :class="{ chosen: filter === name }"
-              @click="filter = name"
+      <div ref="results" class="recipe-results">
+        <div class="tools">
+          <div class="filters">
+            <template v-for="[name, icon] in filters" :key="name"
+              ><PButton
+                unstyled
+                v-if="
+                  ['Toutes', 'Favoris'].includes(name) ||
+                  state.recipes.some((r) => r.category === name)
+                "
+                :class="{ chosen: filter === name }"
+                @click="filter = name"
+              >
+                <component :is="icon" />{{
+                  ["Entrée", "Plat", "Dessert", "Boisson"].includes(name)
+                    ? name + "s"
+                    : name
+                }}
+              </PButton></template
             >
-              <component :is="icon" />{{
-                ["Entrée", "Plat", "Dessert", "Boisson"].includes(name)
-                  ? name + "s"
-                  : name
-              }}
-            </PButton></template
-          >
+          </div>
+          <IconField class="search"
+            ><InputIcon><Search /></InputIcon
+            ><InputText
+              aria-label="Rechercher une recette"
+              v-model="search"
+              type="search"
+              placeholder="Rechercher une recette…"
+          /></IconField>
         </div>
-        <IconField class="search"
-          ><InputIcon><Search /></InputIcon
-          ><InputText
-            aria-label="Rechercher une recette"
-            v-model="search"
-            type="search"
-            placeholder="Rechercher une recette…"
-        /></IconField>
-      </div>
-      <div class="grid">
-        <article v-for="r in list" :key="r.id">
-          <PButton
-            unstyled
-            class="picture"
-            :aria-label="r.title"
-            @click="show(r)"
-          >
-            <ChefHat /><RecipeImage v-if="r.image" :image="r.image" />
-          </PButton>
-          <PButton
-            unstyled
-            class="like"
-            :aria-pressed="favorite(r)"
-            :aria-label="'Favori ' + r.title"
-            @click="authorized() && send('favorite', { id: r.id })"
-          >
-            <Heart />
-          </PButton>
-          <div class="info">
-            <small>{{ r.category }}</small><PButton
+        <div class="grid">
+          <article v-for="r in list" :key="r.id">
+            <PButton
               unstyled
-              class="title"
+              class="picture"
+              :aria-label="r.title"
               @click="show(r)"
             >
-              {{ r.title }}
+              <ChefHat /><RecipeImage v-if="r.image" :image="r.image" />
             </PButton>
-            <div class="meta">
-              <RecipeDuration :minutes="r.minutes" />
-              <ServingPicker
-                :model-value="selectedCount(r)"
-                :disabled="basketRecipes.has(r.id)"
-                @update:model-value="servings[r.id] = $event"
-              />
-              <PButton
+            <PButton
+              unstyled
+              class="like"
+              :aria-pressed="favorite(r)"
+              :aria-label="'Favori ' + r.title"
+              @click="authorized() && send('favorite', { id: r.id })"
+            >
+              <Heart />
+            </PButton>
+            <div class="info">
+              <small>{{ r.category }}</small><PButton
                 unstyled
-                :disabled="busy || basketRecipes.has(r.id)"
-                :aria-label="basketAction(r)"
-                :title="basketAction(r)"
-                @click="addToBasket(r.id, selectedCount(r))"
+                class="title"
+                @click="show(r)"
               >
-                <ShoppingBasket v-if="basketRecipes.has(r.id)" />
-                <ArrowLeftRight v-else-if="replacement" />
-                <Plus v-else />
+                {{ r.title }}
               </PButton>
+              <div class="meta">
+                <RecipeDuration :minutes="r.minutes" />
+                <ServingPicker
+                  :model-value="selectedCount(r)"
+                  :disabled="basketRecipes.has(r.id)"
+                  @update:model-value="servings[r.id] = $event"
+                />
+                <PButton
+                  unstyled
+                  :disabled="busy || basketRecipes.has(r.id)"
+                  :aria-label="basketAction(r)"
+                  :title="basketAction(r)"
+                  @click="addToBasket(r.id, selectedCount(r))"
+                >
+                  <ShoppingBasket v-if="basketRecipes.has(r.id)" />
+                  <ArrowLeftRight v-else-if="replacement" />
+                  <Plus v-else />
+                </PButton>
+              </div>
             </div>
-          </div>
-        </article>
-      </div>
-      <div v-if="!list.length" class="empty">
-        <BookOpen />
-        <h3>
-          {{
-            replacement && state.recipes.length === 1
-              ? "Ajoutez une autre recette pour remplacer ce repas"
-              : state.recipes.length
-                ? "Aucune recette trouvée"
-                : "Votre carnet est vide"
-          }}
-        </h3>
-        <PButton
-          unstyled
-          v-if="
-            state.recipes.length && (!replacement || state.recipes.length > 1)
-          "
-          @click="
-            filter = 'Toutes';
-            search = '';
-          "
-        >
-          Réinitialiser les filtres</PButton
-        ><PButton unstyled v-else @click="add">
-          Saisir une recette ou importer un lien
-        </PButton>
+          </article>
+        </div>
+        <div v-if="!list.length" class="empty">
+          <BookOpen />
+          <h3>
+            {{
+              replacement && state.recipes.length === 1
+                ? "Ajoutez une autre recette pour remplacer ce repas"
+                : state.recipes.length
+                  ? "Aucune recette trouvée"
+                  : "Votre carnet est vide"
+            }}
+          </h3>
+          <PButton
+            unstyled
+            v-if="
+              state.recipes.length && (!replacement || state.recipes.length > 1)
+            "
+            @click="
+              filter = 'Toutes';
+              search = '';
+            "
+          >
+            Réinitialiser les filtres</PButton
+          ><PButton unstyled v-else @click="add">
+            Saisir une recette ou importer un lien
+          </PButton>
+        </div>
       </div>
     </section>
-    <Planner v-if="tab !== 'Recettes'" @replace="startReplacement" />
-  </main>
+    <template #planner><Planner @replace="startReplacement" /></template>
+  </PageTabs>
   <Modal
     modal
     :visible="!!dialog && dialog !== 'Nouveau panier'"
