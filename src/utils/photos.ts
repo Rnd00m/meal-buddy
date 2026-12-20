@@ -14,8 +14,8 @@ export async function uploadPhoto(space: string, blob: Blob) {
     );
   return path;
 }
-export async function removePhoto(path: string) {
-  const { error } = await client().storage.from(bucket).remove([path]);
+export async function removePhotos(paths: string[]) {
+  const { error } = await client().storage.from(bucket).remove(paths);
   if (error) throw new Error("Le nettoyage de la photo a échoué.");
 }
 export async function downloadPhoto(path: string) {

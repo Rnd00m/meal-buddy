@@ -86,6 +86,8 @@ pnpm dlx supabase@3.7.0 db push --remote --dry-run
 pnpm dlx supabase@3.7.0 db push --remote
 ```
 
+For an existing deployment, apply the pending gallery migration before deploying the new client. Existing single images remain the cover and need no manual conversion.
+
 The migrations set up the private cookbook schema, a Realtime publication entry with a per-user read policy, a private Storage bucket and two authenticated RPCs. Keep the `meal_buddy` schema outside the schemas exposed by the Data API. Future changes belong in new timestamped migration files.
 
 In **Authentication**, enable email/password sign-up. Set the Site URL to `http://localhost:5173` for development or to your deployed origin. If email confirmation is on, confirm the account before signing in. Set the hosted password policy to at least 12 characters with uppercase, lowercase, digits and symbols. SQL migrations do not apply the local Auth settings in [config.jsonc](./supabase/config.jsonc) to the hosted project. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) for confirmation emails outside the Supabase project team.
@@ -112,7 +114,7 @@ Express runs Vite in development mode and serves the API under `/api`. Leave the
 ### How imports and quantities work
 
 - **Recipe import** reads Recipe JSON-LD, including nested sections and HTML lists. When instructions are missing or flattened, the importer also checks Jow page data and HTML patterns used by Marmiton, Jow, 750g, CuisineAZ, Cuisine Actuelle, Le Journal des Femmes and Ptitchef. Other sites using Schema.org recipe markup or WordPress Recipe Maker may also work. Review each numbered step, edit its text or use the arrow buttons to reorder steps before saving. When editing a saved recipe, importing a link updates only the preparation steps in the draft. Save to apply the change. Pages that block requests or generate their data with JavaScript may require manual entry.
-- **Photos** use one source at a time. Choose **Lien** for an external HTTPS image or **Fichier** for a personal JPEG, PNG or WebP up to 15 MiB. Changing modes clears the other source. The browser resizes the longest edge to at most 960 pixels and compresses the photo to WebP at 200 KiB or less before upload. The private `meal-photos` bucket enforces the size and MIME type. PostgreSQL stores only a path or URL. Replacing or deleting the photo also requests deletion of the old object. An interrupted upload or cleanup can leave an unreferenced file.
+- **Photos** — Attach up to six photos per recipe. Select **Lien** for a list of HTTPS URLs or **Fichier** for one or more JPEG, PNG or WebP files (15 MiB each). Switching modes clears the draft gallery. The first photo appears on the card. Use the star to change the cover and the bin to remove an image. Each uploaded photo is compressed individually to WebP (960 px maximum edge and 200 KiB maximum) in the private storage bucket. Only URLs or paths are stored in the recipe. A failed cleanup after an interrupted request can leave unused files.
 - **Shopping lists** combine matching ingredient names and units, ignoring case. The app converts kilograms to grams and liters or centiliters to milliliters. Ingredients without a quantity remain on the list. Review spelling and units when importing from different sites.
 - **Deletion** has two scopes. Deleting a basket removes its meals and checklist but keeps the recipes. Deleting a recipe removes it from every basket in the current cookbook. Remaining shopping items keep their check marks.
 

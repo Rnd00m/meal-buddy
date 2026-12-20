@@ -507,6 +507,15 @@ try {
       "Galettes",
     );
     await field("Lien HTTPS de la photo", "https://example.org/photo.jpg");
+    await click("Ajouter un lien");
+    await field("Lien HTTPS de la photo 2", "https://example.org/second.jpg");
+    await click("Utiliser la photo 2 en couverture");
+    assert.equal(
+      await page
+        .getByLabel("Lien HTTPS de la photo", { exact: true })
+        .inputValue(),
+      "https://example.org/second.jpg",
+    );
     await page.getByText("Fichier", { exact: true }).click();
     assert.equal(await page.getByLabel("Lien HTTPS de la photo").count(), 0);
     const png = await page.evaluate(() => {
@@ -518,15 +527,21 @@ try {
       ctx.fillRect(0, 0, 1920, 1080);
       return canvas.toDataURL().split(",")[1];
     });
-    await page.locator("input[type=file]").setInputFiles({
-      name: "meal.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(png, "base64"),
-    });
-    await page.locator("img.preview").waitFor();
+    await page.locator("input[type=file]").setInputFiles(
+      ["meal.png", "plate.png", "dish.png"].map((name) => ({
+        name,
+        mimeType: "image/png",
+        buffer: Buffer.from(png, "base64"),
+      })),
+    );
+    await page.locator("img.preview").nth(2).waitFor();
+    await click("Utiliser la photo 2 en couverture");
+    await click("Retirer la photo 3");
+    assert.equal(await page.locator("img.preview").count(), 2);
     assert.equal(
       await page
         .locator("img.preview")
+        .first()
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
       960,
     );
@@ -658,6 +673,16 @@ try {
     await click("Ajouter au panier");
     await basketIcon.waitFor();
     await click("Galettes");
+    await page.getByText("Photo 1 sur 2").waitFor();
+    await page.locator(".p-galleria-next-button").click();
+    await page.getByText("Photo 2 sur 2").waitFor();
+    await click("Modifier la recette");
+    await page.locator("img.preview").nth(1).waitFor();
+    await click("Utiliser la photo 2 en couverture");
+    await click("Enregistrer la recette");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await click("Galettes");
+    await page.getByText("Photo 1 sur 2").waitFor();
     await click("Supprimer la recette");
     const confirmation = page.getByRole("alertdialog");
     await confirmation.getByText(/Weekend/).waitFor();
@@ -668,7 +693,9 @@ try {
       (r) => r.request().method() === "DELETE" && r.url().includes("/storage/"),
     );
     await click("Confirmer la suppression");
-    assert.equal((await removed).status(), 200);
+    const deletion = await removed;
+    assert.equal(deletion.status(), 200);
+    assert.equal(deletion.request().postDataJSON().prefixes.length, 2);
     await page
       .locator(".p-toast")
       .getByText("Recette supprimée · Galettes")

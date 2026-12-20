@@ -9,10 +9,10 @@ import { ref } from "vue";
 import { Trash2, Plus, Link2 } from "@lucide/vue";
 import { useNotifications } from "./notifications";
 import { current, send, busy, open } from "./store";
-import type { Recipe } from "../shared/model";
+import { recipePhotos, type Recipe } from "../shared/model";
 import PhotoField from "./PhotoField.vue";
 const photoVersion = ref(0);
-const photo = ref<Blob>();
+
 const processing = ref(false);
 const notify = useNotifications();
 const blank = () => ({ qty: null, unit: "", name: "" });
@@ -35,6 +35,7 @@ function editableSteps(text: string) {
   const steps = splitSteps(text);
   return steps.length ? steps : [""];
 }
+const photos = ref<(string | Blob)[]>(recipePhotos(draft.value));
 const steps = ref(editableSteps(draft.value.steps));
 function load() {
   send<Recipe>("import", { url: url.value }, (r) => {
@@ -51,7 +52,7 @@ function load() {
     }
     tab.value = "create";
     photoVersion.value++;
-    photo.value = undefined;
+    photos.value = recipePhotos(r);
     draft.value = r;
     steps.value = editableSteps(r.steps);
     if (!r.steps)
@@ -67,7 +68,7 @@ function save() {
     "save",
     {
       id: current.value?.id,
-      photo: photo.value,
+      photos: photos.value.filter(Boolean),
       recipe: {
         ...draft.value,
         steps: joinSteps(steps.value),
@@ -111,8 +112,7 @@ function save() {
       /></label>
       <PhotoField
         :key="photoVersion"
-        v-model="draft.image"
-        v-model:file="photo"
+        v-model="photos"
         v-model:processing="processing"
       />
       <div class="recipe-fields">

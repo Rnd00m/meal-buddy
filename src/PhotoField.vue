@@ -3,43 +3,57 @@ import FileUpload, { type FileUploadSelectEvent } from "primevue/fileupload";
 import SelectButton from "primevue/selectbutton";
 import InputText from "primevue/inputtext";
 import ProgressSpinner from "primevue/progressspinner";
-import { ref, onBeforeUnmount } from "vue";
+import { Star, Trash2, Plus } from "@lucide/vue";
+import { computed, ref, onBeforeUnmount } from "vue";
 import RecipeImage from "./RecipeImage.vue";
 import { useNotifications } from "./notifications";
 import { isStored, optimizePhoto } from "./utils/photos";
+import { maxPhotos } from "../shared/model";
 
-const image = defineModel<string>({ required: true });
-const file = defineModel<Blob | undefined>("file");
+const photos = defineModel<(string | Blob)[]>({ required: true });
 const processing = defineModel<boolean>("processing", { required: true });
 const notify = useNotifications();
-const mode = ref(isStored(image.value) ? "Fichier" : "Lien");
-let mounted = true;
-const preview = ref("");
+const first = photos.value[0];
+const mode = ref(
+  first instanceof Blob || isStored(first || "") ? "Fichier" : "Lien",
+);
+const rows = computed(() =>
+  mode.value === "Lien" && !photos.value.length ? [""] : photos.value,
+);
 const picker = ref<InstanceType<typeof FileUpload>>();
-function reset() {
-  if (preview.value) URL.revokeObjectURL(preview.value);
-  preview.value = "";
-  file.value = undefined;
-  image.value = "";
-  picker.value?.clear();
-}
+let mounted = true;
 onBeforeUnmount(() => {
   mounted = false;
-  if (preview.value) URL.revokeObjectURL(preview.value);
 });
+
+function cover(index: number) {
+  const list = [...photos.value];
+  const [selected] = list.splice(index, 1);
+  photos.value = [selected, ...list];
+}
 async function select(event: FileUploadSelectEvent) {
-  const source = event.files[0] as File & { objectURL?: string };
-  if (!source) return;
-  if (source.objectURL) URL.revokeObjectURL(source.objectURL);
+  const files = Array.from(event.files) as (File & { objectURL?: string })[];
+  for (const file of files)
+    if (file.objectURL) URL.revokeObjectURL(file.objectURL);
   processing.value = true;
   try {
-    const optimized = await optimizePhoto(source);
-    if (!mounted) return;
-    reset();
-    file.value = optimized;
-    preview.value = URL.createObjectURL(optimized);
-  } catch (e) {
-    notify.error(e instanceof Error ? e.message : "Photo invalide.");
+    if (files.length + photos.value.length > maxPhotos) {
+      notify.warn(
+        "Choisissez au maximum " + maxPhotos + " photos par recette.",
+      );
+      return;
+    }
+    // Process one bitmap at a time to keep memory usage low on phones.
+    for (const file of files) {
+      try {
+        const image = await optimizePhoto(file);
+        if (!mounted) return;
+        photos.value = [...photos.value, image];
+      } catch (e) {
+        if (!mounted) return;
+        notify.error(e instanceof Error ? e.message : "Photo invalide.");
+      }
+    }
   } finally {
     processing.value = false;
     picker.value?.clear();
@@ -49,67 +63,102 @@ async function select(event: FileUploadSelectEvent) {
 <template>
   <div class="field">
     <div class="row spread">
-      <span>Photo (facultative)</span>
+      <span>Photos ({{ maxPhotos }} maximum)</span>
       <SelectButton
         v-model="mode"
         :options="['Lien', 'Fichier']"
         :allow-empty="false"
         :disabled="processing"
-        aria-label="Source de la photo"
-        @change="reset"
+        aria-label="Source des photos"
+        @change="photos = []"
       />
     </div>
-    <InputText
-      v-if="mode === 'Lien'"
-      v-model.trim="image"
-      type="url"
-      pattern="https://.*"
-      placeholder="https://…"
-      aria-label="Lien HTTPS de la photo"
-    />
-    <template v-else>
+    <template v-if="mode === 'Fichier'">
       <div class="row spread">
         <FileUpload
           mode="basic"
           ref="picker"
+          multiple
           custom-upload
           accept="image/jpeg,image/png,image/webp"
-          choose-label="Choisir une photo"
-          :disabled="processing"
+          choose-label="Choisir des photos"
+          :disabled="processing || photos.length >= maxPhotos"
           @select="select"
-          ><template #filelabel><span /></template
-        ></FileUpload>
+        >
+          <template #filelabel><span /></template>
+        </FileUpload>
         <ProgressSpinner
           v-if="processing"
-          aria-label="Compression de la photo"
+          aria-label="Compression des photos"
           style="width: 28px; height: 28px"
         />
-        <small v-else-if="file"
-          >WebP · {{ Math.ceil(file.size / 1024) }} Ko</small
-        >
       </div>
       <small
-        >JPEG, PNG ou WebP, 15 Mo maximum. Compression avant envoi à 200 Ko
-        maximum.</small
+        >JPEG, PNG ou WebP, 15 Mo par fichier. Compression à 200 Ko maximum par
+        photo.</small
       >
     </template>
-    <div v-if="preview || image" class="row">
-      <RecipeImage
-        v-if="mode === 'Fichier'"
-        class="preview"
-        :image="preview || image"
-      />
+    <div v-for="(photo, index) in rows" :key="index" class="photo-row">
+      <div class="field">
+        <small>{{ index === 0 ? "Couverture" : "Photo " + (index + 1) }}</small>
+        <InputText
+          v-if="mode === 'Lien' && typeof photo === 'string'"
+          type="url"
+          pattern="https://.*"
+          :aria-label="
+            index
+              ? 'Lien HTTPS de la photo ' + (index + 1)
+              : 'Lien HTTPS de la photo'
+          "
+          placeholder="https://…"
+          :model-value="photo"
+          @update:model-value="photos[index] = $event?.trim() ?? ''"
+        />
+        <RecipeImage v-else class="preview" :image="photo" />
+      </div>
       <PButton
+        v-if="index"
         type="button"
         variant="text"
+        :disabled="processing || !photo"
+        :aria-label="'Utiliser la photo ' + (index + 1) + ' en couverture'"
+        title="Définir comme couverture"
+        @click="cover(index)"
+        ><Star
+      /></PButton>
+      <PButton
+        v-if="photo || index"
+        type="button"
+        variant="text"
+        severity="danger"
         :disabled="processing"
-        @click="reset"
-        >Retirer la photo</PButton
-      >
+        :aria-label="'Retirer la photo ' + (index + 1)"
+        @click="photos.splice(index, 1)"
+        ><Trash2
+      /></PButton>
     </div>
+    <PButton
+      v-if="mode === 'Lien' && photos.length < maxPhotos"
+      variant="text"
+      type="button"
+      :disabled="!photos.length || !photos.at(-1)"
+      @click="photos.push('')"
+      ><Plus /> Ajouter un lien</PButton
+    >
   </div>
 </template>
 <style scoped>
+.photo-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.photo-row .field {
+  flex: 1;
+}
+.photo-row .p-button {
+  padding: 10px;
+}
 .preview {
   width: 96px;
   height: 68px;

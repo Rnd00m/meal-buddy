@@ -119,3 +119,61 @@ test("Private storage and Realtime policies follow family membership", async (t)
     [{ name: path }],
   );
 });
+
+test("Galeries : validation, changement de couverture et nettoyage des fichiers", async (t) => {
+  const { db, register, client } = await database();
+  t.after(() => db.close());
+  const owner = await register("photos@example.org", "Photographe");
+  const user = client(owner);
+  const a = owner + "/" + owner + ".webp";
+  const b = owner + "/00000000-0000-4000-8000-000000000002.webp";
+  await db.query(
+    "insert into storage.objects values ('meal-photos',$1),('meal-photos',$2)",
+    [a, b],
+  );
+  const recipe = { ...examples[0], image: a, extraImages: [b] };
+  await user.write("saveGallery", { recipe });
+  const first = (await user.read()).recipes[0];
+  const id = first.id;
+  assert.deepEqual(first.extraImages, [b]);
+  for (const extraImages of [
+    [a],
+    [b, b],
+    [examples[0].image],
+    [b.replace("2.webp", "3.webp")],
+    [null],
+  ])
+    await assert.rejects(
+      user.write("saveGallery", { id, recipe: { ...recipe, extraImages } }),
+    );
+  await assert.rejects(user.write("save", { id, recipe: examples[1] }));
+  const reordered = await user.write("saveGallery", {
+    id,
+    recipe: { ...recipe, image: b, extraImages: [a] },
+  });
+  assert.deepEqual(reordered.removedPhotos, []);
+  await assert.rejects(
+    user.write("save", { recipe: { ...examples[1], image: a } }),
+  );
+  const removed = await user.write("save", {
+    id,
+    recipe: { ...recipe, image: b, extraImages: [] },
+  });
+  assert.deepEqual(removed.removedPhotos, [a]);
+  const urls = Array.from(
+    { length: 6 },
+    (_, i) => "https://example.org/" + i + ".jpg",
+  );
+  await assert.rejects(
+    user.write("saveGallery", {
+      id,
+      recipe: { ...examples[1], extraImages: urls },
+    }),
+  );
+  const changed = await user.write("saveGallery", {
+    id,
+    recipe: { ...examples[1], extraImages: urls.slice(1) },
+  });
+  assert.deepEqual(changed.removedPhotos, [b]);
+  assert.deepEqual((await user.read()).recipes[0].extraImages, urls.slice(1));
+});

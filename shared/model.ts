@@ -1,16 +1,21 @@
 import { z } from "zod";
 export const label = z.string().trim().min(1).max(200);
 export const portions = z.int().min(1).max(999);
+export const maxPhotos = 6;
+export const photoSource = z.union([
+  z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/),
+  z.url({ protocol: /^https$/ }).max(3000),
+]);
 export const recipe = z.object({
   title: label,
   category: label,
   minutes: z.int().min(0).max(10000),
   servings: portions,
-  image: z.union([
-    z.literal(""),
-    z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/),
-    z.url({ protocol: /^https$/ }).max(3000),
-  ]),
+  image: photoSource.or(z.literal("")),
+  extraImages: z
+    .array(photoSource)
+    .max(maxPhotos - 1)
+    .optional(),
   ingredients: z
     .array(
       z.object({
@@ -24,6 +29,9 @@ export const recipe = z.object({
   steps: z.string().max(30000),
 });
 export type Recipe = z.infer<typeof recipe>;
+export function recipePhotos(recipe: Recipe) {
+  return recipe.image ? [recipe.image, ...(recipe.extraImages ?? [])] : [];
+}
 export type Card = Recipe & { id: string; fans: string[] };
 export type Meal = {
   id: string;

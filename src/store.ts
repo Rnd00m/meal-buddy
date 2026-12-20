@@ -1,10 +1,17 @@
 import { clearCookbook, readCookbook, saveCookbook } from "./utils/offline";
 import { offline } from "./pwa";
 import { ref, computed, watch } from "vue";
-import { recipe, type State, type Recipe, type Card } from "../shared/model";
+import {
+  maxPhotos,
+  photoSource,
+  recipe,
+  type State,
+  type Recipe,
+  type Card,
+} from "../shared/model";
 import { client, supabase } from "./utils/supabase";
 import { cookbookSync } from "./sync";
-import { isStored, removePhoto, uploadPhoto } from "./utils/photos";
+import { isStored, removePhotos, uploadPhoto } from "./utils/photos";
 
 const empty = (): State => ({
   name: "",
@@ -152,7 +159,7 @@ type Payload = {
   name?: string;
   password?: string;
   recipe?: Recipe;
-  photo?: Blob;
+  photos?: (string | Blob)[];
   url?: string;
   [key: string]: unknown;
 };
@@ -205,28 +212,53 @@ async function importRecipe(url: string) {
   if (!response.ok) throw new Error(result.message);
   return result;
 }
-async function cleanup(path: string) {
+async function cleanup(paths: string[]) {
+  const files = paths.filter(isStored);
+  if (!files.length) return;
   try {
-    await removePhoto(path);
+    await removePhotos(files);
   } catch {
-    error.value = "La suppression du fichier photo a échoué.";
+    error.value = "La suppression des photos a échoué.";
   }
 }
 async function change(action: string, body: Payload) {
-  const { photo, ...args } = body;
+  const { photos = [], ...args } = body;
   const expected = sync.space;
   if (!expected) throw new Error("Reconnectez-vous à votre compte.");
-  let uploaded = "";
+  const uploaded: string[] = [];
   if (action === "save") {
     const parsed = recipe.safeParse(args.recipe);
     if (!parsed.success) throw new Error("Vérifiez les champs de la recette.");
-    args.recipe = parsed.data;
-    if (photo) {
-      if (args.recipe.image)
-        throw new Error("Choisissez une seule source de photo.");
-      uploaded = await uploadPhoto(expected, photo);
-      args.recipe.image = uploaded;
+    const sources = photos.filter(
+      (photo): photo is string => typeof photo === "string",
+    );
+    if (
+      photos.length > maxPhotos ||
+      new Set(sources).size !== sources.length ||
+      sources.some((source) => !photoSource.safeParse(source).success)
+    )
+      throw new Error("Vérifiez les liens des photos et retirez les doublons.");
+    const images: string[] = [];
+    try {
+      for (const photo of photos) {
+        if (typeof photo === "string") images.push(photo);
+        else {
+          const path = await uploadPhoto(expected, photo);
+          uploaded.push(path);
+          images.push(path);
+        }
+      }
+    } catch (e) {
+      await cleanup(uploaded);
+      throw e;
     }
+    args.recipe = {
+      ...parsed.data,
+      image: images[0] ?? "",
+      extraImages: images.slice(1),
+    };
+    // Older databases must reject a gallery rather than silently dropping photos.
+    if (images.length > 1) action = "saveGallery";
   }
   const { data, error: err } = await client().rpc("meal_change", {
     act: action,
@@ -234,15 +266,16 @@ async function change(action: string, body: Payload) {
     expected,
   });
   if (err) {
-    if (uploaded) await cleanup(uploaded);
+    await cleanup(uploaded);
     throw new Error(
       err.code === "P0001"
         ? err.message
         : "Enregistrement impossible. Vérifiez la connexion et les migrations Supabase.",
     );
   }
-  const removed = data.removedPhoto;
-  if (removed && isStored(removed)) void cleanup(removed);
+  void cleanup(
+    data.removedPhotos ?? (data.removedPhoto ? [data.removedPhoto] : []),
+  );
   if (action !== "invite") await sync.update(data.stamp);
   return data;
 }

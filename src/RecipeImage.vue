@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from "vue";
 import { downloadPhoto, isStored } from "./utils/photos";
-const props = defineProps<{ image: string }>();
+const props = defineProps<{ image: string | Blob }>();
 const src = ref("");
 const element = ref<HTMLImageElement>();
 const visible = ref(false);
@@ -9,6 +9,7 @@ let observer: IntersectionObserver | undefined;
 onMounted(() => {
   if (
     !element.value ||
+    typeof props.image !== "string" ||
     !isStored(props.image) ||
     !("IntersectionObserver" in window)
   ) {
@@ -31,6 +32,12 @@ watch(
   [() => props.image, visible],
   async ([image, ready], _, cleanup) => {
     src.value = "";
+    if (image instanceof Blob) {
+      const url = URL.createObjectURL(image);
+      src.value = url;
+      cleanup(() => URL.revokeObjectURL(url));
+      return;
+    }
     if (!isStored(image)) {
       if (image.startsWith("https://") || image.startsWith("blob:"))
         src.value = image;

@@ -44,6 +44,7 @@ import {
 } from "./store";
 import { amount, scale, type Card, type Meal } from "../shared/model";
 import ServingPicker from "./ServingPicker.vue";
+import RecipeGallery from "./RecipeGallery.vue";
 import RecipeImage from "./RecipeImage.vue";
 import RecipeDuration from "./RecipeDuration.vue";
 import { menuTitle } from "./menu";
@@ -408,7 +409,7 @@ window.addEventListener("hashchange", handleInvite);
       "
     />
     <div v-else-if="current" class="stack">
-      <RecipeImage v-if="current.image" class="cover" :image="current.image" />
+      <RecipeGallery v-if="current.image" :key="current.id" :recipe="current" />
       <div class="row spread">
         <RecipeDuration :minutes="current.minutes" />
         <ServingPicker v-model="count" />
