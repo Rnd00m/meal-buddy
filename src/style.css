@@ -532,10 +532,6 @@ body .line .p-button-text {
     display: none;
   }
 }
-.line .checked {
-  text-decoration: line-through;
-  color: #737b76;
-}
 .empty {
   align-items: center;
   text-align: center;

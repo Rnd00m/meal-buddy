@@ -54,9 +54,46 @@ export function authorized() {
 const pendingChecks = ref(new Map<string, boolean>());
 const checkId = (id: string, key: string) => id + ":" + key;
 
-export function isChecked(key: string) {
-  const { id, checked } = basket.value;
-  return pendingChecks.value.get(checkId(id, key)) ?? checked.includes(key);
+const pendingOrders = ref(new Map<string, string[]>());
+const orderId = (id: string, checked: boolean) => id + ":" + checked;
+
+export const shoppingOrder = computed(() => {
+  const b = basket.value;
+  if (!b) return { unchecked: [], checked: [] };
+  const unchecked =
+    pendingOrders.value.get(orderId(b.id, false)) ?? b.shoppingOrder ?? [];
+  const checked = new Set(
+    pendingOrders.value.get(orderId(b.id, true)) ?? b.checked,
+  );
+  for (const [id, value] of pendingChecks.value) {
+    if (!id.startsWith(b.id + ":")) continue;
+    const key = id.slice(b.id.length + 1);
+    if (value) checked.add(key);
+    else checked.delete(key);
+  }
+  return { unchecked, checked: [...checked] };
+});
+
+export async function reorderShopping(keys: string[], checked: boolean) {
+  if (!requireConnection()) return;
+  const id = basket.value.id;
+  const group = orderId(id, checked);
+  const pending = pendingOrders.value;
+  const saving = pending.has(group);
+  pending.set(group, keys);
+  if (saving) return;
+  error.value = "";
+  try {
+    while (pending.has(group)) {
+      const latest = pending.get(group);
+      await change("reorder", { basket: id, keys: latest, checked });
+      if (pending.get(group) === latest) break;
+    }
+  } catch (e) {
+    if (pending.has(group)) report(e);
+  } finally {
+    pending.delete(group);
+  }
 }
 
 // Keep only the latest intent per item while its previous write is in flight.
@@ -97,6 +134,7 @@ let authChange = false;
 async function switchUser(uid: string, email = "") {
   if (sync.user !== uid) {
     pendingChecks.value.clear();
+    pendingOrders.value.clear();
     sync.connect(uid);
     state.value = empty();
     recipeId.value = "";

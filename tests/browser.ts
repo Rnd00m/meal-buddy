@@ -576,6 +576,44 @@ try {
     await page.getByText("2 pers.", { exact: true }).waitFor();
     await click("Voir la liste de courses");
     await checkMobileBasketButton();
+    const rows = page.locator(".shopping-list li");
+    const handles = rows.locator(".drag-handle");
+    const topHandle = (await handles.first().boundingBox())!;
+    const bottomHandle = (await handles.last().boundingBox())!;
+    assert.equal(topHandle.height, bottomHandle.height);
+    const orderSaved = () =>
+      page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/rpc/meal_change") &&
+          response.request().postDataJSON().act === "reorder",
+      );
+    const drag = await page.context().newCDPSession(page);
+    const moved = orderSaved();
+    for (let i = 0; i <= 6; i++) {
+      await drag.send("Input.dispatchTouchEvent", {
+        type: i === 0 ? "touchStart" : "touchMove",
+        touchPoints: [
+          {
+            x: topHandle.x + 20,
+            y: topHandle.y + 20 + ((bottomHandle.y - topHandle.y + 12) * i) / 6,
+          },
+        ],
+      });
+    }
+    await drag.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await drag.detach();
+    assert((await moved).ok());
+    assert.equal(await rows.first().innerText(), "Sel");
+    await navigate("Paniers");
+    await navigate("Courses");
+    assert.equal(await rows.first().innerText(), "Sel");
+    const restored = orderSaved();
+    await handles.first().press("ArrowDown");
+    assert((await restored).ok());
+    assert.equal(await rows.first().innerText(), "100 g farine");
     // Hold the first write while another item is checked and the first is undone.
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -594,10 +632,12 @@ try {
     const firstWrite = page.waitForRequest(changeUrl);
     await flour.click();
     await firstWrite;
+    assert.equal(await rows.last().innerText(), "100 g farine");
     const salt = page.getByRole("checkbox", { name: "Sel" });
     assert(await salt.isEnabled());
     await page.getByText("Sel", { exact: true }).click();
     await page.getByText("2 / 2 articles cochés").waitFor();
+    assert.equal(await rows.last().innerText(), "Sel");
     await flour.click();
     await page.getByText("1 / 2 articles cochés").waitFor();
     const undone = page.waitForResponse(

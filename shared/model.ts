@@ -48,6 +48,7 @@ export type Basket = {
   end?: string;
   meals: Meal[];
   checked: string[];
+  shoppingOrder?: string[];
 };
 export type State = {
   owner?: boolean;

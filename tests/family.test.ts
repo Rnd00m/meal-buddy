@@ -46,6 +46,19 @@ test("Postgres migrations, family isolation, increments and shopping", async (t)
   assert.equal(delta.changes.length, 1);
   assert.deepEqual(delta.changes[0].body.checked, [key]);
   assert.equal((await a.sync(delta.revision)).changes.length, 0);
+  const keys = shopping(before.baskets[0], before.recipes)
+    .map((item) => item.key)
+    .reverse();
+  await b.write("reorder", { basket, keys, checked: false });
+  assert.deepEqual((await a.read()).baskets[0].shoppingOrder, keys);
+  assert.deepEqual((await a.read()).baskets[0].checked, [key]);
+  await assert.rejects(
+    a.write("reorder", { basket, keys: [key, key], checked: false }),
+  );
+  await assert.rejects(a.write("reorder", { basket, keys, checked: true }));
+  await b.write("check", { basket, key: keys[0], checked: true });
+  await a.write("reorder", { basket, keys: [keys[0], key], checked: true });
+  assert.deepEqual((await b.read()).baskets[0].checked, [keys[0], key]);
   const { basketId: other } = await a.write("basket", {
     title: "Autre",
     defaultServings: 3,
@@ -66,6 +79,7 @@ test("Postgres migrations, family isolation, increments and shopping", async (t)
   assert.equal((await b.read()).recipes.length, 0);
   await assert.rejects(b.write("join", { code }));
   await assert.rejects(b.write("deleteBasket", { basket }));
+  await assert.rejects(b.write("reorder", { basket, keys, checked: false }));
   await a.write("deleteBasket", { basket });
   assert.equal((await a.read()).baskets.length, 1);
 });

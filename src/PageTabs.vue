@@ -45,7 +45,7 @@ function startSwipe(event: TouchEvent) {
   if (
     event.target instanceof Element &&
     event.target.closest(
-      ".filters, input, textarea, select, [role=combobox], [contenteditable]",
+      ".filters, .drag-handle, input, textarea, select, [role=combobox], [contenteditable]",
     )
   )
     return;

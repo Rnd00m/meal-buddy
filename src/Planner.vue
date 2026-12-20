@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { offline } from "./pwa";
+import ShoppingList from "./ShoppingList.vue";
 import { useConfirm } from "primevue/useconfirm";
 import ProgressBar from "primevue/progressbar";
 import { useNotifications } from "./notifications";
 import InputText from "primevue/inputtext";
-import Checkbox from "primevue/checkbox";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
@@ -20,8 +19,8 @@ import {
   state,
   basket,
   basketId,
-  isChecked,
-  setChecked,
+  shoppingOrder,
+  reorderShopping,
   tab,
   dialog,
   open,
@@ -71,14 +70,42 @@ const meals = computed(() => {
     })) ?? []
   );
 });
-const items = computed(() =>
+const ingredients = computed(() =>
   basket.value ? shopping(basket.value, state.value.recipes) : [],
 );
+const orderedKeys = computed(() => {
+  const keys = new Set(ingredients.value.map((i) => i.key));
+  const saved = shoppingOrder.value.unchecked.filter((key) => keys.delete(key));
+  return [...saved, ...keys];
+});
+const items = computed(() => {
+  const byKey = new Map(ingredients.value.map((i) => [i.key, i]));
+  const checked = new Set(shoppingOrder.value.checked);
+  const keys = [
+    ...orderedKeys.value.filter((key) => !checked.has(key)),
+    ...checked,
+  ];
+  return keys
+    .filter((key) => byKey.has(key))
+    .map((key) => ({ ...byKey.get(key)!, checked: checked.has(key) }));
+});
+function moveItem(from: number, to: number) {
+  const item = items.value[from];
+  const target = items.value[to];
+  if (!item || !target || item.checked !== target.checked) return;
+  const keys = [
+    ...(item.checked ? shoppingOrder.value.checked : orderedKeys.value),
+  ];
+  const destination = keys.indexOf(target.key);
+  keys.splice(keys.indexOf(item.key), 1);
+  keys.splice(destination, 0, item.key);
+  void reorderShopping(keys, item.checked);
+}
 const checkedCount = computed(
-  () => items.value.filter((i) => isChecked(i.key)).length,
+  () => items.value.filter((i) => i.checked).length,
 );
 const list = computed(() =>
-  items.value.map((i) => (isChecked(i.key) ? "☑ " : "☐ ") + i.text).join("\n"),
+  items.value.map((i) => (i.checked ? "☑ " : "☐ ") + i.text).join("\n"),
 );
 const manual = ref(false);
 const shareable = !!navigator.share;
@@ -227,17 +254,7 @@ function date(d: string) {
           aria-label="Progression des courses"
           style="height: 8px"
         />
-        <label class="line" v-for="i in items" :key="i.key"
-          ><Checkbox
-            binary
-            :disabled="offline"
-            :model-value="isChecked(i.key)"
-            @update:model-value="setChecked(i.key, $event)"
-          />
-          <span :class="{ checked: isChecked(i.key) }">{{
-            i.text
-          }}</span></label
-        >
+        <ShoppingList :key="basket.id" :items="items" @move="moveItem" />
         <PButton v-if="shareable" @click="share()"
           ><Share2 />Partager vers Keep…</PButton
         >

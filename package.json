@@ -21,6 +21,7 @@
     "idb-keyval": "^6.3.0",
     "ipaddr.js": "^2.5.0",
     "primevue": "^5.0.6",
+    "sortablejs": "^1.15.7",
     "tsx": "^4.23.16",
     "vue": "^3.5.48",
     "zod": "^4.6.7"
@@ -29,6 +30,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
+    "@types/sortablejs": "^1.15.9",
     "@vitejs/plugin-vue": "^6.1.2",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
