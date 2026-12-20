@@ -13,6 +13,7 @@ import {
   Trash2,
   Share2,
   ShoppingBasket,
+  ShoppingCart,
   ArrowLeftRight,
 } from "@lucide/vue";
 import {
@@ -99,6 +100,9 @@ async function share(keep = false) {
     }
   }
 }
+function updateServings(meal: Meal, count: number) {
+  send("meal", { ...meal, basket: basket.value.id, count });
+}
 function create() {
   if (!authorized()) return;
   defaultServings.value = undefined;
@@ -127,11 +131,29 @@ function date(d: string) {
   <section>
     <div class="row spread intro">
       <h1>{{ page === "Paniers" ? "Mes paniers" : "Liste de courses" }}</h1>
-      <PButton class="page-add" aria-label="Nouveau panier" @click="create"
+      <PButton
+        v-if="state.email"
+        class="page-add"
+        aria-label="Nouveau panier"
+        @click="create"
         ><Plus /><span>Nouveau panier</span></PButton
       >
     </div>
-    <div v-if="!basket" class="empty">
+    <div v-if="!state.email" class="empty">
+      <ShoppingBasket v-if="page === 'Paniers'" />
+      <ShoppingCart v-else />
+      <p>
+        Créez un compte ou connectez-vous pour
+        {{
+          page === "Paniers"
+            ? "planifier vos repas."
+            : "retrouver vos listes de courses."
+        }}
+      </p>
+      <PButton @click="open('Inscription')">Créer un compte</PButton>
+      <PButton variant="text" @click="open('Connexion')">Se connecter</PButton>
+    </div>
+    <div v-else-if="!basket" class="empty">
       <ShoppingBasket />
       <h3>Préparez vos prochains repas</h3>
       <p>
@@ -165,9 +187,7 @@ function date(d: string) {
           <ServingPicker
             :model-value="m.count"
             :disabled="busy"
-            @update:model-value="
-              send('meal', { ...m, basket: basket.id, count: $event })
-            "
+            @update:model-value="updateServings(m, $event)"
           />
           <div class="meal-actions">
             <PButton

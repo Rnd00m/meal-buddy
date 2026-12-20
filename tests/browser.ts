@@ -219,10 +219,8 @@ try {
     assert.equal((await page.locator(".page-track").boundingBox())!.x, 0);
     await swipe(250, 410, -160, "Mes paniers");
     await selectedPage("Paniers");
-    await checkMobileBasketButton();
     await swipe(250, 410, -160, "Liste de courses");
     await selectedPage("Courses");
-    await checkMobileBasketButton();
     await swipe(60, 410, 160, "Mes paniers");
     await selectedPage("Paniers");
     await swipe(60, 410, 160);
@@ -264,6 +262,28 @@ try {
     await session.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
     await page.evaluate(() => window.scrollTo(0, 0));
     await session.detach();
+    for (const name of ["Paniers", "Courses"]) {
+      await navigate(name);
+      assert.equal(
+        await page
+          .locator("main .meal, main .page-add, main .p-checkbox")
+          .count(),
+        0,
+      );
+      for (const [action, dialog] of [
+        ["Créer un compte", "Inscription"],
+        ["Se connecter", "Connexion"],
+      ]) {
+        await page
+          .getByRole("main")
+          .getByRole("button", { name: action, exact: true })
+          .click();
+        await page.getByRole("dialog", { name: dialog }).waitFor();
+        await page.keyboard.press("Escape");
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+      }
+    }
+    await navigate("Recettes");
     await page.setViewportSize({ width: 1120, height: 900 });
     await click("Connexion");
     const submit = page.locator('.p-dialog button[type="submit"]');
@@ -471,6 +491,7 @@ try {
     assert.equal(await page.getByRole("dialog").count(), 0);
     await click("Ajouter une personne");
     await page.getByText("3 pers.", { exact: true }).waitFor();
+    await checkMobileBasketButton();
     await click("Remplacer");
     await click("Annuler");
     await page.locator(".meal").first().waitFor();
@@ -539,6 +560,7 @@ try {
     await click("Retirer une personne");
     await page.getByText("2 pers.", { exact: true }).waitFor();
     await click("Voir la liste de courses");
+    await checkMobileBasketButton();
     // Hold the first write while another item is checked and the first is undone.
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {

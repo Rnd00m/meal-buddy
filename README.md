@@ -96,7 +96,7 @@ In **Authentication**, enable email/password sign-up. Set the Site URL to `http:
 pnpm dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). The home page shows six sample recipes. A new account starts with an empty private cookbook.
+Open [http://localhost:5173](http://localhost:5173). The home page shows six sample recipes. The basket and shopping tabs invite guests to sign in or create an account. A new account starts with an empty private cookbook.
 
 Express runs Vite in development mode and serves the API under `/api`. Leave the terminal open while using the app. Vue changes reload automatically. Restart `pnpm dev` after changing the server code. Press **Ctrl+C** to stop the server.
 

@@ -1,7 +1,7 @@
 import { clearCookbook, readCookbook, saveCookbook } from "./utils/offline";
 import { offline } from "./pwa";
 import { ref, computed, watch } from "vue";
-import { recipe, type State, type Recipe } from "../shared/model";
+import { recipe, type State, type Recipe, type Card } from "../shared/model";
 import { client, supabase } from "./utils/supabase";
 import { cookbookSync } from "./sync";
 import { isStored, removePhoto, uploadPhoto } from "./utils/photos";
@@ -114,7 +114,7 @@ async function switchUser(uid: string, email = "") {
   }
   const res = await fetch("/api/examples");
   if (!res.ok) throw new Error("Exemples indisponibles");
-  const recipes = await res.json();
+  const recipes: Card[] = await res.json();
   if (!sync.user) state.value = { ...empty(), recipes };
 }
 function report(e: unknown) {
