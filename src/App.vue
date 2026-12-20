@@ -35,13 +35,14 @@ import {
   basketId,
   current,
   recipeId,
-  refresh,
+  initialize,
   open,
   send,
   authorized,
 } from "./store";
 import { amount, scale, type Card, type Meal } from "../shared/model";
 import ServingPicker from "./ServingPicker.vue";
+import RecipeImage from "./RecipeImage.vue";
 import RecipeDuration from "./RecipeDuration.vue";
 import { menuTitle } from "./menu";
 const Account = defineAsyncComponent(() => import("./Account.vue"));
@@ -76,6 +77,17 @@ watch(error, (message) => {
   if (message) notify.error(message);
 });
 const replacement = ref<Meal>();
+// A family member can remove a recipe while its editor is open.
+watch(current, (next, old) => {
+  if (
+    old &&
+    !next &&
+    ["Recette", "Modifier la recette"].includes(dialog.value)
+  ) {
+    open("");
+    recipeId.value = "";
+  }
+});
 const basketRecipes = computed(
   () => new Map(basket.value?.meals.map((meal) => [meal.recipeId, meal.count])),
 );
@@ -125,8 +137,8 @@ function addToBasket(id: string, count: number) {
       recipeId: id,
       count,
     },
-    () => {
-      basketId.value = target?.id ?? state.value.baskets[0]?.id ?? "";
+    (result: { basketId: string }) => {
+      basketId.value = result.basketId;
       delete servings.value[id];
       open("");
       if (previous) tab.value = "Paniers";
@@ -191,15 +203,11 @@ watch(
     search.value = "";
   },
 );
-refresh().then(() => {
-  if (location.hash) account();
-});
-window.addEventListener("hashchange", () => {
-  if (location.hash) account();
-});
-setInterval(() => {
-  if (!document.hidden && !busy.value) refresh();
-}, 15000);
+function handleInvite() {
+  if (/^#[a-f0-9-]{36}$/.test(location.hash)) account();
+}
+initialize().then(handleInvite);
+window.addEventListener("hashchange", handleInvite);
 </script>
 <template>
   <Toast position="bottom-center" :base-z-index="2000" :limit="3" />
@@ -290,14 +298,7 @@ setInterval(() => {
             :aria-label="r.title"
             @click="show(r)"
           >
-            <ChefHat /><img
-              v-if="r.image"
-              :key="r.image"
-              :src="r.image"
-              alt=""
-              referrerpolicy="no-referrer"
-              @error="($event.target as HTMLElement).hidden = true"
-            />
+            <ChefHat /><RecipeImage v-if="r.image" :image="r.image" />
           </PButton>
           <PButton
             unstyled
@@ -382,13 +383,7 @@ setInterval(() => {
       "
     />
     <div v-else-if="current" class="stack">
-      <img
-        v-if="current.image"
-        class="cover"
-        :src="current.image"
-        alt=""
-        referrerpolicy="no-referrer"
-      />
+      <RecipeImage v-if="current.image" class="cover" :image="current.image" />
       <div class="row spread">
         <RecipeDuration :minutes="current.minutes" />
         <ServingPicker v-model="count" />

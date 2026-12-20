@@ -87,9 +87,9 @@ function create() {
   title.value = menuTitle();
   open("Nouveau panier");
 }
-function saved() {
+function saved(result: { basketId: string }) {
   notify.success("Panier créé · " + title.value);
-  basketId.value = state.value.baskets[0].id;
+  basketId.value = result.basketId;
   tab.value = "Paniers";
   open("");
 }

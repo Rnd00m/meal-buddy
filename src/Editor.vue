@@ -8,6 +8,10 @@ import { Trash2, Plus, Link2 } from "@lucide/vue";
 import { useNotifications } from "./notifications";
 import { current, send, busy, open } from "./store";
 import type { Recipe } from "../shared/model";
+import PhotoField from "./PhotoField.vue";
+const photoVersion = ref(0);
+const photo = ref<Blob>();
+const processing = ref(false);
 const notify = useNotifications();
 const blank = () => ({ qty: null, unit: "", name: "" });
 const url = ref("");
@@ -26,15 +30,19 @@ const draft = ref<Recipe>(
 );
 function load() {
   send<Recipe>("import", { url: url.value }, (r) => {
+    photoVersion.value++;
+    photo.value = undefined;
     draft.value = r;
     if (!r.ingredients.length) r.ingredients.push(blank());
   });
 }
 function save() {
+  if (processing.value) return;
   send(
     "save",
     {
       id: current.value?.id,
+      photo: photo.value,
       recipe: {
         ...draft.value,
         ingredients: draft.value.ingredients.map((i) => ({
@@ -58,16 +66,18 @@ function save() {
       required
       placeholder="Lien Marmiton, Jow…"
       aria-label="Lien de recette"
-    /><PButton type="submit" :loading="busy"><Link2 />Importer</PButton>
+    /><PButton type="submit" :loading="busy" :disabled="processing"
+      ><Link2 />Importer</PButton
+    >
   </form>
   <form @submit.prevent="save">
     <label>Nom de la recette<InputText required v-model="draft.title" /></label>
-    <label
-      >Photo (URL HTTPS facultative)<InputText
-        v-model="draft.image"
-        type="url"
-        pattern="https://.*"
-    /></label>
+    <PhotoField
+      :key="photoVersion"
+      v-model="draft.image"
+      v-model:file="photo"
+      v-model:processing="processing"
+    />
     <div class="recipe-fields">
       <div class="field">
         <span id="category-label">Catégorie</span>
@@ -144,6 +154,8 @@ function save() {
     <label
       >Préparation<Textarea rows="5" v-model="draft.steps"></Textarea>
     </label>
-    <PButton type="submit" :disabled="busy">Enregistrer la recette</PButton>
+    <PButton type="submit" :disabled="busy || processing"
+      >Enregistrer la recette</PButton
+    >
   </form>
 </template>

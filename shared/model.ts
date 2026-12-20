@@ -6,7 +6,11 @@ export const recipe = z.object({
   category: label,
   minutes: z.int().min(0).max(10000),
   servings: portions,
-  image: z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(3000)]),
+  image: z.union([
+    z.literal(""),
+    z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/),
+    z.url({ protocol: /^https$/ }).max(3000),
+  ]),
   ingredients: z
     .array(
       z.object({

@@ -3,3 +3,6 @@ dist/
 *.sqlite*
 .env*
 !.env.example
+
+supabase/.temp/
+supabase/.branches/

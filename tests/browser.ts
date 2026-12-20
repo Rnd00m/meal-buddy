@@ -1,24 +1,68 @@
 import { chromium } from "playwright";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
+import { browserBackend } from "./browserBackend.ts";
+
 import assert from "node:assert/strict";
-const server = spawn(process.execPath, ["--import", "tsx", "server/index.ts"], {
-  env: {
-    ...process.env,
-    PORT: "5197",
-    DB_FILE: ":memory:",
-    NODE_ENV: "production",
-  },
-  stdio: ["ignore", "pipe", "inherit"],
-});
+const { stop, remoteFavorite } = await browserBackend();
 try {
-  await once(server.stdout, "data");
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({
       viewport: { width: 1120, height: 900 },
     });
-    page.setDefaultTimeout(4000);
+    page.setDefaultTimeout(6000);
+    let signal: ((stamp: string) => void) | undefined;
+    await page.routeWebSocket("**/realtime/v1/websocket**", (socket) => {
+      socket.onMessage((message) => {
+        const [join, ref, topic, event, payload] = JSON.parse(
+          message.toString(),
+        );
+        if (event === "phx_join") {
+          const filter = payload.config.postgres_changes[0];
+          assert.equal(filter.table, "meal_signals");
+          signal = (stamp) =>
+            socket.send(
+              JSON.stringify([
+                join,
+                null,
+                topic,
+                "postgres_changes",
+                {
+                  ids: [1],
+                  data: {
+                    type: "UPDATE",
+                    schema: "public",
+                    table: "meal_signals",
+                    record: { stamp },
+                    old_record: {},
+                    columns: [{ name: "stamp", type: "uuid" }],
+                  },
+                },
+              ]),
+            );
+          socket.send(
+            JSON.stringify([
+              join,
+              ref,
+              topic,
+              "phx_reply",
+              {
+                status: "ok",
+                response: { postgres_changes: [{ ...filter, id: 1 }] },
+              },
+            ]),
+          );
+        } else if (event === "heartbeat")
+          socket.send(
+            JSON.stringify([
+              join,
+              ref,
+              topic,
+              "phx_reply",
+              { status: "ok", response: {} },
+            ]),
+          );
+      });
+    });
     page.on("pageerror", console.error);
     const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).first().click();
@@ -120,6 +164,11 @@ try {
     const addIcon = page.locator(".meta > button .lucide-plus");
     const basketIcon = page.locator(".meta > button .lucide-shopping-basket");
     await addIcon.waitFor();
+    assert(signal, "Realtime subscription missing");
+    const remote = await remoteFavorite();
+    signal(remote.stamp);
+    await page.locator("article .like[aria-pressed=true]").waitFor();
+
     await click("Ajouter une personne");
     await click("Ajouter au panier");
     await page.getByText(/Ajouté au panier · Menus de la semaine/).waitFor();
@@ -183,11 +232,37 @@ try {
     await click("Remplacer");
     await click("Ajouter une recette");
     await field("Nom de la recette", "Galettes");
+    await field("Lien HTTPS de la photo", "https://example.org/photo.jpg");
+    await page.getByText("Fichier", { exact: true }).click();
+    assert.equal(await page.getByLabel("Lien HTTPS de la photo").count(), 0);
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1920;
+      canvas.height = 1080;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#df582e";
+      ctx.fillRect(0, 0, 1920, 1080);
+      return canvas.toDataURL().split(",")[1];
+    });
+    await page.locator("input[type=file]").setInputFiles({
+      name: "meal.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(png, "base64"),
+    });
+    await page.locator("img.preview").waitFor();
+    assert.equal(
+      await page
+        .locator("img.preview")
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+      960,
+    );
+
     await field("Quantité", "100");
     await field("Unité", "g");
     await field("Ingrédient", "farine");
     await click("Enregistrer la recette");
     await page.getByRole("searchbox").fill("galette");
+    await page.locator("article img").waitFor();
     await click("Remplacer par Galettes");
     await page.locator(".meal").first().getByText("Galettes").waitFor();
     assert.equal(await page.locator(".meal").count(), 1);
@@ -213,7 +288,11 @@ try {
     await click("Annuler");
     await confirmation.waitFor({ state: "hidden" });
     await click("Supprimer la recette");
+    const removed = page.waitForResponse(
+      (r) => r.request().method() === "DELETE" && r.url().includes("/storage/"),
+    );
     await click("Confirmer la suppression");
+    assert.equal((await removed).status(), 200);
     await page
       .locator(".p-toast")
       .getByText("Recette supprimée · Galettes")
@@ -247,5 +326,5 @@ try {
     await browser.close();
   }
 } finally {
-  server.kill();
+  await stop();
 }

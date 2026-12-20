@@ -1,0 +1,75 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFile, readdir } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import type { State } from "../shared/model.ts";
+
+// Model Supabase's auth.uid() and Storage metadata in a disposable Postgres.
+export async function database() {
+  const db = new PGlite();
+  await db.exec(`
+ create role anon;
+ create role authenticated;
+ create schema auth;
+ create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb);
+ create function auth.uid() returns uuid language sql stable as $$
+ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+ create schema storage;
+ create table storage.objects(bucket_id text,name text);
+ create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+ alter table storage.objects enable row level security;
+ grant usage on schema auth,storage to authenticated;
+ grant select,insert,delete on storage.objects to authenticated;
+ create publication supabase_realtime;
+ `);
+  for (const f of (await readdir("supabase/migrations"))
+    .filter((f) => f.endsWith(".sql"))
+    .sort())
+    await db.exec(await readFile("supabase/migrations/" + f, "utf8"));
+  async function register(email: string, name: string) {
+    const id = randomUUID();
+    await db.query("insert into auth.users values ($1,$2,$3)", [
+      id,
+      email,
+      JSON.stringify({ name }),
+    ]);
+    return id;
+  }
+  async function rpc(uid: string, fn: string, p: Record<string, unknown>) {
+    return db.transaction(async (tx) => {
+      await tx.exec("set local role authenticated");
+      await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
+        uid,
+      ]);
+      const result =
+        fn === "meal_sync"
+          ? await tx.query<{ value: any }>(
+              "select public.meal_sync($1,$2) as value",
+              [p.known_space ?? null, p.since ?? 0],
+            )
+          : await tx.query<{ value: any }>(
+              "select public.meal_change($1,$2,$3) as value",
+              [p.act, JSON.stringify(p.args), p.expected],
+            );
+      return result.rows[0].value;
+    });
+  }
+  function client(uid: string) {
+    let space = uid;
+    async function sync(since = 0) {
+      return rpc(uid, "meal_sync", { known_space: space, since });
+    }
+    async function read(): Promise<State> {
+      const data = await rpc(uid, "meal_sync", {});
+      space = data.space;
+      const state = { ...data, recipes: [], baskets: [] };
+      for (const row of data.changes)
+        state[row.kind].unshift({ ...row.body, id: row.id });
+      return state;
+    }
+    async function write(act: string, args: unknown = {}) {
+      return rpc(uid, "meal_change", { act, args, expected: space });
+    }
+    return { read, write, sync };
+  }
+  return { db, client, register, rpc };
+}

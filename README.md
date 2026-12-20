@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <strong>Vue 3</strong> · <strong>TypeScript</strong> · <strong>PrimeVue</strong> · <strong>Node.js</strong> · <strong>Express</strong> · <strong>SQLite</strong>
+  <strong>Vue 3</strong> · <strong>TypeScript</strong> · <strong>PrimeVue</strong> · <strong>Node.js</strong> · <strong>Express</strong> · <strong>Supabase</strong>
 </p>
 
 <p align="center">
@@ -30,8 +30,9 @@ The interface is in French. This guide uses the labels you will see on screen.
 | --- | --- | --- |
 | Frontend | **Vue 3**, **TypeScript**, Vite 8 | Reactive components, shared types and production builds |
 | Interface | **PrimeVue 5**, Aura, Lucide | Forms, dialogs, notifications and icons with a custom orange and green theme |
-| Backend | **Node.js 24**, **Express 5**, tsx | Serves the application and its JSON API from one process |
-| Storage | **SQLite** via `node:sqlite` | Stores accounts, sessions, invitations, cookbooks and baskets in a local file |
+| Backend | **Node.js 24**, **Express 5**, tsx | Serves the app and public samples, verifies Supabase tokens for recipe imports |
+| Data and identity | **Supabase Auth**, **PostgreSQL**, supabase-js | Email sign-in, user profiles, family membership, recipe and basket records |
+| Synchronization and files | **Supabase Realtime**, **Storage** | Incremental updates and a private bucket for optimized photos |
 | Validation and import | Zod, parse5, ipaddr.js | Validates requests and extracts structured recipe data from public HTTPS pages |
 | Development and testing | **pnpm**, vue-tsc, Node.js test runner, **Playwright** | Reproducible installs, type checking, API tests and Chromium journeys |
 
@@ -39,7 +40,7 @@ The [package manifest](./package.json) defines the scripts and pins pnpm. The [l
 
 ## Quick start
 
-Run the following commands from the project root in a Bash shell on Linux or Ubuntu under WSL. You need Node.js 24 and pnpm 12.30.1. No separate database server is required. See [PrimeUI license](#primeui-license) to configure your key.
+Run the following commands from the project root in a Bash shell on Linux or Ubuntu under WSL. You need Node.js 24 and pnpm 12.30.1. Use a fresh Supabase project for accounts and persistence. The public samples and automated tests run without a hosted account. See [PrimeUI license](#primeui-license) to configure your key.
 
 ### 1. Prepare Node.js and pnpm
 
@@ -55,10 +56,42 @@ pnpm --version
 
 If Node.js 24 and the pinned pnpm version are already available, skip this step.
 
-### 2. Install and start
+### 2. Configure Supabase
+
+Use an empty project. There is no import of previous accounts or local data. Run the migrations **before the first sign-up**, because they install the trigger that creates the personal cookbook.
 
 ```bash
 pnpm install --frozen-lockfile
+cp -n .env.example .env.local
+```
+
+Set these two values in `.env.local` using the project's Connect panel. Keep your PrimeUI license entry in the same file.
+
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Only put public client credentials in these variables. Never put a database password, secret key, service role key or CLI access token in a Vite variable. The browser and the Express import endpoint must use the same project.
+
+### 3. Apply the migrations
+
+Use the [Supabase CLI migration workflow](https://supabase.com/docs/guides/deployment/database-migrations). The commands below target CLI v3. Replace `YOUR_PROJECT_REF` with the project reference from the URL. The preview should list the three SQL files in [supabase/migrations](./supabase/migrations/). Verify the target before applying them.
+
+```bash
+pnpm dlx supabase@3.7.0 login
+pnpm dlx supabase@3.7.0 link --project-ref YOUR_PROJECT_REF
+pnpm dlx supabase@3.7.0 db push --remote --dry-run
+pnpm dlx supabase@3.7.0 db push --remote
+```
+
+The migrations set up the private cookbook schema, a Realtime publication entry with a per-user read policy, a private Storage bucket and two authenticated RPCs. Keep the `meal_buddy` schema outside the schemas exposed by the Data API. Future changes belong in new timestamped migration files.
+
+In **Authentication**, enable email/password sign-up. Set the Site URL to `http://localhost:5173` for development or to your deployed origin. If email confirmation is on, confirm the account before signing in. Set the hosted password policy to at least 12 characters with uppercase, lowercase, digits and symbols. SQL migrations do not apply the local Auth settings in [config.jsonc](./supabase/config.jsonc) to the hosted project. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) for confirmation emails outside the Supabase project team.
+
+### 4. Start the app
+
+```bash
 pnpm dev
 ```
 
@@ -77,7 +110,8 @@ Express runs Vite in development mode and serves the API under `/api`. Leave the
 
 ### How imports and quantities work
 
-- **Recipe import** reads `Recipe` data embedded as JSON-LD. Compatible pages include recipes on Marmiton and Jow. Pages that block requests or generate their data with JavaScript may require manual entry. Images remain on their original hosts.
+- **Recipe import** reads `Recipe` data embedded as JSON-LD. Compatible pages include recipes on Marmiton and Jow. Pages that block requests or generate their data with JavaScript may require manual entry.
+- **Photos** use one source at a time. Choose **Lien** for an external HTTPS image or **Fichier** for a personal JPEG, PNG or WebP up to 15 MiB. Changing modes clears the other source. The browser resizes the longest edge to at most 960 pixels and compresses the photo to WebP at 200 KiB or less before upload. The private `meal-photos` bucket enforces the size and MIME type. PostgreSQL stores only a path or URL. Replacing or deleting the photo also requests deletion of the old object. An interrupted upload or cleanup can leave an unreferenced file.
 - **Shopping lists** combine matching ingredient names and units, ignoring case. The app converts kilograms to grams and liters or centiliters to milliliters. Ingredients without a quantity remain on the list. Review spelling and units when importing from different sites.
 - **Deletion** has two scopes. Deleting a basket removes its meals and checklist but keeps the recipes. Deleting a recipe removes it from every basket in the current cookbook. Remaining shopping items keep their check marks.
 
@@ -87,7 +121,7 @@ Open your account menu and choose **Créer une famille**. Your cookbook and bask
 
 The recipient opens the link, signs in or registers with the invited address, then selects **Accepter l’invitation**. Links expire after seven days and can be used once. Members share recipes, baskets and shopping progress. Favorites are personal, and recipe details show who marked them.
 
-An account can belong to one family at a time. Invited members regain their private cookbook when they leave. Recipes they added to the family stay there. An open, visible page refreshes every 15 seconds. Concurrent edits to the same item keep the last save.
+An account can belong to one family at a time. Invited members regain their private cookbook when they leave. Recipes they added to the family stay there. Supabase Realtime notifies each member through their own row in `meal_signals`. The app requests only changed or deleted records since its last revision, including after a reconnect. The initial load and a switch to another cookbook fetch the full active cookbook. There is no polling timer.
 
 **Try it locally** by opening the invitation in a private browser window with a second account. A localhost link works on the same machine. Sharing across devices requires a common reachable URL.
 
@@ -99,7 +133,7 @@ An account can belong to one family at a time. Invited members regain their priv
 pnpm test
 ```
 
-This runs the `tests/*.test.ts` files. It covers recipe extraction, quantity calculations, ISO week numbering, account validation, family access, duplicate meals and deletion. The API tests start their own server on port **5198** with an in-memory database.
+This runs the `tests/*.test.ts` files. It covers recipe extraction, quantity calculations, ISO week numbering, account validation, family access, duplicate meals and deletion. PGlite runs all migrations against a disposable PostgreSQL database with simulated Auth and Storage metadata. Tests exercise access policies and incremental updates.
 
 ### Browser tests
 
@@ -109,14 +143,14 @@ Install the Chromium headless shell once. On Linux or WSL, the first command may
 pnpm exec playwright install --with-deps chromium --only-shell
 ```
 
-Rebuild the client before each browser test run so Chromium exercises your latest changes.
+The browser suite builds a temporary client pointed exclusively at the local test service.
 
 ```bash
 pnpm build
 pnpm test:browser
 ```
 
-The browser test starts a production-mode server on port **5197** with an in-memory database. It checks desktop and mobile layouts, registration, recipe editing controls, baskets, shopping and deletion. Neither test suite needs a running development server or modifies your local cookbook.
+The browser test starts an isolated server on port **5197**. It simulates Supabase Auth, Realtime events and Storage transport while using the real SQL functions in PGlite. It checks desktop and mobile layouts, registration, recipe editing controls, baskets, shopping and deletion. Neither suite uses your hosted project. After deploying, check sign-in, photo access and live updates with two real accounts in separate browser sessions.
 
 ### Other useful commands
 
@@ -146,16 +180,9 @@ Set environment variables in the shell that starts the server.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `5173` | HTTP port on `127.0.0.1` |
-| `DB_FILE` | `~/.meal-buddy.sqlite` | SQLite file in the current user's home directory |
 | `NODE_ENV` | Unset in development | `pnpm start` sets it to `production` and serves `dist/` |
-
-For a disposable session, stop any running development server, run the following command and open [http://localhost:5180](http://localhost:5180). All data from this session disappears when the process stops.
-
-```bash
-PORT=5180 DB_FILE=:memory: pnpm dev
-```
-
-To back up the default database, stop the server and copy `$HOME/.meal-buddy.sqlite` to a private location. Under WSL, the file is in your Linux home directory. For a custom path, create the parent directory first and keep it outside the web root.
+| `VITE_SUPABASE_URL` | None | Project URL used at build time and by Express at runtime |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | None | Publishable client key for the same project |
 
 ### Production mode
 
@@ -164,9 +191,7 @@ pnpm build
 pnpm start
 ```
 
-The server listens on the loopback interface. For access from other devices, put it behind an HTTPS reverse proxy. Production session cookies use the `Secure` flag. Keep the database on persistent storage and restrict file access.
-
-The current design targets a small household with one server process. Each cookbook is stored as a JSON document in SQLite. Email ownership verification and password recovery are not implemented. Before public deployment, review proxy rate limits and outbound network access for recipe imports.
+The server listens on the loopback interface. For access from other devices, put it behind an HTTPS reverse proxy. Make the two Supabase values available at build time and when starting Express. Restart development and rebuild the deployed client after changing them. Review proxy rate limits and outbound network access for recipe imports.
 
 ## Project structure
 
@@ -175,20 +200,22 @@ The current design targets a small household with one server process. Each cookb
 | [`src/`](./src/) | Vue views and reusable controls for accounts, recipes, meal planning and shopping |
 | [`src/store.ts`](./src/store.ts) | Shared reactive state, API calls and synchronization |
 | [`src/theme.ts`](./src/theme.ts) | PrimeVue theme and color palette |
-| [`server/index.ts`](./server/index.ts) | Express routes, authentication, SQLite initialization and persistence |
+| [`server/index.ts`](./server/index.ts) | Public sample recipes and authenticated import endpoint |
 | [`server/import.ts`](./server/import.ts) | Remote page retrieval and recipe parsing |
 | [`shared/`](./shared/) | Common data types, validation rules and quantity calculations |
+| [`src/sync.ts`](./src/sync.ts) | Realtime subscription, incremental sync and local merge |
+| [`src/utils/photos.ts`](./src/utils/photos.ts) | WebP encoding and private Storage access |
+| [`supabase/migrations/`](./supabase/migrations/) | PostgreSQL schema, access policies and transactions |
 | [`tests/`](./tests/) | Unit, API integration and browser tests |
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| `node:sqlite` cannot be loaded | Run `node --version` in the same terminal. Use `nvm use` to select Node.js 24. |
+| The Node.js version is unsupported | Run `node --version` in the same terminal. Use `nvm use` to select Node.js 24. |
 | `pnpm` is missing | Run `corepack enable pnpm` after switching Node.js versions. |
-| The server reports `EADDRINUSE` | Stop the other process or set a different `PORT`. Tests use fixed ports 5197 and 5198. |
+| The server reports `EADDRINUSE` | Stop the other process or set a different `PORT`. Browser tests use port 5197. |
 | Vite reports a WebSocket conflict on port 24678 | Stop the other `pnpm dev` process. Changing `PORT` only moves the HTTP server. |
 | Chromium cannot launch | Run the Playwright installation command in the same Linux or WSL environment that runs the tests. |
-| Browser tests show an old interface | Run `pnpm build` again before `pnpm test:browser`. |
-| Your recipes appear to be missing | Check the signed-in account, family membership and `DB_FILE` used by the running server. |
-
+| Sign-in works but sync fails | Check that the migration files have been applied to the configured project before registering users. |
+| Changes only appear after reloading | Verify the Realtime connection and the publication of `public.meal_signals`. |

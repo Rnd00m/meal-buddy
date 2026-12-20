@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useNotifications } from "./notifications";
 import InputText from "primevue/inputtext";
 import InputPassword from "primevue/inputpassword";
 import IconField from "primevue/iconfield";
@@ -11,7 +12,10 @@ const email = ref(""),
   password = ref(""),
   title = ref(""),
   link = ref("");
-const code = ref(location.hash.slice(1));
+const notify = useNotifications();
+const code = ref(
+  /^#[a-f0-9-]{36}$/.test(location.hash) ? location.hash.slice(1) : "",
+);
 const registering = computed(() => dialog.value === "Inscription");
 const masked = ref(true);
 const checks = computed(() => passwordChecks(password.value));
@@ -27,7 +31,14 @@ function login() {
   send(
     dialog.value === "Connexion" ? "login" : "register",
     { email: email.value, password: password.value, name: name.value },
-    () => open(code.value ? "Ma famille" : ""),
+    (result: { confirmEmail?: boolean }) => {
+      if (result.confirmEmail) {
+        notify.warn(
+          "Confirmez votre adresse avec le lien reçu par e-mail, puis connectez-vous.",
+        );
+        open("Connexion");
+      } else open(code.value ? "Ma famille" : "");
+    },
   );
 }
 function invite() {
