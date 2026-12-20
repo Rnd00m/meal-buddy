@@ -210,6 +210,23 @@ try {
     await selectedPage("Paniers");
     await swipe(60, 410, 160);
     await selectedPage("Recettes");
+    const checkSettled = async (name: string, title: string) => {
+      await selectedPage(name);
+      await page.locator(".page-preview").waitFor({ state: "detached" });
+      assert.equal(await page.locator("main h1").textContent(), title);
+      assert.equal((await page.locator(".page-track").boundingBox())!.x, 0);
+    };
+    await checkSettled("Recettes", "Les recettes");
+    // No wait for the first animation before starting the next gesture.
+    await swipe(250, 410, -160);
+    await swipe(250, 410, -160);
+    await checkSettled("Courses", "Liste de courses");
+    await swipe(60, 410, 160);
+    await swipe(60, 410, 160);
+    await checkSettled("Recettes", "Les recettes");
+    await swipe(250, 410, -160);
+    await swipe(60, 410, 160);
+    await checkSettled("Recettes", "Les recettes");
     await session.detach();
     await page.setViewportSize({ width: 1120, height: 900 });
     await click("Connexion");
