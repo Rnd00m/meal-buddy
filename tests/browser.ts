@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import { browserBackend } from "./browserBackend.ts";
 
 import assert from "node:assert/strict";
-const { stop, remoteFavorite } = await browserBackend();
+const { stop, remoteFavorite, releaseUpdate } = await browserBackend();
 try {
   const browser = await chromium.launch();
   try {
@@ -717,6 +717,18 @@ try {
       ),
       0,
     );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("article").first().waitFor();
+    await releaseUpdate();
+    await page.evaluate(async () => {
+      await (await navigator.serviceWorker.ready).update();
+    });
+    await click("Mettre à jour");
+    await page.waitForLoadState("domcontentloaded");
+    await page
+      .getByText("Nouvelle version disponible")
+      .waitFor({ state: "hidden" });
+    await page.locator("article").first().waitFor();
     console.log("Parcours Chromium et PWA validés");
   } finally {
     await browser.close();

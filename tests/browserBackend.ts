@@ -1,6 +1,6 @@
 import express from "express";
 import { build } from "vite";
-import { mkdtemp, rm } from "node:fs/promises";
+import { appendFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -101,6 +101,9 @@ export async function browserBackend() {
   const server = app.listen(5197, "127.0.0.1");
   await once(server, "listening");
   return {
+    async releaseUpdate() {
+      await appendFile(join(temp, "sw.js"), "\n// Next deployment\n");
+    },
     async remoteFavorite() {
       const current = await rpc(uid, "meal_sync", {});
       return rpc(uid, "meal_change", {

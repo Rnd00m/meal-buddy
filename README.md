@@ -222,6 +222,10 @@ The server listens on the loopback interface. For access from other devices, put
 | Changes only appear after reloading | Verify the Realtime connection and the publication of `public.meal_signals`. |
 
 
+### Vercel
+
+Use the repository root with the Vite preset, the `pnpm build` command and the `dist` output directory. Set the Supabase variables for the target environment before building. Use the same values for the client and the functions. The entry points in `api/` serve the Express routes for public examples and authenticated URL imports. Deploy the project source so Vercel can build both the frontend and the functions. A static upload of `dist` alone omits these routes.
+
 ### Install Meal Buddy
 
 The production build includes a web app manifest, PNG icons and a Workbox service worker. For a local installation test, run the following in a POSIX shell and open [localhost on port 4173](http://localhost:4173). The separate port keeps the production service worker away from the Vite development server.
@@ -235,7 +239,7 @@ For phone access, deploy the production server behind HTTPS. A phone's localhost
 
 - **Desktop or Android** — Open the account menu and select **Installer Meal Buddy**. If the browser does not offer a native prompt, use its installation menu where supported.
 - **iPhone or iPad** — In Safari, use **Share** → **Add to Home Screen**. Choose **Open as Web App** if prompted.
-- **Updates** — Open the app online to download an update. Close all Meal Buddy windows and tabs, then reopen to use the new version. This keeps an update from interrupting an unsaved recipe.
+- **Updates** — The app checks for updates on launch and when it returns to the foreground. Finish your edits, then select **Mettre à jour** when prompted. On older builds, close every Meal Buddy tab and installed window, then reopen the app online.
 
 #### Offline access
 

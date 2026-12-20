@@ -670,3 +670,14 @@ body .line .p-button-text {
   font-weight: 700;
   color: var(--orange);
 }
+
+.update-notice {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 6px 12px;
+  background: var(--p-primary-50);
+  font-size: 14px;
+}

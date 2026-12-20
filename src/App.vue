@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { splitSteps } from "../shared/steps";
 import PageTabs from "./PageTabs.vue";
-import { offline } from "./pwa";
+import { offline, updateReady, applyUpdate } from "./pwa";
 import Message from "primevue/message";
 import Toast from "primevue/toast";
 import ConfirmDialog from "primevue/confirmdialog";
@@ -236,6 +236,16 @@ window.addEventListener("hashchange", handleInvite);
         : "Connectez-vous à Internet pour ouvrir votre carnet"
     }}</Message
   >
+  <div
+    v-if="updateReady && !offline && !dialog"
+    class="update-notice"
+    role="status"
+  >
+    Nouvelle version disponible
+    <PButton size="small" variant="text" :disabled="busy" @click="applyUpdate"
+      >Mettre à jour</PButton
+    >
+  </div>
   <PageTabs
     :account-label="state.email ? state.family || state.name : 'Connexion'"
     @account="account"
