@@ -1,11 +1,13 @@
-import type { State, Card, Basket } from "../shared/model";
+import type { State, Card, Basket, RecipeTag } from "../shared/model";
 import { client } from "./utils/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 type Row<T> = { id: string; created: number; body: T | null };
 type Change =
-  (Row<Card> & { kind: "recipes" }) | (Row<Basket> & { kind: "baskets" });
-type Snapshot = Omit<State, "recipes" | "baskets"> & {
+  | (Row<RecipeTag> & { kind: "tags" })
+  | (Row<Card> & { kind: "recipes" })
+  | (Row<Basket> & { kind: "baskets" });
+type Snapshot = Omit<State, "recipes" | "baskets" | "tags"> & {
   space: string;
   revision: number;
   stamp: string;
@@ -33,7 +35,8 @@ export function cookbookSync(
     stamp = "",
     generation = 0;
   let channel: RealtimeChannel | undefined;
-  let recipes: Ordered<Card>[] = [],
+  let tags: Ordered<RecipeTag>[] = [],
+    recipes: Ordered<Card>[] = [],
     baskets: Ordered<Basket>[] = [];
   let queue = Promise.resolve();
   // HTTP replies and Realtime can report the same commit in either order.
@@ -67,10 +70,18 @@ export function cookbookSync(
         reset ? [] : baskets,
         changes.filter((c) => c.kind === "baskets"),
       );
+      const tagChanges = changes.filter((c) => c.kind === "tags");
+      if (reset || tagChanges.length) {
+        tags = merge(reset ? [] : tags, tagChanges);
+        // Keep creation order for tags that have not been ranked yet.
+        tags.sort(
+          (a, b) => (a.position ?? Infinity) - (b.position ?? Infinity),
+        );
+      }
       space = next;
       revision = version;
       stamp = token;
-      apply({ ...profile, recipes, baskets });
+      apply({ ...profile, recipes, baskets, tags });
     });
     queue = task.catch(() => {});
     return task;
@@ -83,6 +94,7 @@ export function cookbookSync(
     space = "";
     stamp = "";
     revision = 0;
+    tags = [];
     recipes = [];
     baskets = [];
     user = uid;

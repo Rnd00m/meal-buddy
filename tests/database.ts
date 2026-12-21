@@ -61,7 +61,7 @@ export async function database() {
     async function read(): Promise<State> {
       const data = await rpc(uid, "meal_sync", {});
       space = data.space;
-      const state = { ...data, recipes: [], baskets: [] };
+      const state = { ...data, recipes: [], baskets: [], tags: [] };
       for (const row of data.changes)
         state[row.kind].unshift({ ...row.body, id: row.id });
       return state;

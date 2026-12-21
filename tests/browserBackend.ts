@@ -108,7 +108,11 @@ export async function browserBackend() {
       const current = await rpc(uid, "meal_sync", {});
       return rpc(uid, "meal_change", {
         act: "favorite",
-        args: { id: current.changes[0].id },
+        args: {
+          id: current.changes.find(
+            (row: { kind: string }) => row.kind === "recipes",
+          ).id,
+        },
         expected: current.space,
       });
     },

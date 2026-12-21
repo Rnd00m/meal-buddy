@@ -12,6 +12,7 @@ import { Trash2, Plus, Link2 } from "@lucide/vue";
 import { useNotifications } from "./notifications";
 import { state, current, send, busy, open } from "./store";
 import { recipePhotos, type Recipe } from "../shared/model";
+import TagPicker from "./TagPicker.vue";
 import PhotoField from "./PhotoField.vue";
 const photoVersion = ref(0);
 
@@ -45,6 +46,7 @@ function editableSteps(text: string) {
   const steps = splitSteps(text);
   return steps.length ? steps : [""];
 }
+const tagIds = ref([...(current.value?.tagIds ?? [])]);
 const photos = ref<(string | Blob)[]>(recipePhotos(draft.value));
 const steps = ref(editableSteps(draft.value.steps));
 function load() {
@@ -81,6 +83,7 @@ function save() {
       photos: photos.value.filter(Boolean),
       recipe: {
         ...draft.value,
+        tagIds: tagIds.value,
         steps: joinSteps(steps.value),
         ingredients: draft.value.ingredients.map((i) => ({
           ...i,
@@ -157,6 +160,7 @@ function save() {
             :max="999"
         /></label>
       </div>
+      <TagPicker v-model="tagIds" />
       <strong>Ingrédients</strong>
       <div
         class="ingredient"

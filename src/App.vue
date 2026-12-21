@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { splitSteps } from "../shared/steps";
+import TagPicker from "./TagPicker.vue";
+import TagChoices from "./TagChoices.vue";
+import RecipeTags from "./RecipeTags.vue";
 import PageTabs from "./PageTabs.vue";
 import { offline, updateReady, applyUpdate } from "./pwa";
 import Message from "primevue/message";
@@ -106,8 +109,7 @@ const original = computed(() =>
 function startReplacement(meal: Meal) {
   basketId.value = basket.value.id;
   replacement.value = meal;
-  search.value = "";
-  filter.value = "Toutes";
+  resetFilters();
   tab.value = "Recettes";
   window.scrollTo(0, 0);
 }
@@ -162,9 +164,35 @@ const filters = [
   ["Boisson", Utensils],
   ["Autre", Utensils],
 ] as const;
-const search = ref(""),
-  filter = ref("Toutes"),
-  count = ref(2);
+const selectedTags = ref<string[]>([]);
+watch(
+  () => state.value.tags,
+  (tags) => {
+    const valid = selectedTags.value.filter((id) =>
+      tags.some((tag) => tag.id === id),
+    );
+    if (valid.length !== selectedTags.value.length) selectedTags.value = valid;
+  },
+);
+type Filter = (typeof filters)[number][0];
+const search = ref("");
+const filter = ref<Exclude<Filter, "Toutes">>();
+const count = ref(2);
+const activeFilter = computed(
+  () => filter.value ?? (selectedTags.value.length ? undefined : "Toutes"),
+);
+function toggleFilter(name: Filter) {
+  if (name === "Toutes") {
+    filter.value = undefined;
+    selectedTags.value = [];
+  } else {
+    filter.value = filter.value === name ? undefined : name;
+  }
+}
+function resetFilters() {
+  toggleFilter("Toutes");
+  search.value = "";
+}
 const normalize = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 const favorite = (r: Card) => r.fans.includes(state.value.email);
@@ -172,7 +200,8 @@ const list = computed(() =>
   state.value.recipes.filter(
     (r) =>
       r.id !== replacement.value?.recipeId &&
-      (filter.value === "Toutes" ||
+      selectedTags.value.every((id) => r.tagIds?.includes(id)) &&
+      (!filter.value ||
         filter.value === r.category ||
         (filter.value === "Favoris" && favorite(r))) &&
       normalize(
@@ -185,7 +214,7 @@ const keepSearchPinned = ref(false);
 watch(results, () => {
   keepSearchPinned.value = false;
 });
-watch([search, filter], async () => {
+watch([search, filter, selectedTags], async () => {
   const panel = results.value;
   // Only restore an already pinned search. The list can shrink during patching.
   if (!panel) return;
@@ -213,13 +242,7 @@ function add() {
 function account() {
   open(state.value.email ? "Ma famille" : "Connexion");
 }
-watch(
-  () => state.value.email,
-  () => {
-    filter.value = "Toutes";
-    search.value = "";
-  },
-);
+watch(() => state.value.email, resetFilters);
 function handleInvite() {
   if (/^#[a-f0-9-]{36}$/.test(location.hash)) account();
 }
@@ -292,8 +315,9 @@ window.addEventListener("hashchange", handleInvite);
                   ['Toutes', 'Favoris'].includes(name) ||
                   state.recipes.some((r) => r.category === name)
                 "
-                :class="{ chosen: filter === name }"
-                @click="filter = name"
+                class="filter-pill"
+                :aria-pressed="activeFilter === name"
+                @click="toggleFilter(name)"
               >
                 <component :is="icon" />{{
                   ["Entrée", "Plat", "Dessert", "Boisson"].includes(name)
@@ -302,15 +326,19 @@ window.addEventListener("hashchange", handleInvite);
                 }}
               </PButton></template
             >
+            <TagChoices v-model="selectedTags" :tags="state.tags" />
           </div>
-          <IconField class="search"
-            ><InputIcon><Search /></InputIcon
-            ><InputText
-              aria-label="Rechercher une recette"
-              v-model="search"
-              type="search"
-              placeholder="Rechercher une recette…"
-          /></IconField>
+          <div class="search-row">
+            <IconField class="search"
+              ><InputIcon><Search /></InputIcon
+              ><InputText
+                aria-label="Rechercher une recette"
+                v-model="search"
+                type="search"
+                placeholder="Rechercher une recette…"
+            /></IconField>
+            <TagPicker v-if="state.email" manage />
+          </div>
         </div>
         <div class="grid">
           <article v-for="r in list" :key="r.id">
@@ -339,6 +367,7 @@ window.addEventListener("hashchange", handleInvite);
               >
                 {{ r.title }}
               </PButton>
+              <RecipeTags compact :ids="r.tagIds" />
               <div class="meta">
                 <RecipeDuration :minutes="r.minutes" />
                 <ServingPicker
@@ -377,10 +406,7 @@ window.addEventListener("hashchange", handleInvite);
             v-if="
               state.recipes.length && (!replacement || state.recipes.length > 1)
             "
-            @click="
-              filter = 'Toutes';
-              search = '';
-            "
+            @click="resetFilters"
           >
             Réinitialiser les filtres</PButton
           ><PButton unstyled v-else @click="add">
@@ -414,6 +440,7 @@ window.addEventListener("hashchange", handleInvite);
         <RecipeDuration :minutes="current.minutes" />
         <ServingPicker v-model="count" />
       </div>
+      <TagPicker v-if="state.email" :key="current.id" :preview="current" />
       <small v-if="current.fans.length"
         >En favori chez {{ current.fans.join(", ") }}</small
       >

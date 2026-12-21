@@ -138,18 +138,12 @@ header {
   width: 28px;
   height: 28px;
 }
-.account,
-.filters button {
+.account {
   padding: 11px 17px;
   border-radius: 40px;
   font-size: 15px;
-}
-.account,
-.filters button {
   background: white;
   border: 1px solid var(--line);
-}
-.account {
   max-width: 28%;
   overflow: hidden;
 }
@@ -194,14 +188,12 @@ body .p-inputtext,
 body .p-select,
 body .p-togglebutton,
 body .p-button:not(.p-button-icon-only),
-.filters button,
 .account {
   min-height: var(--control-height);
 }
 body .p-inputtext,
 body .p-select-label,
 body .p-button:not(.p-button-icon-only),
-.filters button,
 .account {
   padding-block: 0.5rem;
   line-height: 1.25;
@@ -246,10 +238,22 @@ body .p-button:not(.p-button-icon-only, .p-button-text) {
   overflow: auto;
   scrollbar-width: none;
 }
-.filters button {
+.filters > button {
+  flex: none;
   white-space: nowrap;
-  padding-inline: 15px;
-  font-size: 14px;
+}
+button.filter-pill,
+.p-badge.filter-pill {
+  color: var(--p-text-color);
+  font:
+    600 14px/1.25 "DM Sans Variable",
+    sans-serif;
+  gap: 9px;
+  padding: 0.5rem 15px;
+  min-height: var(--control-height);
+  border-radius: 40px;
+  background: white;
+  border: 1px solid var(--line);
 }
 .filters svg,
 .duration svg,
@@ -257,13 +261,25 @@ body .p-button:not(.p-button-icon-only, .p-button-text) {
   width: 17px;
   height: 17px;
 }
-.filters .chosen {
+button.filter-pill:focus-visible,
+.tag-choice:focus-visible {
+  outline: 2px solid var(--p-text-color);
+  outline-offset: -2px;
+}
+button.filter-pill[aria-pressed="true"] {
   color: white;
   background: var(--green);
 }
+.search-row {
+  display: flex;
+  gap: 8px;
+  min-width: 320px;
+  flex: 1;
+}
 .search {
+  flex: 1;
   position: relative;
-  min-width: 245px;
+  min-width: 0;
 }
 .search .p-inputicon {
   display: flex;
@@ -458,6 +474,15 @@ body .ingredient .p-button-text,
 body .line .p-button-text {
   padding: 8px;
 }
+/* Keep the viewport locked until the last PrimeVue dialog closes. */
+html:has(.p-dialog-mask) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* Avoid a second scroll container that would displace sticky navigation. */
+body:has(.p-dialog-mask) {
+  overflow: clip !important;
+}
 .p-dialog {
   width: min(760px, calc(100vw - 24px));
   overflow-wrap: anywhere;
@@ -469,6 +494,7 @@ body .line .p-button-text {
   padding-top: 0;
 }
 .p-dialog-content {
+  overscroll-behavior-y: contain;
   line-height: 1.45;
 }
 .p-dialog form + form {
@@ -554,7 +580,8 @@ body .line .p-button-text {
     align-items: stretch;
     flex-flow: column nowrap;
   }
-  .search {
+  .search-row {
+    min-width: 0;
     order: -1;
   }
 }

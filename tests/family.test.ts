@@ -191,3 +191,126 @@ test("Galeries : validation, changement de couverture et nettoyage des fichiers"
   assert.deepEqual(changed.removedPhotos, [b]);
   assert.deepEqual((await user.read()).recipes[0].extraImages, urls.slice(1));
 });
+
+test("Tags partagés, isolation, renommage et suppression synchronisée", async (t) => {
+  const { db, register, client } = await database();
+  t.after(() => db.close());
+  const a = client(await register("owner@example.org", "A"));
+  const b = client(await register("guest@example.org", "B"));
+  const tag = { name: "Rapide", color: "#218477" };
+  const { id } = await a.write("saveTag", tag);
+  await assert.rejects(
+    a.write("saveTag", { ...tag, name: " RAPIDE " }),
+    /existe/,
+  );
+  await assert.rejects(
+    a.write("saveTag", { name: "Test", color: "red" }),
+    /invalide/,
+  );
+  const recipe = { ...examples[0], tagIds: [id] };
+  await assert.rejects(b.write("save", { recipe }), /Tags invalides/);
+  await assert.rejects(b.write("deleteTag", { id }), /introuvable/);
+  await a.write("family", { title: "Test" });
+  const { code } = await a.write("invite", { email: "guest@example.org" });
+  await b.write("join", { code });
+  assert.deepEqual((await b.read()).tags, [{ id, ...tag }]);
+  await b.write("save", { recipe });
+  await a.write("save", { recipe: { ...examples[1], tagIds: [id] } });
+  const rid = (await a.read()).recipes[0].id;
+  await a.write("save", { id: rid, recipe: examples[1] });
+  assert.deepEqual((await b.read()).recipes[0].tagIds, [id]);
+  const { revision } = await a.sync();
+  await b.write("saveTag", { id, name: "Express", color: "#009900" });
+  const delta = await a.sync(revision);
+  assert.deepEqual(
+    delta.changes.map((c: any) => c.body),
+    [{ name: "Express", color: "#009900" }],
+  );
+  await a.write("deleteTag", { id });
+  assert.equal((await b.sync(delta.revision)).changes.length, 3);
+  const state = await b.read();
+  assert.equal(state.tags.length, 0);
+  assert.deepEqual(
+    state.recipes.map((r) => r.tagIds),
+    [[], []],
+  );
+  await assert.rejects(a.write("save", { recipe }), /Tags invalides/);
+});
+
+test("Tags depuis la fiche sans modifier les courses ni les autres tags", async (t) => {
+  const { db, register, client } = await database();
+  t.after(() => db.close());
+  const a = client(await register("owner@example.org", "A"));
+  const b = client(await register("guest@example.org", "B"));
+  await a.write("save", { recipe: examples[0] });
+  const recipe = (await a.read()).recipes[0];
+  const id = recipe.id;
+  const tag = { name: "Rapide", color: "#c45323" };
+  const first = (await a.write("saveTag", tag)).id;
+  const second = (await a.write("saveTag", { ...tag, name: "Facile" })).id;
+  const foreign = (await b.write("saveTag", tag)).id;
+  const patch = { id, added: [first], removed: [] };
+  await assert.rejects(b.write("patchRecipeTags", patch), /introuvable/);
+  await assert.rejects(
+    a.write("patchRecipeTags", { ...patch, added: [foreign] }),
+    /invalides/,
+  );
+  await a.write("family", { title: "Test" });
+  const { code } = await a.write("invite", { email: "guest@example.org" });
+  await b.write("join", { code });
+  await b.read();
+  const { basketId: basket } = await a.write("meal", {
+    title: "Menu",
+    recipeId: id,
+    count: 2,
+  });
+  await a.write("check", { basket, key: "sel", checked: true });
+  const { revision } = await a.sync();
+  await b.write("patchRecipeTags", patch);
+  await a.write("patchRecipeTags", { ...patch, added: [second] });
+  assert.deepEqual((await b.read()).recipes[0], {
+    ...recipe,
+    tagIds: [first, second],
+  });
+  await b.write("patchRecipeTags", { id, added: [], removed: [first] });
+  const delta = await a.sync(revision);
+  assert.equal(delta.changes.length, 1);
+  assert.deepEqual(delta.changes[0].body.tagIds, [second]);
+  assert.deepEqual((await a.read()).baskets[0].checked, ["sel"]);
+});
+
+test("Ordre des tags partagé, conservé au renommage et limité à la famille", async (t) => {
+  const { db, register, client } = await database();
+  t.after(() => db.close());
+  const a = client(await register("owner@example.org", "A"));
+  const b = client(await register("guest@example.org", "B"));
+  const color = "#ff4400";
+  const first = (await a.write("saveTag", { name: "Rapide", color })).id;
+  const second = (await a.write("saveTag", { name: "Express", color })).id;
+  const foreign = (await b.write("saveTag", { name: "Perso", color })).id;
+  for (const ids of [[first], [first, first], [first, foreign]]) {
+    await assert.rejects(a.write("reorderTags", { ids }), /changé/);
+  }
+  await a.write("family", { title: "Test" });
+  const { code } = await a.write("invite", { email: "guest@example.org" });
+  await b.write("join", { code });
+  await b.read();
+  const { revision } = await a.sync();
+  await b.write("reorderTags", { ids: [first, second] });
+  const delta = await a.sync(revision);
+  assert.equal(delta.changes.length, 2);
+  assert.deepEqual(
+    delta.changes.map((c: { body: { position: number } }) => c.body.position),
+    [1, 2],
+  );
+  await a.write("saveTag", { id: first, name: "Facile", color });
+  assert.equal(
+    (await b.read()).tags.find((tag) => tag.id === first)?.position,
+    1,
+  );
+  await a.write("deleteTag", { id: first });
+  await assert.rejects(
+    b.write("reorderTags", { ids: [second, first] }),
+    /changé/,
+  );
+});

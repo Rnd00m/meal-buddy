@@ -68,6 +68,8 @@ try {
     page.on("pageerror", console.error);
     const click = (name: string) =>
       page.getByRole("button", { name, exact: true }).first().click();
+    const activeFilters = () =>
+      page.locator('.filters button[aria-pressed="true"]').allTextContents();
     const navigate = (name: string) =>
       page.getByRole("tab", { name, exact: true }).click();
     const field = (name: string, value: string) =>
@@ -130,6 +132,30 @@ try {
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       assert(await page.evaluate(() => window.scrollY > 300));
       await checkPinned();
+      const lastRecipe = page.locator("article .picture").last();
+      await lastRecipe.click();
+      const content = page.locator(".p-dialog-content");
+      await content.hover();
+      const scrollPosition = await page.evaluate(() => window.scrollY);
+      assert(scrollPosition > 0);
+      assert.equal(
+        await content.evaluate(
+          (el) => getComputedStyle(el).overscrollBehaviorY,
+        ),
+        "contain",
+      );
+      await content.evaluate((el) => (el.scrollTop = 0));
+      await page.mouse.wheel(0, -800);
+      await checkPinned();
+      assert.equal(await page.evaluate(() => window.scrollY), scrollPosition);
+      await page.keyboard.press("Escape");
+      await page.locator(".p-dialog-mask").waitFor({ state: "detached" });
+      assert.notEqual(
+        await page.evaluate(
+          () => getComputedStyle(document.documentElement).overflowY,
+        ),
+        "hidden",
+      );
       await search.click();
       if (width === 320) await page.setViewportSize({ width, height: 390 });
       for (const letter of "verrines") {
@@ -149,10 +175,23 @@ try {
       await checkPinned();
       await search.fill("");
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const dessert = page.getByRole("button", {
+        name: "Desserts",
+        exact: true,
+      });
+      const neutralColor = await dessert.evaluate(
+        (el) => getComputedStyle(el).color,
+      );
       await click("Desserts");
       await checkPinned();
       assert.equal(await page.locator("article").count(), 1);
-      await click("Toutes");
+      await click("Desserts");
+      assert.equal(
+        await dessert.evaluate((el) => getComputedStyle(el).color),
+        neutralColor,
+      );
+      assert.deepEqual(await activeFilters(), ["Toutes"]);
+      assert((await page.locator("article").count()) > 1);
       await page.evaluate(() => window.scrollTo(0, 0));
     }
     const addButton = page.getByRole("button", {
@@ -405,6 +444,43 @@ try {
         .locator(".p-dialog-content")
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     );
+    const editTags = page.getByRole("button", { name: "Choisir les tags" });
+    assert.equal(await editTags.innerText(), "Ajouter un tag");
+    assert.equal(await editTags.locator("svg.lucide-tags").count(), 1);
+    await click("Choisir les tags");
+    assert(
+      await page
+        .getByRole("dialog", { name: "Tags de la recette" })
+        .locator(".p-dialog-content")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+    await field("Nom du tag", "Rapide");
+    await click("Bleu");
+    await click("Créer le tag");
+    await page
+      .getByRole("button", { name: "Rapide", exact: true, pressed: true })
+      .waitFor();
+    await field("Nom du tag", "Maison");
+    await click("Créer le tag");
+    await page
+      .getByRole("button", { name: "Maison", exact: true, pressed: true })
+      .waitFor();
+    await click("Terminé");
+    await page
+      .getByRole("dialog", { name: "Tags de la recette" })
+      .waitFor({ state: "hidden" });
+    assert.equal(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).overflowY,
+      ),
+      "hidden",
+    );
+    assert.equal(await editTags.innerText(), "");
+    assert.equal(await editTags.locator("svg.lucide-plus").count(), 1);
+    assert.equal(
+      await page.locator(".tag-picker .recipe-tags + button").count(),
+      1,
+    );
     await page.setViewportSize({ width: 1120, height: 900 });
     await field("Quantité", "200");
     await field("Unité", "g");
@@ -413,6 +489,196 @@ try {
     const addIcon = page.locator(".meta > button .lucide-plus");
     const basketIcon = page.locator(".meta > button .lucide-shopping-basket");
     await addIcon.waitFor();
+    await page.locator("article .recipe-tags").getByText("Rapide").waitFor();
+    const orderSaved = (action = "reorder") =>
+      page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/rpc/meal_change") &&
+          response.request().postDataJSON().act === action,
+      );
+    const dragFirstToLast = async (
+      handles: import("playwright").Locator,
+      action: string,
+    ) => {
+      // Wait until the dialog has finished scaling and the handles are stable.
+      await handles.first().click({ trial: true });
+      const topHandle = (await handles.first().boundingBox())!;
+      const bottomHandle = (await handles.last().boundingBox())!;
+      assert.equal(topHandle.height, bottomHandle.height);
+      const drag = await page.context().newCDPSession(page);
+      const moved = orderSaved(action);
+      for (let i = 0; i <= 6; i++) {
+        await drag.send("Input.dispatchTouchEvent", {
+          type: i === 0 ? "touchStart" : "touchMove",
+          touchPoints: [
+            {
+              x: topHandle.x + 20,
+              y:
+                topHandle.y +
+                20 +
+                ((bottomHandle.y - topHandle.y + 12) * i) / 6,
+            },
+          ],
+        });
+      }
+      await drag.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await drag.detach();
+      assert((await moved).ok());
+    };
+    const toggleFilter = (name: string) =>
+      page
+        .locator(".filters")
+        .getByRole("button", { name, exact: true })
+        .click();
+    await toggleFilter("Rapide");
+    await toggleFilter("Maison");
+    const badgeColors = (container: string, name: string) =>
+      page
+        .locator(container + " .tag-badge")
+        .filter({ hasText: name })
+        .evaluate((el) => {
+          const css = getComputedStyle(el);
+          return [
+            css.backgroundColor,
+            css.color,
+            getComputedStyle(el.querySelector(".tag-dot")!).backgroundColor,
+            css.borderTopColor,
+            css.borderTopWidth,
+            css.borderTopStyle,
+          ];
+        });
+    const activeTagColors = await badgeColors(".filters", "Rapide");
+    for (const tag of ["Rapide", "Maison"]) {
+      const colors = await badgeColors(".filters", tag);
+      assert.deepEqual(colors, await badgeColors("article", tag));
+      assert.notEqual(colors[0], colors[2]);
+      assert.deepEqual(colors.slice(4), ["1px", "solid"]);
+    }
+    const manageTags = page.getByRole("button", { name: "Gérer les tags" });
+    assert.equal(await manageTags.innerText(), "");
+    await click("Gérer les tags");
+    await field("Nom du tag", "Été");
+    await page.getByLabel("Nom du tag", { exact: true }).press("Enter");
+    await page.getByRole("button", { name: "Modifier le tag Été" }).waitFor();
+    const tagStyle = (container: string) =>
+      page
+        .locator(container + " .tag-badge")
+        .filter({ hasText: "Été" })
+        .evaluate((el) => {
+          const css = getComputedStyle(el);
+          return [
+            css.height,
+            css.padding,
+            css.fontSize,
+            css.borderRadius,
+            css.backgroundColor,
+            css.color,
+          ];
+        });
+    const filterStyle = await tagStyle(".filters");
+    assert.equal(filterStyle[4], "rgb(255, 255, 255)");
+    assert.deepEqual(await tagStyle(".tag-options"), filterStyle);
+    await page.setViewportSize({ width: 320, height: 680 });
+    const tagHandles = page.locator(".tag-order .drag-handle");
+    const filterNames = () =>
+      page.locator(".filters .tag-badge").allTextContents();
+    assert.deepEqual(await filterNames(), ["Été", "Maison", "Rapide"]);
+    await field("Nom du tag", "e");
+    assert.equal(await tagHandles.count(), 2);
+    await dragFirstToLast(tagHandles, "reorderTags");
+    await page.locator(".tag-order .drag-handle:enabled").first().waitFor();
+    assert.deepEqual(await filterNames(), ["Rapide", "Maison", "Été"]);
+    await field("Nom du tag", "");
+    const keyMove = orderSaved("reorderTags");
+    await tagHandles.first().press("ArrowDown");
+    assert((await keyMove).ok());
+    await click("Terminé");
+    assert.deepEqual(await filterNames(), ["Maison", "Rapide", "Été"]);
+    await page.setViewportSize({ width: 1120, height: 900 });
+    await addIcon.waitFor();
+    await toggleFilter("Été");
+    await page.getByText("Aucune recette trouvée").waitFor();
+    await toggleFilter("Été");
+    assert.deepEqual(await tagStyle(".filters"), filterStyle);
+    await addIcon.waitFor();
+    await page.getByRole("searchbox").fill("sans correspondance");
+    await page.getByText("Aucune recette trouvée").waitFor();
+    await page.getByRole("searchbox").fill("farine");
+    await addIcon.waitFor();
+    await page.getByRole("searchbox").fill("");
+    await click("Favoris");
+    await page.getByText("Aucune recette trouvée").waitFor();
+    await click("Favoris");
+    await addIcon.waitFor();
+    assert.deepEqual(await activeFilters(), ["Maison", "Rapide"]);
+    await toggleFilter("Rapide");
+    assert.deepEqual(await activeFilters(), ["Maison"]);
+    await toggleFilter("Maison");
+    assert.deepEqual(await activeFilters(), ["Toutes"]);
+    await toggleFilter("Rapide");
+    await click("Toutes");
+    assert.deepEqual(await activeFilters(), ["Toutes"]);
+    await toggleFilter("Maison");
+    await click("Gérer les tags");
+    await click("Modifier le tag Maison");
+    await field("Nom du tag", "Familial");
+    await click("Vert");
+    await click("Enregistrer le tag");
+    await click("Supprimer le tag Familial");
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Annuler" })
+      .click();
+    await page.getByRole("alertdialog").waitFor({ state: "hidden" });
+    await click("Supprimer le tag Familial");
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Supprimer", exact: true })
+      .click();
+    await page.getByText("Tag supprimé", { exact: true }).waitFor();
+    await click("Terminé");
+    assert.deepEqual(await activeFilters(), ["Toutes"]);
+    const badges = page.locator("article .recipe-tags .p-badge");
+    assert.equal(await badges.count(), 1);
+    await page.locator("article .picture").click();
+    assert.deepEqual(
+      await badgeColors(".p-dialog .recipe-tags", "Rapide"),
+      activeTagColors,
+    );
+    for (const selected of [false, true]) {
+      await click("Ajouter ou retirer des tags");
+      if (!selected)
+        assert.deepEqual(await tagStyle(".tag-choices"), filterStyle);
+      await page
+        .getByRole("dialog", { name: "Tags de la recette" })
+        .getByRole("button", { name: "Été", exact: true, pressed: selected })
+        .click();
+      await click("Appliquer");
+      await page
+        .getByRole("dialog", { name: "Tags de la recette" })
+        .waitFor({ state: "hidden" });
+      assert.equal(await badges.count(), selected ? 1 : 2);
+      await page.getByRole("button", { name: "Modifier la recette" }).waitFor();
+    }
+    await click("Retirer le tag Rapide de la recette");
+    await page.locator(".p-dialog .recipe-tags").waitFor({ state: "hidden" });
+    assert.equal(await badges.count(), 0);
+    assert((await filterNames()).includes("Rapide"));
+    await click("Ajouter ou retirer des tags");
+    await page
+      .getByRole("dialog", { name: "Tags de la recette" })
+      .getByRole("button", { name: "Rapide", exact: true })
+      .click();
+    await click("Appliquer");
+    await page.locator(".p-dialog .recipe-tags").waitFor();
+    await page
+      .getByRole("dialog", { name: "Tags de la recette" })
+      .waitFor({ state: "hidden" });
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
     assert(signal, "Realtime subscription missing");
     const remote = await remoteFavorite();
     signal(remote.stamp);
@@ -467,6 +733,10 @@ try {
         .isDisabled(),
     );
     await click("Modifier la recette");
+    await click("Retirer le tag Rapide de la recette");
+    assert.equal(await editTags.innerText(), "Ajouter un tag");
+    assert.equal(await editTags.locator("svg.lucide-tags").count(), 1);
+    assert.equal(await badges.count(), 1);
     await field("Lien de recette", "https://jow.fr/recipes/test");
     await click("Remplacer les étapes");
     await page.getByText("Étapes importées.", { exact: false }).waitFor();
@@ -548,6 +818,12 @@ try {
 
     await field("Quantité", "100");
     await field("Unité", "g");
+    await click("Choisir les tags");
+    await page
+      .getByRole("dialog", { name: "Tags de la recette" })
+      .getByRole("button", { name: "Rapide", exact: true })
+      .click();
+    await click("Terminé");
     await field("Ingrédient", "far");
     await page.getByRole("option", { name: "farine", exact: true }).click();
     await click("Ajouter un ingrédient");
@@ -579,34 +855,7 @@ try {
     await checkMobileBasketButton();
     const rows = page.locator(".shopping-list li");
     const handles = rows.locator(".drag-handle");
-    const topHandle = (await handles.first().boundingBox())!;
-    const bottomHandle = (await handles.last().boundingBox())!;
-    assert.equal(topHandle.height, bottomHandle.height);
-    const orderSaved = () =>
-      page.waitForResponse(
-        (response) =>
-          response.url().endsWith("/rpc/meal_change") &&
-          response.request().postDataJSON().act === "reorder",
-      );
-    const drag = await page.context().newCDPSession(page);
-    const moved = orderSaved();
-    for (let i = 0; i <= 6; i++) {
-      await drag.send("Input.dispatchTouchEvent", {
-        type: i === 0 ? "touchStart" : "touchMove",
-        touchPoints: [
-          {
-            x: topHandle.x + 20,
-            y: topHandle.y + 20 + ((bottomHandle.y - topHandle.y + 12) * i) / 6,
-          },
-        ],
-      });
-    }
-    await drag.send("Input.dispatchTouchEvent", {
-      type: "touchEnd",
-      touchPoints: [],
-    });
-    await drag.detach();
-    assert((await moved).ok());
+    await dragFirstToLast(handles, "reorder");
     assert.equal(await rows.first().innerText(), "Sel");
     await navigate("Paniers");
     await navigate("Courses");

@@ -77,7 +77,7 @@ Only put public client credentials in these variables. Never put a database pass
 
 ### 3. Apply the migrations
 
-Use the [Supabase CLI migration workflow](https://supabase.com/docs/guides/deployment/database-migrations). The commands below target CLI v3. Replace `YOUR_PROJECT_REF` with the project reference from the URL. The preview should list the three SQL files in [supabase/migrations](./supabase/migrations/). Verify the target before applying them.
+Use the [Supabase CLI migration workflow](https://supabase.com/docs/guides/deployment/database-migrations). The commands below target CLI v3. Replace `YOUR_PROJECT_REF` with the project reference from the URL. The preview should list the pending SQL files in [supabase/migrations](./supabase/migrations/). Verify the target before applying them.
 
 ```bash
 pnpm dlx supabase@3.7.0 login
@@ -86,7 +86,7 @@ pnpm dlx supabase@3.7.0 db push --remote --dry-run
 pnpm dlx supabase@3.7.0 db push --remote
 ```
 
-For an existing deployment, apply the pending gallery migration before deploying the new client. Existing single images remain the cover and need no manual conversion.
+For an existing deployment, apply all pending migrations in order before deploying the new client. The [recipe tags migration](./supabase/migrations/20261220000600_recipe_tags.sql) adds shared tags to the existing incremental sync stream. Apply the [preview tags migration](./supabase/migrations/20261220000700_preview_tags.sql) next to enable changes from the recipe preview. The [tag ordering migration](./supabase/migrations/20261220000800_tag_order.sql) saves filter order across the household. Existing recipes start without tags. Existing single images remain the cover and need no manual conversion.
 
 The migrations set up the private cookbook schema, a Realtime publication entry with a per-user read policy, a private Storage bucket and two authenticated RPCs. Keep the `meal_buddy` schema outside the schemas exposed by the Data API. Future changes belong in new timestamped migration files.
 
@@ -110,6 +110,12 @@ Express runs Vite in development mode and serves the API under `/api`. Leave the
 4. **Choose meals.** Search by recipe or ingredient, filter by category or favorites, then adjust servings with **−** and **+**. Use the separate add button on the card. A basket icon indicates that the recipe is already in the selected basket.
 5. **Adjust the plan.** Change servings directly in **Paniers**. **Remplacer** opens the recipe search and keeps the original meal until you choose a replacement. Each recipe can appear once per basket.
 6. **Shop.** Open **Courses** to check off items. Meal changes recalculate quantities and reset check marks. Use the device share menu when available, or copy the list into Google Keep. Interactive checkboxes stay in Meal Buddy.
+
+### Organize your recipes with tags
+
+Choose **Ajouter un tag** in the recipe preview, select or deselect tags and press **Appliquer**. This changes only the tag assignments and preserves shopping check marks. In the recipe editor, confirm with **Terminé** and save the recipe. In either picker, type a new name, choose a color and press **+** or Enter to create and select a shared tag.
+
+Use **Tags** next to the search field to create, rename, recolor or delete tags across the cookbook. Drag the handle next to a tag or focus it and use the up and down arrows to change the shared filter order. When searching, hidden tags keep their positions. Use the trash icon next to a tag and confirm to remove it from all recipes. The recipes are kept. To filter, toggle individual tags in the same row as **Toutes** and **Favoris**. Results must match every selected tag, the text search and the current category or favorites filter.
 
 ### How imports and quantities work
 

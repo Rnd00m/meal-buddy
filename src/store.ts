@@ -19,6 +19,7 @@ const empty = (): State => ({
   family: "",
   members: [],
   recipes: [],
+  tags: [],
   baskets: [],
 });
 export const state = ref<State>(empty());
@@ -305,6 +306,15 @@ async function change(action: string, body: Payload) {
   });
   if (err) {
     await cleanup(uploaded);
+    if (
+      err.message === "Action inconnue" &&
+      ["saveTag", "deleteTag", "patchRecipeTags", "reorderTags"].includes(
+        action,
+      )
+    )
+      throw new Error(
+        "Appliquez la migration Supabase des tags avant de les modifier.",
+      );
     throw new Error(
       err.code === "P0001"
         ? err.message

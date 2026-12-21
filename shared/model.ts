@@ -9,6 +9,7 @@ export const photoSource = z.union([
 ]);
 export const recipe = z.object({
   title: label,
+  tagIds: z.array(z.uuid()).max(50).optional(),
   category: label,
   minutes: z.int().min(0).max(10000),
   servings: portions,
@@ -51,7 +52,14 @@ export type Basket = {
   checked: string[];
   shoppingOrder?: string[];
 };
+export type RecipeTag = {
+  position?: number;
+  id: string;
+  name: string;
+  color: string;
+};
 export type State = {
+  tags: RecipeTag[];
   owner?: boolean;
   name: string;
   email: string;
