@@ -136,6 +136,9 @@ try {
       await lastRecipe.click();
       const content = page.locator(".p-dialog-content");
       await content.hover();
+      await page.locator(".p-dialog-title:focus").waitFor();
+      await page.keyboard.press("Tab");
+      await page.locator(".p-dialog-header button:focus-visible").waitFor();
       const scrollPosition = await page.evaluate(() => window.scrollY);
       assert(scrollPosition > 0);
       assert.equal(
@@ -148,7 +151,7 @@ try {
       await page.mouse.wheel(0, -800);
       await checkPinned();
       assert.equal(await page.evaluate(() => window.scrollY), scrollPosition);
-      await page.keyboard.press("Escape");
+      await page.mouse.click(3, 3);
       await page.locator(".p-dialog-mask").waitFor({ state: "detached" });
       assert.notEqual(
         await page.evaluate(
@@ -580,7 +583,13 @@ try {
         });
     const filterStyle = await tagStyle(".filters");
     assert.equal(filterStyle[4], "rgb(255, 255, 255)");
-    assert.deepEqual(await tagStyle(".tag-options"), filterStyle);
+    const managedStyle = await tagStyle(".tag-options");
+    assert.deepEqual(managedStyle.slice(0, 4), filterStyle.slice(0, 4));
+    assert.notEqual(managedStyle[4], filterStyle[4]);
+    assert.deepEqual(
+      await badgeColors(".tag-options", "Rapide"),
+      activeTagColors,
+    );
     await page.setViewportSize({ width: 320, height: 680 });
     const tagHandles = page.locator(".tag-order .drag-handle");
     const filterNames = () =>
@@ -627,6 +636,11 @@ try {
     await field("Nom du tag", "Familial");
     await click("Vert");
     await click("Enregistrer le tag");
+    await click("Supprimer le tag Familial");
+    await page.getByRole("alertdialog").waitFor();
+    await page.mouse.click(3, 3);
+    await page.getByRole("alertdialog").waitFor({ state: "hidden" });
+    await page.getByRole("dialog", { name: "Gérer les tags" }).waitFor();
     await click("Supprimer le tag Familial");
     await page
       .getByRole("alertdialog")

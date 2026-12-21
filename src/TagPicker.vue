@@ -195,7 +195,6 @@ function remove(tag: RecipeTag) {
   </div>
   <Modal
     v-model:visible="visible"
-    modal
     :style="{ width: 'min(440px, calc(100vw - 24px))' }"
     :header="
       editing
@@ -279,7 +278,7 @@ function remove(tag: RecipeTag) {
             v-slot="{ item: tag }"
           >
             <div class="tag-option">
-              <TagBadge :tag="tag" />
+              <TagBadge :tag="tag" selected />
               <PButton
                 type="button"
                 variant="text"

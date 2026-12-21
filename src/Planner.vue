@@ -275,7 +275,6 @@ function date(d: string) {
   </section>
   <Modal
     class="creation-dialog"
-    modal
     :visible="dialog === 'Nouveau panier'"
     header="Nouveau panier"
     @update:visible="open('')"

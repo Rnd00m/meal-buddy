@@ -251,7 +251,7 @@ window.addEventListener("hashchange", handleInvite);
 </script>
 <template>
   <Toast position="bottom-center" :base-z-index="2000" :limit="3" />
-  <ConfirmDialog :draggable="false" />
+  <ConfirmDialog dismissable-mask :draggable="false" />
   <Message v-if="offline" severity="warn" :closable="false"
     >Hors connexion ·
     {{
@@ -421,7 +421,6 @@ window.addEventListener("hashchange", handleInvite);
   </PageTabs>
   <Modal
     :class="{ 'creation-dialog': dialog === 'Ajouter une recette' }"
-    modal
     :visible="!!dialog && dialog !== 'Nouveau panier'"
     :header="dialog === 'Recette' ? current?.title : dialog"
     @update:visible="open('')"

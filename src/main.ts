@@ -4,7 +4,7 @@ import { mealBuddyTheme } from "./theme";
 import ToastService from "primevue/toastservice";
 import ConfirmationService from "primevue/confirmationservice";
 import Button from "primevue/button";
-import Dialog from "primevue/dialog";
+import AppModal from "./AppModal.vue";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/fraunces/600.css";
 import "./style.css";
@@ -26,5 +26,5 @@ createApp(App)
   .use(ToastService)
   .use(ConfirmationService)
   .component("PButton", Button)
-  .component("Modal", Dialog)
+  .component("Modal", AppModal)
   .mount("#app");
