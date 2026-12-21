@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { chromium, type Locator } from "playwright";
 import { browserBackend } from "./browserBackend.ts";
 
 import assert from "node:assert/strict";
@@ -499,10 +499,7 @@ try {
           response.url().endsWith("/rpc/meal_change") &&
           response.request().postDataJSON().act === action,
       );
-    const dragFirstToLast = async (
-      handles: import("playwright").Locator,
-      action: string,
-    ) => {
+    const dragFirstToLast = async (handles: Locator, action: string) => {
       // Wait until the dialog has finished scaling and the handles are stable.
       await handles.first().click({ trial: true });
       const topHandle = (await handles.first().boundingBox())!;

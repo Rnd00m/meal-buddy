@@ -1,0 +1,109 @@
+.pages {
+  --page-padding: clamp(12px, 4.5vw, 24px);
+  --menu-offset: var(--safe-top);
+  min-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+}
+@media (width > 760px) {
+  .pages {
+    --menu-height: 83px;
+    --menu-offset: calc(var(--safe-top) + var(--menu-height));
+  }
+  .pages > header {
+    position: sticky;
+    top: var(--safe-top);
+    z-index: 2;
+    height: var(--menu-height);
+  }
+}
+header {
+  background: var(--header-background);
+  border-bottom: 1px solid var(--line);
+}
+.bar,
+.tools,
+.row,
+.filters,
+.line,
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bar,
+.page-container {
+  max-width: calc(1190px + 2 * var(--page-padding));
+  margin-inline: auto;
+}
+.page-container {
+  padding: var(--page-padding);
+}
+.bar {
+  padding-inline: var(--page-padding);
+  height: 100%;
+  justify-content: space-between;
+}
+.logo {
+  white-space: nowrap;
+  font: 600 26px Fraunces;
+  letter-spacing: -1px;
+}
+.logo span {
+  background: var(--orange);
+  color: white;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  transform: rotate(-7deg);
+}
+.logo svg {
+  width: 28px;
+  height: 28px;
+}
+.account {
+  padding: 11px 17px;
+  border-radius: 40px;
+  font-size: 15px;
+  background: white;
+  border: 1px solid var(--line);
+  max-width: 28%;
+  overflow: hidden;
+}
+.page-nav.p-tablist,
+.page-nav .p-tablist-content {
+  border: none;
+}
+.page-nav .p-tablist-content {
+  gap: 8px;
+}
+.page-nav .p-tab {
+  color: #69736c;
+  border: none;
+  margin: 0;
+  border-radius: 40px;
+  padding: 11px 17px;
+  font-size: 15px;
+}
+.page-nav .p-tablist-active-bar {
+  display: none;
+}
+.page-nav .p-tab[aria-selected="true"],
+.meta > button {
+  background: #e8f1e9;
+  color: var(--green);
+}
+.spread,
+.tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+h1 {
+  font: 600 clamp(36px, 4vw, 52px) Fraunces;
+  letter-spacing: -2px;
+}
+p {
+  color: #707870;
+  line-height: 1.55;
+  margin-top: 6px;
+}

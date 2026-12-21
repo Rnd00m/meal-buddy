@@ -1,0 +1,31 @@
+body .p-inputtext,
+body .p-select,
+body .p-togglebutton,
+body .p-button:not(.p-button-icon-only),
+.account {
+  min-height: var(--control-height);
+}
+body .p-inputtext,
+body .p-select-label,
+body .p-button:not(.p-button-icon-only),
+.account {
+  padding-block: 0.5rem;
+  line-height: 1.25;
+}
+.p-selectbutton .p-togglebutton + .p-togglebutton {
+  border-inline-start: 1px solid transparent;
+}
+.p-selectbutton .p-togglebutton-content {
+  align-self: stretch;
+}
+body .p-select-label {
+  align-content: center;
+}
+body .p-button:not(.p-button-icon-only, .p-button-text) {
+  border-radius: 14px;
+  padding-inline: 20px;
+  font-weight: 650;
+  white-space: nowrap;
+  display: flex;
+  gap: 9px;
+}

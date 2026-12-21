@@ -1,13 +1,13 @@
 import { createApp } from "vue";
 import PrimeVue from "primevue/config";
-import { mealBuddyTheme } from "./theme";
+import { mealBuddyTheme } from "@/styles/theme";
 import ToastService from "primevue/toastservice";
 import ConfirmationService from "primevue/confirmationservice";
 import Button from "primevue/button";
-import AppModal from "./AppModal.vue";
+import AppModal from "@/components/AppModal.vue";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/fraunces/600.css";
-import "./style.css";
+import "@/styles/index.css";
 import App from "./App.vue";
 createApp(App)
   .use(PrimeVue, {

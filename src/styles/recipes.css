@@ -1,0 +1,195 @@
+.recipe-results {
+  margin-top: 6px;
+  scroll-margin-top: var(--menu-offset);
+  overflow-anchor: none;
+}
+.recipe-results.pinned {
+  min-height: calc(
+    100dvh - var(--menu-offset) - var(--page-padding) - var(--safe-bottom)
+  );
+}
+.tools {
+  position: sticky;
+  top: var(--menu-offset);
+  z-index: 1;
+  background: var(--page-background);
+  padding-block: 10px;
+  margin-bottom: 16px;
+}
+.filters {
+  gap: 8px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.filters > button {
+  flex: none;
+  white-space: nowrap;
+}
+button.filter-pill,
+.p-badge.filter-pill {
+  color: var(--p-text-color);
+  font:
+    600 14px/1.25 "DM Sans Variable",
+    sans-serif;
+  gap: 9px;
+  padding: 0.5rem 15px;
+  min-height: var(--control-height);
+  border-radius: 40px;
+  background: white;
+  border: 1px solid var(--line);
+}
+.filters svg,
+.duration svg,
+.meta svg {
+  width: 17px;
+  height: 17px;
+}
+button.filter-pill:focus-visible,
+.tag-choice:focus-visible {
+  outline: 2px solid var(--p-text-color);
+  outline-offset: -2px;
+}
+button.filter-pill[aria-pressed="true"] {
+  color: white;
+  background: var(--green);
+}
+.search-row {
+  display: flex;
+  gap: 8px;
+  min-width: 320px;
+  flex: 1;
+}
+.search {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+}
+.search .p-inputicon {
+  display: flex;
+  margin-top: 0;
+  transform: translateY(-50%);
+  color: var(--p-text-muted-color);
+}
+.search input {
+  padding-left: 42px;
+  border-radius: 40px;
+  font-size: 14px;
+  height: var(--control-height);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+}
+article,
+.panel {
+  background: white;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 4px 12px #28291906;
+}
+.picture,
+.cover {
+  width: 100%;
+  aspect-ratio: 1.72;
+  background: #eef0e4;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  object-fit: cover;
+}
+.picture svg,
+.empty svg {
+  width: 52px;
+  height: 52px;
+  color: #8aa08e;
+}
+.picture img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s;
+}
+.picture:hover img {
+  transform: scale(1.04);
+}
+.like,
+.meta > button {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+.like {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  background: #fffc;
+  backdrop-filter: blur(8px);
+}
+.like[aria-pressed="true"] svg {
+  color: var(--orange);
+  fill: currentColor;
+}
+article,
+.info {
+  display: flex;
+  flex-direction: column;
+}
+.info {
+  flex: 1;
+  padding: 18px 20px 16px;
+}
+.info small {
+  font-weight: 750;
+  color: #b24b27;
+  text-transform: uppercase;
+  letter-spacing: 1.35px;
+  font-size: 11px;
+}
+.title {
+  overflow-wrap: anywhere;
+  font: 600 21px Fraunces;
+  letter-spacing: -0.6px;
+  display: block;
+  text-align: left;
+  margin: 6px 0 13px;
+}
+.meta {
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+.duration {
+  display: flex;
+  align-items: center;
+  line-height: normal;
+}
+.duration,
+.meta {
+  font-size: 14px;
+  gap: 7px;
+  color: #67736a;
+}
+.meta .duration {
+  margin-right: auto;
+}
+@media (max-width: 360px) {
+  .info {
+    padding-inline: 10px;
+  }
+  .meta,
+  .meta .duration {
+    gap: 4px;
+  }
+}
+.meta > button {
+  margin-left: auto;
+}
+.meta > button svg {
+  width: 22px;
+  height: 22px;
+}

@@ -26,16 +26,16 @@ The interface is in French. This guide uses the labels you will see on screen.
 
 ## Technology stack
 
-| Area | Technologies | Role |
-| --- | --- | --- |
-| Installable app | **vite-plugin-pwa**, Workbox, IndexedDB | Standalone window, offline app shell and a read-only cookbook snapshot |
-| Frontend | **Vue 3**, **TypeScript**, Vite 8 | Reactive components, shared types and production builds |
-| Interface | **PrimeVue 5**, Aura, Lucide | Forms, dialogs, notifications and icons with a custom orange and green theme |
-| Backend | **Node.js 24**, **Express 5**, tsx | Serves the app and public samples, verifies Supabase tokens for recipe imports |
-| Data and identity | **Supabase Auth**, **PostgreSQL**, supabase-js | Email sign-in, user profiles, family membership, recipe and basket records |
-| Synchronization and files | **Supabase Realtime**, **Storage** | Incremental updates and a private bucket for optimized photos |
-| Validation and import | Zod, Cheerio, ipaddr.js | Validates requests and extracts structured recipe data from public HTTPS pages |
-| Development and testing | **pnpm**, vue-tsc, Node.js test runner, **Playwright** | Reproducible installs, type checking, API tests and Chromium journeys |
+| Area                      | Technologies                                           | Role                                                                           |
+| ------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| Installable app           | **vite-plugin-pwa**, Workbox, IndexedDB                | Standalone window, offline app shell and a read-only cookbook snapshot         |
+| Frontend                  | **Vue 3**, **TypeScript**, Vite 8                      | Reactive components, shared types and production builds                        |
+| Interface                 | **PrimeVue 5**, Aura, Lucide                           | Forms, dialogs, notifications and icons with a custom orange and green theme   |
+| Backend                   | **Node.js 24**, **Express 5**, tsx                     | Serves the app and public samples, verifies Supabase tokens for recipe imports |
+| Data and identity         | **Supabase Auth**, **PostgreSQL**, supabase-js         | Email sign-in, user profiles, family membership, recipe and basket records     |
+| Synchronization and files | **Supabase Realtime**, **Storage**                     | Incremental updates and a private bucket for optimized photos                  |
+| Validation and import     | Zod, Cheerio, ipaddr.js                                | Validates requests and extracts structured recipe data from public HTTPS pages |
+| Development and testing   | **pnpm**, vue-tsc, Node.js test runner, **Playwright** | Reproducible installs, type checking, API tests and Chromium journeys          |
 
 The [package manifest](./package.json) defines the scripts and pins pnpm. The [lockfile](./pnpm-lock.yaml) records the resolved dependency versions.
 
@@ -161,14 +161,19 @@ pnpm test:browser
 
 The browser test starts an isolated server on port **5197**. It simulates Supabase Auth, Realtime events and Storage transport while using the real SQL functions in PGlite. It checks desktop and mobile layouts, registration, recipe editing controls, baskets, shopping and deletion. Neither suite uses your hosted project. After deploying, check sign-in, photo access and live updates with two real accounts in separate browser sessions.
 
-### Other useful commands
+### Code quality
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm exec vue-tsc --noEmit` | Check TypeScript and Vue templates without building |
-| `pnpm build` | Run type checks and build the frontend into `dist/` |
-| `pnpm exec prettier --check src server shared tests` | Check source and test formatting |
-| `pnpm test && pnpm build && pnpm test:browser` | Run all checks and browser tests after installing Chromium |
+Oxlint checks Vue and TypeScript sources. Prettier handles formatting. Use the versions installed by pnpm so the editor and command line apply the same rules.
+
+Run `pnpm check` to check linting, formatting and types, then run unit and database tests. The browser suite runs separately because it needs Chromium.
+
+| Command                                         | Purpose                                                    |
+| ----------------------------------------------- | ---------------------------------------------------------- |
+| `pnpm typecheck`                                | Check TypeScript and Vue templates without building        |
+| `pnpm build`                                    | Run type checks and build the frontend into `dist/`        |
+| `pnpm lint` / `pnpm lint:fix`                   | Report lint issues or apply safe automatic fixes           |
+| `pnpm format:check` / `pnpm format`             | Check formatting or format files in place                  |
+| `pnpm check && pnpm build && pnpm test:browser` | Run all checks and browser tests after installing Chromium |
 
 ## Configuration
 
@@ -186,12 +191,12 @@ Restart `pnpm dev` after changing the key. For production, set the variable befo
 
 Set environment variables in the shell that starts the server.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `PORT` | `5173` | HTTP port on `127.0.0.1` |
-| `NODE_ENV` | Unset in development | `pnpm start` sets it to `production` and serves `dist/` |
-| `VITE_SUPABASE_URL` | None | Project URL used at build time and by Express at runtime |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | None | Publishable client key for the same project |
+| Variable                        | Default              | Purpose                                                  |
+| ------------------------------- | -------------------- | -------------------------------------------------------- |
+| `PORT`                          | `5173`               | HTTP port on `127.0.0.1`                                 |
+| `NODE_ENV`                      | Unset in development | `pnpm start` sets it to `production` and serves `dist/`  |
+| `VITE_SUPABASE_URL`             | None                 | Project URL used at build time and by Express at runtime |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | None                 | Publishable client key for the same project              |
 
 ### Production mode
 
@@ -204,31 +209,34 @@ The server listens on the loopback interface. For access from other devices, put
 
 ## Project structure
 
-| Path | Contents |
-| --- | --- |
-| [`src/`](./src/) | Vue views and reusable controls for accounts, recipes, meal planning and shopping |
-| [`src/store.ts`](./src/store.ts) | Shared reactive state, API calls and synchronization |
-| [`src/theme.ts`](./src/theme.ts) | PrimeVue theme and color palette |
-| [`server/index.ts`](./server/index.ts) | Public sample recipes and authenticated import endpoint |
-| [`server/import.ts`](./server/import.ts) | Remote page retrieval and recipe parsing |
-| [`shared/`](./shared/) | Common data types, validation rules and quantity calculations |
-| [`src/sync.ts`](./src/sync.ts) | Realtime subscription, incremental sync and local merge |
-| [`src/utils/photos.ts`](./src/utils/photos.ts) | WebP encoding and private Storage access |
-| [`supabase/migrations/`](./supabase/migrations/) | PostgreSQL schema, access policies and transactions |
-| [`tests/`](./tests/) | Unit, API integration and browser tests |
+Use relative imports within a feature. The `@/` alias points to `src/` and `@shared/` points to the modules shared with the server. Keep server dependencies out of the browser bundle.
+
+| Path                                                                            | Contents                                                                            |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [src/App.vue](./src/App.vue)                                                    | Application shell, navigation and dialogs                                           |
+| [src/features/](./src/features/)                                                | Accounts, recipe browsing and editing, tags, meal planning and shopping             |
+| [src/components/](./src/components/) and [src/composables/](./src/composables/) | Shared controls, notifications and confirmations                                    |
+| [src/layout/](./src/layout/) and [src/pwa/](./src/pwa/)                         | Responsive navigation, swipe, install and update handling                           |
+| [src/stores/](./src/stores/)                                                    | Reactive cookbook state, session lifecycle, actions and optimistic shopping updates |
+| [src/services/](./src/services/)                                                | Supabase client, incremental sync, offline cache and photo storage                  |
+| [src/styles/](./src/styles/)                                                    | PrimeVue theme, shared styles and responsive rules                                  |
+| [`server/index.ts`](./server/index.ts)                                          | Public sample recipes and authenticated import endpoint                             |
+| [`server/import.ts`](./server/import.ts)                                        | Remote page retrieval and recipe parsing                                            |
+| [`shared/`](./shared/)                                                          | Common data types, validation rules and quantity calculations                       |
+| [`supabase/migrations/`](./supabase/migrations/)                                | PostgreSQL schema, access policies and transactions                                 |
+| [`tests/`](./tests/)                                                            | Unit, API integration and browser tests                                             |
 
 ## Troubleshooting
 
-| Symptom | What to check |
-| --- | --- |
-| The Node.js version is unsupported | Run `node --version` in the same terminal. Use `nvm use` to select Node.js 24. |
-| `pnpm` is missing | Run `corepack enable pnpm` after switching Node.js versions. |
-| The server reports `EADDRINUSE` | Stop the other process or set a different `PORT`. Browser tests use port 5197. |
-| Vite reports a WebSocket conflict on port 24678 | Stop the other `pnpm dev` process. Changing `PORT` only moves the HTTP server. |
-| Chromium cannot launch | Run the Playwright installation command in the same Linux or WSL environment that runs the tests. |
-| Sign-in works but sync fails | Check that the migration files have been applied to the configured project before registering users. |
-| Changes only appear after reloading | Verify the Realtime connection and the publication of `public.meal_signals`. |
-
+| Symptom                                         | What to check                                                                                        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| The Node.js version is unsupported              | Run `node --version` in the same terminal. Use `nvm use` to select Node.js 24.                       |
+| `pnpm` is missing                               | Run `corepack enable pnpm` after switching Node.js versions.                                         |
+| The server reports `EADDRINUSE`                 | Stop the other process or set a different `PORT`. Browser tests use port 5197.                       |
+| Vite reports a WebSocket conflict on port 24678 | Stop the other `pnpm dev` process. Changing `PORT` only moves the HTTP server.                       |
+| Chromium cannot launch                          | Run the Playwright installation command in the same Linux or WSL environment that runs the tests.    |
+| Sign-in works but sync fails                    | Check that the migration files have been applied to the configured project before registering users. |
+| Changes only appear after reloading             | Verify the Realtime connection and the publication of `public.meal_signals`.                         |
 
 ### Vercel
 

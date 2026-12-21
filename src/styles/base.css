@@ -1,0 +1,77 @@
+:root {
+  font:
+    16px "DM Sans Variable",
+    sans-serif;
+  color: var(--p-text-color);
+  --control-height: 44px;
+  --header-background: #fff;
+  --page-background: #faf9f5;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--page-background);
+  --green: var(--p-text-hover-color);
+  --orange: var(--p-primary-color);
+  --line: #e4e6df;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h3,
+p {
+  margin: 0;
+}
+body {
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom)
+    env(safe-area-inset-left, 0px);
+}
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset-inline: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+body::before {
+  top: 0;
+  height: var(--safe-top);
+  background: var(--header-background);
+}
+body::after {
+  bottom: 0;
+  height: var(--safe-bottom);
+  background: var(--page-background);
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0;
+}
+button:hover {
+  color: var(--orange);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  stroke-width: 1.9;
+}

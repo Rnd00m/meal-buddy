@@ -1,0 +1,98 @@
+form,
+.field,
+.stack,
+label,
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.field,
+label {
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.row .field,
+.row label {
+  flex: 1;
+}
+.recipe-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.p-autocomplete,
+.p-inputnumber,
+.p-inputtext,
+.p-select,
+.p-textarea,
+.p-password {
+  width: 100%;
+  min-width: 0;
+}
+body .p-select-label,
+body .p-inputtext,
+body .p-textarea {
+  font-weight: 400;
+  min-width: 0;
+}
+body .p-select-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.row:has(> .field) {
+  flex-wrap: wrap;
+}
+.row > .field {
+  flex-basis: 185px;
+}
+body .p-select-overlay {
+  max-width: calc(100vw - 24px);
+}
+body .p-select-option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+body .p-button-text:not(.p-button-icon-only, .p-button-danger) {
+  white-space: normal;
+}
+body .ingredient .p-button-text,
+body .line .p-button-text {
+  padding: 8px;
+}
+/* Keep the viewport locked until the last PrimeVue dialog closes. */
+html:has(.p-dialog-mask) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* Avoid a second scroll container that would displace sticky navigation. */
+body:has(.p-dialog-mask) {
+  overflow: clip !important;
+}
+.p-dialog {
+  width: min(760px, calc(100vw - 24px));
+  overflow-wrap: anywhere;
+}
+.creation-dialog .p-dialog-header {
+  padding-bottom: 10px;
+}
+.creation-dialog .p-dialog-content {
+  padding-top: 0;
+}
+.p-dialog-content {
+  overscroll-behavior-y: contain;
+  line-height: 1.45;
+}
+.p-dialog form + form {
+  margin-top: 24px;
+}
+.ingredient {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr auto;
+  gap: 6px;
+}
+.cover {
+  border-radius: 16px;
+}

@@ -1,0 +1,207 @@
+<script setup lang="ts">
+import AutoComplete from "primevue/autocomplete";
+import { ingredientNames } from "@shared/ingredients";
+import { searchText } from "@shared/text";
+import InputText from "primevue/inputtext";
+import InputNumber from "primevue/inputnumber";
+import { categories } from "../useRecipeFilters";
+import Select from "primevue/select";
+import RecipeEditorLayout from "./RecipeEditorLayout.vue";
+import StepEditor from "./StepEditor.vue";
+import { splitSteps, joinSteps } from "@shared/steps";
+import { computed, ref } from "vue";
+import { Trash2, Plus, Link2 } from "@lucide/vue";
+import { useNotifications } from "@/composables/useNotifications";
+import { state, current, busy, open } from "@/stores/cookbook";
+import { send } from "@/stores/actions";
+import { recipePhotos, type Recipe } from "@shared/model";
+import TagPicker from "@/features/tags/TagPicker.vue";
+import PhotoField from "./PhotoField.vue";
+const photoVersion = ref(0);
+
+const processing = ref(false);
+const notify = useNotifications();
+const catalog = computed(() => ingredientNames(state.value.recipes));
+const suggestions = ref<string[]>([]);
+function suggestIngredients(query: string) {
+  const text = searchText(query);
+  suggestions.value = catalog.value
+    .filter((name) => searchText(name).includes(text))
+    .slice(0, 12);
+}
+const blank = () => ({ qty: null, unit: "", name: "" });
+const url = ref("");
+const tab = ref("create");
+const draft = ref<Recipe>(
+  current.value
+    ? JSON.parse(JSON.stringify(current.value))
+    : {
+        title: "",
+        minutes: 20,
+        category: "Plat",
+        image: "",
+        servings: 2,
+        steps: "",
+        ingredients: [blank()],
+      },
+);
+function editableSteps(text: string) {
+  const steps = splitSteps(text);
+  return steps.length ? steps : [""];
+}
+const tagIds = ref([...(current.value?.tagIds ?? [])]);
+const photos = ref<(string | Blob)[]>(recipePhotos(draft.value));
+const steps = ref(editableSteps(draft.value.steps));
+function load() {
+  send<Recipe>("import", { url: url.value }, (r) => {
+    if (current.value) {
+      if (!r.steps.trim()) {
+        notify.warn("Aucune étape trouvée. Votre préparation reste inchangée.");
+        return;
+      }
+      steps.value = editableSteps(r.steps);
+      notify.success(
+        "Étapes importées. Vérifiez la préparation avant d’enregistrer.",
+      );
+      return;
+    }
+    tab.value = "create";
+    photoVersion.value++;
+    photos.value = recipePhotos(r);
+    draft.value = r;
+    steps.value = editableSteps(r.steps);
+    if (!r.steps)
+      notify.warn(
+        "Aucune étape trouvée sur cette page. Vous pouvez les saisir dans Préparation.",
+      );
+    if (!r.ingredients.length) r.ingredients.push(blank());
+  });
+}
+function save() {
+  if (processing.value) return;
+  send(
+    "save",
+    {
+      id: current.value?.id,
+      photos: photos.value.filter(Boolean),
+      recipe: {
+        ...draft.value,
+        tagIds: tagIds.value,
+        steps: joinSteps(steps.value),
+        ingredients: draft.value.ingredients.map((i) => ({
+          ...i,
+          qty: i.qty || null,
+        })),
+      },
+    },
+    () => {
+      open("");
+      notify.success("Recette enregistrée · " + draft.value.title);
+    },
+  );
+}
+</script>
+<template>
+  <RecipeEditorLayout v-model="tab" :editing="!!current" :importing="busy">
+    <template #import>
+      <form @submit.prevent="load">
+        <InputText
+          v-model="url"
+          type="url"
+          required
+          placeholder="Lien Marmiton, Jow…"
+          aria-label="Lien de recette"
+        /><PButton type="submit" :loading="busy" :disabled="processing"
+          ><Link2 />{{
+            current
+              ? joinSteps(steps)
+                ? "Remplacer les étapes"
+                : "Importer les étapes"
+              : "Importer"
+          }}</PButton
+        >
+      </form>
+    </template>
+    <form @submit.prevent="save">
+      <label
+        >Nom de la recette<InputText required v-model="draft.title"
+      /></label>
+      <PhotoField
+        :key="photoVersion"
+        v-model="photos"
+        v-model:processing="processing"
+      />
+      <div class="recipe-fields">
+        <div class="field">
+          <span id="category-label">Catégorie</span>
+          <Select
+            v-model="draft.category"
+            aria-labelledby="category-label"
+            :options="categories"
+          />
+        </div>
+        <label
+          >Minutes<InputNumber
+            required
+            v-model="draft.minutes"
+            :min="0"
+            :max="10000"
+            :use-grouping="false"
+        /></label>
+        <label
+          >Personnes<InputNumber
+            required
+            v-model="draft.servings"
+            :min="1"
+            :max="999"
+        /></label>
+      </div>
+      <TagPicker v-model="tagIds" />
+      <strong>Ingrédients</strong>
+      <div
+        class="ingredient"
+        v-for="(i, index) in draft.ingredients"
+        :key="index"
+      >
+        <InputNumber
+          v-model="i.qty"
+          aria-label="Quantité"
+          locale="fr-FR"
+          :min="0.001"
+          :max-fraction-digits="6"
+          :use-grouping="false"
+          placeholder="Qté"
+        />
+        <InputText aria-label="Unité" v-model="i.unit" placeholder="Unité" />
+        <AutoComplete
+          v-model="i.name"
+          aria-label="Ingrédient"
+          :input-props="{ required: true }"
+          :suggestions="suggestions"
+          fluid
+          @complete="suggestIngredients($event.query)"
+          placeholder="Ingrédient"
+        /><PButton
+          variant="text"
+          type="button"
+          :disabled="draft.ingredients.length === 1"
+          aria-label="Retirer"
+          @click="draft.ingredients.splice(index, 1)"
+        >
+          <Trash2 />
+        </PButton>
+      </div>
+      <PButton
+        variant="text"
+        type="button"
+        @click="draft.ingredients.push(blank())"
+      >
+        <Plus /> Ajouter un ingrédient
+      </PButton>
+      <StepEditor v-model="steps" />
+      <PButton type="submit" :disabled="busy || processing"
+        >Enregistrer la recette</PButton
+      >
+    </form>
+  </RecipeEditorLayout>
+</template>

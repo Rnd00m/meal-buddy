@@ -1,6 +1,4 @@
-function clean(value: string) {
-  return value.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
-}
+import { clean, searchText } from "./text.ts";
 
 const invariantWords = new Set([
   "ananas",
@@ -24,13 +22,6 @@ export function ingredientKey(name: string) {
     .replace(/(\p{L}{3,})s\b/gu, (word, stem: string) =>
       invariantWords.has(word) ? word : stem,
     );
-}
-
-export function searchText(value: string) {
-  return clean(value)
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replaceAll("œ", "oe");
 }
 
 export function ingredientNames(

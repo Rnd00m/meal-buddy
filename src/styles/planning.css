@@ -1,0 +1,64 @@
+.panel {
+  max-width: 720px;
+  margin: 16px auto 0;
+  padding: 24px;
+}
+.line {
+  flex-direction: row;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.replacing {
+  margin-top: 20px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--p-primary-50);
+  overflow-wrap: anywhere;
+}
+.meal {
+  flex-wrap: wrap;
+}
+.meal-info {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+.meal-ingredients {
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--p-text-muted-color);
+}
+.meal-actions {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+.meal-actions .p-button {
+  min-width: var(--control-height);
+}
+@media (max-width: 600px) {
+  .meal-info {
+    flex-basis: 100%;
+  }
+  .meal {
+    gap: 6px;
+  }
+}
+@media (max-width: 400px) {
+  .meal-actions .lucide-arrow-left-right {
+    display: none;
+  }
+}
+.empty {
+  align-items: center;
+  text-align: center;
+  max-width: 480px;
+  margin: 24px auto 0;
+}
+.p-toast-message,
+.p-confirmdialog-message {
+  overflow-wrap: anywhere;
+}
+.p-confirmdialog .p-dialog-footer {
+  flex-wrap: wrap;
+}

@@ -1,0 +1,155 @@
+<script setup lang="ts">
+import { nextTick, ref, watch } from "vue";
+import { BookOpen, Plus, Search } from "@lucide/vue";
+import InputText from "primevue/inputtext";
+import IconField from "primevue/iconfield";
+import InputIcon from "primevue/inputicon";
+import TagChoices from "@/features/tags/TagChoices.vue";
+import TagPicker from "@/features/tags/TagPicker.vue";
+import {
+  state,
+  open,
+  authorized,
+  busy,
+  basket,
+  tab,
+  recipeId,
+} from "@/stores/cookbook";
+import RecipeCard from "./RecipeCard.vue";
+import { filters } from "./useRecipeFilters";
+import { useRecipeBook } from "./useRecipeBook";
+const {
+  replacement,
+  original,
+  filters: {
+    list,
+    search,
+    filter,
+    selectedTags,
+    activeFilter,
+    toggleFilter,
+    resetFilters,
+  },
+} = useRecipeBook();
+const results = ref<HTMLElement>();
+const keepSearchPinned = ref(false);
+watch(results, () => {
+  keepSearchPinned.value = false;
+});
+watch([search, filter, selectedTags], async () => {
+  const panel = results.value;
+  // Only restore an already pinned search. The list can shrink during patching.
+  if (!panel) return;
+  const offset = parseFloat(getComputedStyle(panel).scrollMarginTop);
+  keepSearchPinned.value = panel.getBoundingClientRect().top <= offset + 1;
+  if (!keepSearchPinned.value) return;
+  await nextTick();
+  if (results.value !== panel) return;
+  const top = Math.ceil(
+    window.scrollY + panel.getBoundingClientRect().top - offset,
+  );
+  window.scrollTo({ top, behavior: "instant" });
+});
+function add() {
+  if (authorized()) {
+    recipeId.value = "";
+    open("Ajouter une recette");
+  }
+}
+</script>
+<template>
+  <section>
+    <div class="row spread intro">
+      <div>
+        <h1>{{ state.email ? "Mes recettes" : "Les recettes" }}</h1>
+        <p>
+          {{
+            state.email
+              ? state.recipes.length +
+                " recette" +
+                (state.recipes.length > 1 ? "s" : "") +
+                " dans votre carnet"
+              : "Découvrez les recettes et créez votre carnet en famille."
+          }}
+        </p>
+      </div>
+      <PButton class="page-add" aria-label="Ajouter une recette" @click="add"
+        ><Plus /><span>Ajouter une recette</span></PButton
+      >
+    </div>
+    <div v-if="replacement" class="row spread replacing">
+      <strong
+        >Remplacer « {{ original?.title }} » dans {{ basket?.title }}</strong
+      >
+      <PButton variant="text" :disabled="busy" @click="tab = 'Paniers'"
+        >Annuler</PButton
+      >
+    </div>
+    <div
+      ref="results"
+      class="recipe-results"
+      :class="{ pinned: keepSearchPinned }"
+    >
+      <div class="tools">
+        <div class="filters">
+          <template v-for="[name, icon] in filters" :key="name"
+            ><PButton
+              unstyled
+              v-if="
+                ['Toutes', 'Favoris'].includes(name) ||
+                state.recipes.some((r) => r.category === name)
+              "
+              class="filter-pill"
+              :aria-pressed="activeFilter === name"
+              @click="toggleFilter(name)"
+            >
+              <component :is="icon" />{{
+                ["Entrée", "Plat", "Dessert", "Boisson"].includes(name)
+                  ? name + "s"
+                  : name
+              }}
+            </PButton></template
+          >
+          <TagChoices v-model="selectedTags" :tags="state.tags" />
+        </div>
+        <div class="search-row">
+          <IconField class="search"
+            ><InputIcon><Search /></InputIcon
+            ><InputText
+              aria-label="Rechercher une recette"
+              v-model="search"
+              type="search"
+              placeholder="Rechercher une recette…"
+          /></IconField>
+          <TagPicker v-if="state.email" manage />
+        </div>
+      </div>
+      <div class="grid">
+        <RecipeCard v-for="recipe in list" :key="recipe.id" :recipe="recipe" />
+      </div>
+      <div v-if="!list.length" class="empty">
+        <BookOpen />
+        <h3>
+          {{
+            replacement && state.recipes.length === 1
+              ? "Ajoutez une autre recette pour remplacer ce repas"
+              : state.recipes.length
+                ? "Aucune recette trouvée"
+                : "Votre carnet est vide"
+          }}
+        </h3>
+        <PButton
+          unstyled
+          v-if="
+            state.recipes.length && (!replacement || state.recipes.length > 1)
+          "
+          @click="resetFilters"
+        >
+          Réinitialiser les filtres</PButton
+        ><PButton unstyled v-else @click="add">
+          Saisir une recette ou importer un lien
+        </PButton>
+      </div>
+    </div>
+  </section>
+</template>

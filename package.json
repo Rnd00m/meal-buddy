@@ -4,9 +4,15 @@
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "dev": "tsx server/index.ts",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "pnpm typecheck && vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
-    "test:browser": "tsx tests/browser.ts"
+    "test:browser": "tsx tests/browser.ts",
+    "lint": "oxlint --deny-warnings .",
+    "lint:fix": "oxlint --fix --deny-warnings .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "vue-tsc --noEmit",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test"
   },
   "type": "module",
   "dependencies": {
@@ -32,6 +38,7 @@
     "@types/node": "^24.19.5",
     "@types/sortablejs": "^1.15.9",
     "@vitejs/plugin-vue": "^6.1.2",
+    "oxlint": "^1.98.0",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",

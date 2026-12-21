@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { extract, importRecipe } from "../server/import.ts";
 import { shopping } from "../shared/model.ts";
-import { menuTitle } from "../src/menu.ts";
+import { moveItem } from "../src/utils/moveItem.ts";
+import { searchText } from "../shared/text.ts";
+import { menuTitle } from "../src/features/planning/menu.ts";
 test("Import JSON-LD et mise à l’échelle", () => {
   const r = extract(
     '<script type="application/ld+json">' +
@@ -55,4 +57,15 @@ test("Import limité aux adresses publiques HTTPS", async () => {
 test("Numéro de semaine ISO au changement d'année", () => {
   assert.equal(menuTitle(new Date(2021, 0, 1)), "Menus de la semaine 53");
   assert.equal(menuTitle(new Date(2024, 11, 30)), "Menus de la semaine 1");
+});
+
+test("Les déplacements gardent la liste source intacte", () => {
+  const values = Object.freeze(["a", "b", "c"]);
+  assert.deepEqual(moveItem(values, 0, 2), ["b", "c", "a"]);
+  assert.deepEqual(moveItem(values, 2, 0), ["c", "a", "b"]);
+  assert.deepEqual(moveItem(values, 1, -1), values);
+  assert.deepEqual(moveItem(values, 1, 3), values);
+});
+test("Recherche sans accents, espaces superflus ou ligatures", () => {
+  assert.equal(searchText("  ŒUFS   à la   crème "), "oeufs a la creme");
 });
