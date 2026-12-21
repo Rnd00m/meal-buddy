@@ -1,20 +1,30 @@
 <script setup lang="ts">
+import AutoComplete from "primevue/autocomplete";
+import { ingredientNames, searchText } from "../shared/ingredients";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import RecipeEditorLayout from "./RecipeEditorLayout.vue";
 import StepEditor from "./StepEditor.vue";
 import { splitSteps, joinSteps } from "../shared/steps";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { Trash2, Plus, Link2 } from "@lucide/vue";
 import { useNotifications } from "./notifications";
-import { current, send, busy, open } from "./store";
+import { state, current, send, busy, open } from "./store";
 import { recipePhotos, type Recipe } from "../shared/model";
 import PhotoField from "./PhotoField.vue";
 const photoVersion = ref(0);
 
 const processing = ref(false);
 const notify = useNotifications();
+const catalog = computed(() => ingredientNames(state.value.recipes));
+const suggestions = ref<string[]>([]);
+function suggestIngredients(query: string) {
+  const text = searchText(query);
+  suggestions.value = catalog.value
+    .filter((name) => searchText(name).includes(text))
+    .slice(0, 12);
+}
 const blank = () => ({ qty: null, unit: "", name: "" });
 const url = ref("");
 const tab = ref("create");
@@ -162,14 +172,14 @@ function save() {
           :use-grouping="false"
           placeholder="Qté"
         />
-        <InputText
-          aria-label="Unité"
-          v-model="i.unit"
-          placeholder="Unité"
-        /><InputText
-          aria-label="Ingrédient"
+        <InputText aria-label="Unité" v-model="i.unit" placeholder="Unité" />
+        <AutoComplete
           v-model="i.name"
-          required
+          aria-label="Ingrédient"
+          :input-props="{ required: true }"
+          :suggestions="suggestions"
+          fluid
+          @complete="suggestIngredients($event.query)"
           placeholder="Ingrédient"
         /><PButton
           variant="text"

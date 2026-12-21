@@ -1,0 +1,94 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ingredient } from "../server/ingredient.ts";
+import { ingredientNames } from "../shared/ingredients.ts";
+import { shopping, type Card } from "../shared/model.ts";
+
+function menu(...lines: string[]) {
+  const recipes: Card[] = lines.map((line, index) => ({
+    id: String(index),
+    title: line,
+    category: "Plat",
+    minutes: 10,
+    servings: 2,
+    image: "",
+    steps: "",
+    fans: [],
+    ingredients: [ingredient(line)],
+  }));
+  const basket = {
+    id: "b",
+    title: "Menu",
+    meals: recipes.map(({ id }) => ({ id, recipeId: id, count: 2 })),
+    checked: [] as string[],
+  };
+  return { basket, recipes };
+}
+
+test("Les recettes partagent les tomates, mais pas les poids et les pièces", () => {
+  const { basket, recipes } = menu(
+    "200g de tomates",
+    "300 grammes de Tomate",
+    "3 tomates",
+  );
+  assert.deepEqual(ingredientNames(recipes), ["tomates"]);
+  assert.deepEqual(
+    shopping(basket, recipes).map((i) => i.text),
+    ["500 g tomates", "3 tomates"],
+  );
+  basket.meals[0].count = 4;
+  assert.deepEqual(
+    shopping(basket, recipes).map((i) => i.text),
+    ["700 g tomates", "3 tomates"],
+  );
+  assert.equal(recipes[0].ingredients[0].qty, 200);
+});
+
+test("Les variantes d’unité compatibles se cumulent, les variétés restent distinctes", () => {
+  const { basket, recipes } = menu(
+    "0,2 kilogramme de tomates",
+    "300 gr de tomates",
+    "1 pièce de tomate",
+    "2 tomates",
+    "200 g de tomates cerises",
+    "tomates",
+    "1 litre de lait",
+    "25 cl de lait",
+    "10 g de lait",
+    "2 œufs",
+    "1 oeuf",
+  );
+  assert.deepEqual(
+    shopping(basket, recipes).map((i) => i.text),
+    [
+      "500 g tomates",
+      "3 tomates",
+      "200 g tomates cerises",
+      "tomates",
+      "1 250 ml lait",
+      "10 g lait",
+      "3 œufs",
+    ],
+  );
+});
+
+test("Une ligne déjà cochée conserve son identifiant après normalisation", () => {
+  const { basket, recipes } = menu("300 g de tomates");
+  const key = JSON.stringify(["tomates", "g", false]);
+  basket.checked.push(key);
+  assert.equal(shopping(basket, recipes)[0].key, key);
+  assert.equal(
+    shopping({ ...basket, checked: [], shoppingOrder: [key] }, recipes)[0].key,
+    key,
+  );
+});
+
+test("Des produits différents ne sont pas fusionnés par le pluriel ou les accents", () => {
+  const { basket, recipes } = menu(
+    "200 g de pâtes",
+    "100 g de pâte",
+    "50 g de pâté",
+  );
+  assert.equal(ingredientNames(recipes).length, 3);
+  assert.equal(shopping(basket, recipes).length, 3);
+});

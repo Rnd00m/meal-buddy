@@ -548,7 +548,8 @@ try {
 
     await field("Quantité", "100");
     await field("Unité", "g");
-    await field("Ingrédient", "farine");
+    await field("Ingrédient", "far");
+    await page.getByRole("option", { name: "farine", exact: true }).click();
     await click("Ajouter un ingrédient");
     await page.getByLabel("Ingrédient", { exact: true }).last().fill("Sel");
     await click("Enregistrer la recette");

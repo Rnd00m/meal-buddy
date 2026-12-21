@@ -419,6 +419,7 @@ label {
   grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+.p-autocomplete,
 .p-inputnumber,
 .p-inputtext,
 .p-select,

@@ -6,7 +6,7 @@ export function ingredient(raw: string) {
     .replace("¾", " 3/4")
     .trim();
   const match = line.match(
-    /^(?:(\d+)\s+(?=\d+\/))?(\d+(?:[.,]\d+)?)(?:\/(\d+))?\s*(kg|grammes?|g|ml|cl|litres?|l|c\.? à (?:soupe|café)|gousses?|tranches?|bou\.|gou\.|càs|càc|cuillères? à (?:soupe|café))?(?=\s|$)\s*(?:de |d['’])?(.+)$/i,
+    /^(?:(\d+)\s+(?=\d+\/))?(\d+(?:[.,]\d+)?)(?:\/(\d+))?\s*(kg|kilos?|kilogrammes?|grammes?|gr?\.?|ml|cl|dl|(?:milli|centi|déci)?litres?|l|pi[eè]ces?|unit[eé]s?|c\.? à (?:soupe|café)|gousses?|tranches?|bou\.|gou\.|càs|càc|cuillères? à (?:soupe|café))?(?=\s|$)\s*(?:de |des |du |d['’])?(.+)$/i,
   );
   if (!match) return { qty: null, unit: "", name: raw };
   const [, whole, num, den, unit = "", name] = match;
