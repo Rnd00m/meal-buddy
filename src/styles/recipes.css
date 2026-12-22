@@ -9,6 +9,8 @@
   );
 }
 .tools {
+  /* Keep search above the filters when they stop fitting on one line. */
+  flex-wrap: wrap-reverse;
   position: sticky;
   top: var(--menu-offset);
   z-index: 1;
@@ -18,8 +20,11 @@
 }
 .filters {
   gap: 8px;
-  overflow: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  max-width: 100%;
+  /* Leave room for results beneath the sticky search on short screens. */
+  max-height: min(32dvh, 12rem);
+  overflow-y: auto;
 }
 .filters > button {
   flex: none;

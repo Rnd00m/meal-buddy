@@ -1,3 +1,4 @@
+import { offline, connectionLost } from "@/pwa/pwa";
 import type { State, Card, Basket, RecipeTag } from "@shared/model";
 import { client } from "./supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -45,11 +46,18 @@ export function cookbookSync(
     const run = generation;
     const task = queue.then(async () => {
       if (run !== generation || !user || signal === stamp) return;
-      const { data, error } = await client().rpc("meal_sync", {
-        known_space: space || null,
-        since: revision,
-      });
+      const { data, error, status } = await client()
+        .rpc("meal_sync", {
+          known_space: space || null,
+          since: revision,
+        })
+        .abortSignal(AbortSignal.timeout(12000));
       if (run !== generation) return;
+      if (
+        error &&
+        (!status || status >= 500 || status === 408 || status === 429)
+      )
+        connectionLost();
       if (error || !data)
         throw new Error(
           "Synchronisation impossible. Vérifiez la connexion et les migrations Supabase.",
@@ -101,7 +109,7 @@ export function cookbookSync(
     if (!uid) return;
     const run = generation;
     const receive = (signal?: string) => {
-      if (run === generation)
+      if (run === generation && !offline.value)
         void update(signal).catch((e) => failed(e.message));
     };
     channel = client()

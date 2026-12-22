@@ -101,6 +101,13 @@ export async function browserBackend() {
   const server = app.listen(5197, "127.0.0.1");
   await once(server, "listening");
   return {
+    async savedBasket(title: string) {
+      const current = await rpc(uid, "meal_sync", {});
+      return current.changes.find(
+        (row: { kind: string; body: { title: string } }) =>
+          row.kind === "baskets" && row.body?.title === title,
+      )?.body;
+    },
     async releaseUpdate() {
       await appendFile(join(temp, "sw.js"), "\n// Next deployment\n");
     },

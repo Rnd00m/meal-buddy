@@ -28,7 +28,7 @@ The interface is in French. This guide uses the labels you will see on screen.
 
 | Area                      | Technologies                                           | Role                                                                           |
 | ------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| Installable app           | **vite-plugin-pwa**, Workbox, IndexedDB                | Standalone window, offline app shell and a read-only cookbook snapshot         |
+| Installable app           | **vite-plugin-pwa**, Workbox, IndexedDB                | Standalone window, offline baskets and shopping checklist                      |
 | Frontend                  | **Vue 3**, **TypeScript**, Vite 8                      | Reactive components, shared types and production builds                        |
 | Interface                 | **PrimeVue 5**, Aura, Lucide                           | Forms, dialogs, notifications and icons with a custom orange and green theme   |
 | Backend                   | **Node.js 24**, **Express 5**, tsx                     | Serves the app and public samples, verifies Supabase tokens for recipe imports |
@@ -259,6 +259,8 @@ For phone access, deploy the production server behind HTTPS. A phone's localhost
 
 #### Offline access
 
-Sign in online first and wait for your cookbook to load. While the browser reports that it is offline, a valid local session can reopen the last synchronized recipes, baskets and shopping checklist in read-only mode. Editing, checking items, importing, signing out and downloading photos require a connection. The app synchronizes again when connectivity returns.
+Open the production app online on the device you will take shopping. Sign in, let the cookbook load and open the basket you plan to use. The service worker caches the app shell on HTTPS or localhost. You can reopen it offline in the same browser or installed PWA.
 
-The service worker caches static application files. A separate IndexedDB snapshot stores the nickname, recipes (including favorites and image references) and baskets for the last signed-in account on this browser. It contains no authentication tokens or image files. Signing out clears the snapshot. On shared devices, sign out online before handing the device to someone else. Changes to family membership cannot be reflected offline until the device reconnects.
+- Browse cached recipes, open meals from a basket, add, replace or remove meals, adjust portions, reorder groceries and check items off. Creating or deleting baskets, editing recipes, downloading photos and signing out require a connection.
+- IndexedDB stores the last cookbook snapshot and a separate queue of changes per account and workspace. The banner shows pending changes. Keep the app open or reopen it when online. It refreshes family data before replaying edits and retries temporary failures. Deleted baskets are never recreated automatically.
+- Use the same signed-in browser profile. Clearing site data removes unsent changes. On shared devices, wait for synchronization and sign out online to clear the snapshot. Family membership changes only take effect on this device once it reconnects.

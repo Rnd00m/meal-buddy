@@ -2,7 +2,8 @@ import { chromium, type Locator } from "playwright";
 import { browserBackend } from "./browserBackend.ts";
 
 import assert from "node:assert/strict";
-const { stop, remoteFavorite, releaseUpdate } = await browserBackend();
+const { savedBasket, stop, remoteFavorite, releaseUpdate } =
+  await browserBackend();
 try {
   const browser = await chromium.launch();
   try {
@@ -255,17 +256,19 @@ try {
     const filters = await page.locator(".filters").boundingBox();
     await swipe(250, filters!.y + 16, -160);
     await selectedPage("Recettes");
-    await swipe(250, 410, -42, "Mes paniers");
+    // Start the gesture below all rows of filters, even on narrow screens.
+    const swipeY = Math.ceil(filters!.y + filters!.height + 40);
+    await swipe(250, swipeY, -42, "Mes paniers");
     await page.locator(".page-preview").waitFor({ state: "detached" });
     await selectedPage("Recettes");
     assert.equal((await page.locator(".page-track").boundingBox())!.x, 0);
-    await swipe(250, 410, -160, "Mes paniers");
+    await swipe(250, swipeY, -160, "Mes paniers");
     await selectedPage("Paniers");
-    await swipe(250, 410, -160, "Liste de courses");
+    await swipe(250, swipeY, -160, "Liste de courses");
     await selectedPage("Courses");
-    await swipe(60, 410, 160, "Mes paniers");
+    await swipe(60, swipeY, 160, "Mes paniers");
     await selectedPage("Paniers");
-    await swipe(60, 410, 160);
+    await swipe(60, swipeY, 160);
     await selectedPage("Recettes");
     const checkSettled = async (name: string, title: string) => {
       await selectedPage(name);
@@ -275,14 +278,14 @@ try {
     };
     await checkSettled("Recettes", "Les recettes");
     // No wait for the first animation before starting the next gesture.
-    await swipe(250, 410, -160);
-    await swipe(250, 410, -160);
+    await swipe(250, swipeY, -160);
+    await swipe(250, swipeY, -160);
     await checkSettled("Courses", "Liste de courses");
-    await swipe(60, 410, 160);
-    await swipe(60, 410, 160);
+    await swipe(60, swipeY, 160);
+    await swipe(60, swipeY, 160);
     await checkSettled("Recettes", "Les recettes");
-    await swipe(250, 410, -160);
-    await swipe(60, 410, 160);
+    await swipe(250, swipeY, -160);
+    await swipe(60, swipeY, 160);
     await checkSettled("Recettes", "Les recettes");
     await session.send("Emulation.setSafeAreaInsetsOverride", {
       insets: { top: 47, bottom: 34 },
@@ -528,6 +531,32 @@ try {
       await drag.detach();
       assert((await moved).ok());
     };
+    const previousViewport = page.viewportSize()!;
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      const filterList = page.locator(".filters");
+      const lastTag = filterList.locator(".tag-choice").last();
+      await lastTag.evaluate((tag) => {
+        for (let i = 0; i < 20; i++) {
+          const copy = tag.cloneNode(true) as HTMLElement;
+          copy.dataset.extra = "";
+          tag.before(copy);
+        }
+      });
+      const searchBox = (await page.locator(".search-row").boundingBox())!;
+      const filterBox = (await filterList.boundingBox())!;
+      assert(searchBox.y + searchBox.height <= filterBox.y);
+      assert(
+        await filterList.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      );
+      await lastTag.click();
+      assert.equal(await lastTag.getAttribute("aria-pressed"), "true");
+      await lastTag.click();
+      await filterList.evaluate((el) =>
+        el.querySelectorAll("[data-extra]").forEach((copy) => copy.remove()),
+      );
+    }
+    await page.setViewportSize(previousViewport);
     const toggleFilter = (name: string) =>
       page
         .locator(".filters")
@@ -925,6 +954,21 @@ try {
     await page.locator(".p-toast").getByText("Article invalide").waitFor();
     assert(await salt.isChecked());
     await page.getByText("1 / 2 articles cochés").waitFor();
+    // A mobile device may stay connected to Wi-Fi while Internet access fails.
+    await page.route(
+      changeUrl,
+      (route) =>
+        route.fulfill({ status: 503, json: { message: "Unavailable" } }),
+      { times: 1 },
+    );
+    await flour.click();
+    await page.getByText(/1 modification en attente/).waitFor();
+    await page.getByRole("button", { name: "Réessayer la connexion" }).click();
+    await page.getByText(/Carnet synchronisé/).waitFor();
+    assert.equal((await savedBasket("Weekend")).checked.length, 2);
+    const unchecked = page.waitForResponse(changeUrl);
+    await flour.click();
+    assert((await unchecked).ok());
     await page.waitForFunction(
       async () => !!(await navigator.serviceWorker.getRegistration())?.active,
     );
@@ -944,22 +988,65 @@ try {
       );
     }
     const offlinePage = await page.context().newPage();
+    offlinePage.setDefaultTimeout(6000);
     try {
       await page.context().setOffline(true);
       await offlinePage.goto(page.url(), { waitUntil: "domcontentloaded" });
+      const offlineTab = (name: string) =>
+        offlinePage.getByRole("tab", { name, exact: true }).click();
+      const offlineSalt = offlinePage.getByRole("checkbox", { name: "Sel" });
+      await offlinePage.getByText(/Paniers et courses disponibles/).waitFor();
+      await offlinePage.getByText("Galettes", { exact: true }).waitFor();
+      await offlineTab("Paniers");
       await offlinePage
-        .getByText(/Consultation en lecture seule/)
-        .waitFor({ timeout: 6000 });
+        .locator(".meal-title")
+        .filter({ hasText: "Galettes" })
+        .click();
+      await offlinePage.getByRole("heading", { name: "Ingrédients" }).waitFor();
+      await offlinePage.keyboard.press("Escape");
+      await offlineTab("Courses");
+      await offlinePage.getByText("1 / 2 articles cochés").waitFor();
+      assert(await offlineSalt.isEnabled());
+      await offlinePage.getByText("Sel", { exact: true }).click();
+      await offlinePage.getByText("0 / 2 articles cochés").waitFor();
+      await offlineTab("Paniers");
       await offlinePage
-        .getByText("Galettes", { exact: true })
-        .waitFor({ timeout: 6000 });
-      await offlinePage.getByRole("tab", { name: "Courses" }).click();
-      await offlinePage
-        .getByText("1 / 2 articles cochés")
-        .waitFor({ timeout: 6000 });
+        .getByRole("button", { name: "Ajouter une personne" })
+        .click();
+      await offlinePage.getByText("3 pers.", { exact: true }).waitFor();
+      await offlineTab("Courses");
+      const offlineRows = offlinePage.locator(".shopping-list li");
+      await offlineRows.first().locator(".drag-handle").press("ArrowDown");
+      assert.equal(await offlineRows.first().innerText(), "Sel");
+      await offlinePage.getByText("150 g farine", { exact: true }).click();
+      await offlinePage.getByText(/4 modifications en attente/).waitFor();
+      await offlinePage.reload({ waitUntil: "domcontentloaded" });
+      await offlinePage.getByText(/4 modifications en attente/).waitFor();
+      await offlineTab("Courses");
+      await offlinePage.getByText("1 / 2 articles cochés").waitFor();
       assert(
-        await offlinePage.getByRole("checkbox", { name: "Sel" }).isDisabled(),
+        await offlinePage
+          .getByRole("checkbox", { name: "150 g farine" })
+          .isChecked(),
       );
+      assert(!(await offlineSalt.isChecked()));
+      await page.context().setOffline(false);
+      await offlinePage
+        .getByText(/Carnet synchronisé/)
+        .waitFor({ timeout: 15000 });
+      const saved = await savedBasket("Weekend");
+      assert.equal(saved.meals[0].count, 3);
+      assert.equal(saved.checked.length, 1);
+      assert.match(saved.checked[0], /farine/);
+      await offlinePage.reload({ waitUntil: "domcontentloaded" });
+      await offlinePage.getByText("Galettes", { exact: true }).waitFor();
+      await offlineTab("Courses");
+      assert(
+        await offlinePage
+          .getByRole("checkbox", { name: "150 g farine" })
+          .isChecked(),
+      );
+      assert(!(await offlineSalt.isChecked()));
     } finally {
       await offlinePage.close();
       await page.context().setOffline(false);

@@ -10,6 +10,7 @@ const props = defineProps<{
   itemLabel: (item: T) => string;
   group?: (item: T) => boolean;
   disabled?: boolean;
+  allowOffline?: boolean;
 }>();
 defineSlots<{ default(props: { item: T }): unknown }>();
 const emit = defineEmits<{ move: [from: number, to: number] }>();
@@ -18,7 +19,7 @@ let sortable: Sortable | undefined;
 
 function move(from: number, to: number) {
   if (
-    offline.value ||
+    (offline.value && !props.allowOffline) ||
     props.disabled ||
     to < 0 ||
     to >= props.items.length ||
@@ -35,7 +36,7 @@ onMounted(() => {
     animation: 150,
     ghostClass: "moving",
     onMove: ({ dragged, related }) =>
-      !offline.value &&
+      (!offline.value || props.allowOffline === true) &&
       !props.disabled &&
       dragged.dataset.group === related.dataset.group,
     onEnd: ({ item, from, oldIndex, newIndex }) => {
@@ -66,7 +67,7 @@ onBeforeUnmount(() => sortable?.destroy());
         unstyled
         type="button"
         class="drag-handle"
-        :disabled="offline || disabled || items.length < 2"
+        :disabled="(offline && !allowOffline) || disabled || items.length < 2"
         :aria-label="'Déplacer ' + itemLabel(item)"
         aria-keyshortcuts="ArrowUp ArrowDown"
         title="Glisser ou utiliser les flèches haut et bas"

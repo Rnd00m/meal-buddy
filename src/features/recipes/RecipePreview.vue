@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { offline } from "@/pwa/pwa";
 import { ref } from "vue";
 import { Pencil, Trash2 } from "@lucide/vue";
 import { useDeleteConfirmation } from "@/composables/useDeleteConfirmation";
@@ -7,6 +8,7 @@ import { amount, scale, type Card } from "@shared/model";
 import RecipeGallery from "./RecipeGallery.vue";
 import RecipeDuration from "./RecipeDuration.vue";
 import ServingPicker from "@/components/ServingPicker.vue";
+import RecipeTags from "@/features/tags/RecipeTags.vue";
 import TagPicker from "@/features/tags/TagPicker.vue";
 import { open, busy, state, recipeId } from "@/stores/cookbook";
 import { send } from "@/stores/actions";
@@ -46,7 +48,12 @@ function confirmRecipeDeletion(recipe: Card) {
       <RecipeDuration :minutes="recipe.minutes" />
       <ServingPicker v-model="count" />
     </div>
-    <TagPicker v-if="state.email" :key="recipe.id" :preview="recipe" />
+    <TagPicker
+      v-if="state.email && !offline"
+      :key="recipe.id"
+      :preview="recipe"
+    />
+    <RecipeTags v-if="offline" :ids="recipe.tagIds" />
     <small v-if="recipe.fans.length"
       >En favori chez {{ recipe.fans.join(", ") }}</small
     >
@@ -65,11 +72,15 @@ function confirmRecipeDeletion(recipe: Card) {
       @click="addToBasket(recipe.id, count)"
       >{{ basketAction(recipe) }}</PButton
     >
-    <PButton unstyled v-if="state.email" @click="open('Modifier la recette')">
+    <PButton
+      unstyled
+      v-if="state.email && !offline"
+      @click="open('Modifier la recette')"
+    >
       <Pencil />Modifier la recette
     </PButton>
     <PButton
-      v-if="state.email"
+      v-if="state.email && !offline"
       severity="danger"
       variant="text"
       :disabled="busy"

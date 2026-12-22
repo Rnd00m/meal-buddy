@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from "vue";
+import { offline } from "@/pwa/pwa";
 import { downloadPhoto, isStored } from "@/services/photos";
 const props = defineProps<{ image: string | Blob }>();
 const src = ref("");
@@ -29,7 +30,7 @@ onMounted(() => {
 });
 onUnmounted(() => observer?.disconnect());
 watch(
-  [() => props.image, visible],
+  [() => props.image, visible, offline],
   async ([image, ready], _, cleanup) => {
     src.value = "";
     if (image instanceof Blob) {
@@ -43,7 +44,7 @@ watch(
         src.value = image;
       return;
     }
-    if (!ready) return;
+    if (!ready || offline.value) return;
     let active = true,
       objectUrl = "";
     cleanup(() => {

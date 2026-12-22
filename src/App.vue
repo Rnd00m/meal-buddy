@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, watch } from "vue";
 import Toast from "primevue/toast";
-import Message from "primevue/message";
+import ConnectionStatus from "@/pwa/ConnectionStatus.vue";
 import ConfirmDialog from "primevue/confirmdialog";
 import PageTabs from "@/layout/PageTabs.vue";
 import { offline, updateReady, applyUpdate } from "@/pwa/pwa";
@@ -56,14 +56,7 @@ window.addEventListener("hashchange", handleInvite);
 <template>
   <Toast position="bottom-center" :base-z-index="2000" :limit="3" />
   <ConfirmDialog dismissable-mask :draggable="false" />
-  <Message v-if="offline" severity="warn" :closable="false"
-    >Hors connexion ·
-    {{
-      state.email
-        ? "Consultation en lecture seule"
-        : "Connectez-vous à Internet pour ouvrir votre carnet"
-    }}</Message
-  >
+  <ConnectionStatus />
   <div
     v-if="updateReady && !offline && !dialog"
     class="update-notice"

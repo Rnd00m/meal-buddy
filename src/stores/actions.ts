@@ -1,7 +1,16 @@
 import { maxPhotos, photoSource, recipe, type Recipe } from "@shared/model";
 import { client } from "@/services/supabase";
 import { isStored, removePhotos, uploadPhoto } from "@/services/photos";
-import { busy, open, error, requireConnection, report } from "./cookbook";
+import { queueEdit } from "./basketQueue";
+import {
+  basket,
+  pendingEdits,
+  busy,
+  open,
+  error,
+  requireConnection,
+  report,
+} from "./cookbook";
 import { authenticate, sync, type Credentials } from "./session";
 
 type Payload = Credentials & {
@@ -108,7 +117,35 @@ export async function send<T = unknown>(
   body: Payload = {},
   done: (result: T) => void = () => open(""),
 ) {
-  if (busy.value || !requireConnection()) return;
+  if (busy.value) return;
+  if (
+    (action === "meal" || action === "remove") &&
+    basket.value &&
+    body.basket === basket.value.id
+  ) {
+    const basketId = basket.value.id;
+    const previous = basket.value.meals.find((m) => m.id === body.id)?.recipeId;
+    if (body.id && !previous) return report(new Error("Repas supprimé"));
+    const edit =
+      action === "meal"
+        ? {
+            kind: "meal" as const,
+            previous,
+            recipeId: String(body.recipeId),
+            count: Number(body.count),
+          }
+        : { kind: "remove" as const, previous: previous! };
+    if (await queueEdit(edit)) done({ basketId } as T);
+    return;
+  }
+  if (!requireConnection()) return;
+  if (
+    pendingEdits.value.length &&
+    ["logout", "leave", "join", "deleteBasket"].includes(action)
+  ) {
+    error.value = "Attendez la synchronisation des modifications du panier.";
+    return;
+  }
   busy.value = true;
   error.value = "";
   try {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { offline } from "@/pwa/pwa";
 import ShoppingPanel from "@/features/shopping/ShoppingPanel.vue";
 import { useDeleteConfirmation } from "@/composables/useDeleteConfirmation";
 import { useNotifications } from "@/composables/useNotifications";
@@ -19,6 +20,7 @@ import {
   tab,
   dialog,
   open,
+  showRecipe,
   authorized,
   busy,
 } from "@/stores/cookbook";
@@ -93,7 +95,7 @@ function date(d: string) {
     <div class="row spread intro">
       <h1>{{ page === "Paniers" ? "Mes paniers" : "Liste de courses" }}</h1>
       <PButton
-        v-if="state.email"
+        v-if="state.email && !offline"
         class="page-add"
         aria-label="Nouveau panier"
         @click="create"
@@ -137,7 +139,15 @@ function date(d: string) {
             <small v-if="m.date || m.slot">
               {{ [m.date && date(m.date), m.slot].filter(Boolean).join(" · ") }}
             </small>
-            <h3>{{ recipe?.title }}</h3>
+            <h3>
+              <PButton
+                unstyled
+                v-if="recipe"
+                class="meal-title"
+                @click="showRecipe(recipe.id)"
+                >{{ recipe.title }}</PButton
+              >
+            </h3>
             <p v-if="recipe" class="meal-ingredients">
               {{ ingredientSummary(recipe) }}
             </p>
@@ -171,7 +181,7 @@ function date(d: string) {
         <PButton
           variant="text"
           severity="danger"
-          :disabled="busy"
+          :disabled="busy || offline"
           @click="confirmDeletion(basket)"
         >
           <Trash2 />Supprimer le panier
@@ -213,3 +223,10 @@ function date(d: string) {
     </form></Modal
   >
 </template>
+
+<style scoped>
+.meal-title {
+  text-align: left;
+  font: inherit;
+}
+</style>

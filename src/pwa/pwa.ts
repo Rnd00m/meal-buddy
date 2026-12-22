@@ -10,8 +10,10 @@ const standalone = window.matchMedia("(display-mode: standalone)");
 export const installed = ref(standalone.matches);
 export const isProduction = import.meta.env.PROD;
 
-window.addEventListener("offline", () => (offline.value = true));
-window.addEventListener("online", () => (offline.value = false));
+export function connectionLost() {
+  offline.value = true;
+}
+window.addEventListener("offline", connectionLost);
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   installPrompt.value = event as InstallPrompt;

@@ -1,12 +1,18 @@
 import { watch } from "vue";
 import type { Card } from "@shared/model";
 import { clearCookbook, readCookbook, saveCookbook } from "@/services/offline";
-import { offline } from "@/pwa/pwa";
-import { client, supabase } from "@/services/supabase";
+import {
+  loadQueue,
+  resetQueue,
+  flushQueue,
+  storageWarning,
+} from "./basketQueue";
+import { offline, connectionLost } from "@/pwa/pwa";
+import { client, supabase, offlineIdentity } from "@/services/supabase";
 import { cookbookSync } from "@/services/sync";
 import {
   empty,
-  state,
+  snapshot,
   recipeId,
   basketId,
   error,
@@ -14,11 +20,16 @@ import {
   report,
 } from "./cookbook";
 
+let queueSpace = "";
 export const sync = cookbookSync(
   (data) => {
-    state.value = data;
-    void saveCookbook(sync.user, data).catch(() => {
-      error.value = "Le carnet n’a pas pu être enregistré hors connexion.";
+    if (queueSpace !== sync.space) {
+      queueSpace = sync.space;
+      void loadQueue(sync.user, sync.space).then(() => flushQueue(sync));
+    }
+    snapshot.value = data;
+    void saveCookbook(sync.user, sync.space, data).catch(() => {
+      storageWarning.value = true;
     });
   },
   (message) => {
@@ -26,34 +37,94 @@ export const sync = cookbookSync(
   },
 );
 let authChange = false;
+let generation = 0;
+const selectedKey = (uid: string) => "meal-buddy:basket:" + uid;
+watch(basketId, (id) => {
+  if (sync.user && id) {
+    try {
+      localStorage.setItem(selectedKey(sync.user), id);
+    } catch {
+      storageWarning.value = true;
+    }
+  }
+});
 async function switchUser(uid: string, email = "") {
+  const run = sync.user === uid ? generation : ++generation;
   if (sync.user !== uid) {
+    resetQueue();
+    queueSpace = "";
     sync.connect(uid);
-    state.value = empty();
+    snapshot.value = empty();
     recipeId.value = "";
     basketId.value = "";
+    if (uid) {
+      try {
+        const cached = await readCookbook(uid);
+        if (run !== generation) return;
+        basketId.value = localStorage.getItem(selectedKey(uid)) ?? "";
+        if (cached && !sync.space) {
+          queueSpace = cached.space;
+          await loadQueue(uid, cached.space);
+          if (run !== generation) return;
+          if (!sync.space)
+            snapshot.value = {
+              ...empty(),
+              recipes: cached.recipes,
+              baskets: cached.baskets,
+              tags: cached.tags ?? [],
+              name: cached.name,
+              email,
+            };
+        }
+      } catch {
+        storageWarning.value = true;
+      }
+    }
   }
   if (!uid) {
     await clearCookbook().catch(() =>
       report(new Error("Impossible d’effacer le carnet hors connexion.")),
     );
   }
-  if (offline.value) {
-    if (uid) {
-      const cached = await readCookbook(uid);
-      if (cached && sync.user === uid && offline.value)
-        state.value = { ...empty(), ...cached, email };
-    }
+  if (!navigator.onLine) {
+    connectionLost();
     return;
   }
   if (uid) {
     await sync.update();
+    if (run !== generation) return;
+    if (offline.value) await loadQueue(uid, sync.space);
+    if (run !== generation || !navigator.onLine) return;
+    connected();
+    void flushQueue(sync);
     return;
   }
   const res = await fetch("/api/examples");
   if (!res.ok) throw new Error("Exemples indisponibles");
   const recipes: Card[] = await res.json();
-  if (!sync.user) state.value = { ...empty(), recipes };
+  if (run === generation && !sync.user) {
+    snapshot.value = { ...empty(), recipes };
+    connected();
+  }
+}
+
+let retryTimer: number | undefined;
+let delay = 2500;
+let restoring = false;
+function connected() {
+  clearTimeout(retryTimer);
+  delay = 2500;
+  offline.value = false;
+}
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  if (!navigator.onLine || !offline.value) return;
+  retryTimer = window.setTimeout(reconnect, delay);
+  delay = Math.min(delay * 2, 60000);
+}
+export function reconnect() {
+  if (!navigator.onLine || restoring || authChange) return;
+  void restoreSession();
 }
 export async function initialize() {
   if (supabase) {
@@ -62,23 +133,41 @@ export async function initialize() {
       if (event === "INITIAL_SESSION" || authChange || uid === sync.user)
         return;
       setTimeout(() => {
+        if (uid === sync.user) return;
         open("");
         void switchUser(uid, session?.user.email).catch(report);
       }, 0);
     });
   }
-  watch(offline, (disconnected) => {
-    if (!disconnected) void restoreSession();
+  watch(offline, scheduleRetry);
+  window.addEventListener("online", reconnect);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && offline.value) reconnect();
   });
   await restoreSession();
 }
 async function restoreSession() {
+  restoring = true;
   try {
+    if (!navigator.onLine) {
+      const cached = offlineIdentity();
+      if (cached) return await switchUser(cached.id, cached.email);
+    }
     const session = await supabase?.auth.getSession();
+    if (session?.error) throw session.error;
     const user = session?.data.session?.user;
     await switchUser(user?.id ?? "", user?.email);
   } catch (e) {
-    report(e);
+    if (
+      e instanceof TypeError ||
+      !navigator.onLine ||
+      (e instanceof Error && e.name === "AuthRetryableFetchError")
+    )
+      connectionLost();
+    if (!offline.value) report(e);
+  } finally {
+    restoring = false;
+    scheduleRetry();
   }
 }
 export type Credentials = { email?: string; name?: string; password?: string };
@@ -89,6 +178,11 @@ export async function authenticate(action: string, body: Credentials) {
     if (action === "logout") {
       const { error } = await auth.signOut({ scope: "local" });
       if (error) throw new Error("Déconnexion impossible.");
+      try {
+        localStorage.removeItem(selectedKey(sync.user));
+      } catch {
+        storageWarning.value = true;
+      }
       await switchUser("");
       return {};
     }

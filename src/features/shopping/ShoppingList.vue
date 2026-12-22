@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import Checkbox from "primevue/checkbox";
-import { offline } from "@/pwa/pwa";
 import { setChecked } from "@/stores/shopping";
 import ReorderList from "@/components/ReorderList.vue";
 
@@ -10,6 +9,7 @@ const emit = defineEmits<{ move: [from: number, to: number] }>();
 <template>
   <ReorderList
     class="shopping-list"
+    allow-offline
     aria-label="Articles"
     :items="items"
     :item-key="(item) => item.key"
@@ -21,7 +21,6 @@ const emit = defineEmits<{ move: [from: number, to: number] }>();
     <label>
       <Checkbox
         binary
-        :disabled="offline"
         :model-value="item.checked"
         @update:model-value="setChecked(item.key, $event)"
       />

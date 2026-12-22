@@ -1,4 +1,5 @@
-import { ref, computed } from "vue";
+import { ref, shallowRef, computed } from "vue";
+import { projectBaskets, type BasketEdit } from "@/services/basketEdits";
 import type { State } from "@shared/model";
 import { offline } from "@/pwa/pwa";
 
@@ -11,7 +12,12 @@ export const empty = (): State => ({
   tags: [],
   baskets: [],
 });
-export const state = ref<State>(empty());
+export const snapshot = shallowRef<State>(empty());
+export const pendingEdits = shallowRef<BasketEdit[]>([]);
+export const state = computed<State>(() => ({
+  ...snapshot.value,
+  baskets: projectBaskets(snapshot.value.baskets, pendingEdits.value),
+}));
 export const tab = ref("Recettes"),
   dialog = ref(""),
   error = ref(""),
@@ -30,13 +36,17 @@ export function open(title: string) {
   error.value = "";
   dialog.value = title;
 }
+export function showRecipe(id: string) {
+  recipeId.value = id;
+  open("Recette");
+}
 export function requireConnection() {
   if (!offline.value) return true;
   error.value = "Cette action nécessite une connexion Internet.";
   return false;
 }
-export function authorized() {
-  if (!requireConnection()) return false;
+export function authorized(allowOffline = false) {
+  if (!allowOffline && !requireConnection()) return false;
   if (state.value.email) return true;
   open("Connexion");
   return false;

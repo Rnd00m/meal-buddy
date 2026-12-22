@@ -93,8 +93,7 @@ header {
   background: #e8f1e9;
   color: var(--green);
 }
-.spread,
-.tools {
+.spread {
   justify-content: space-between;
   flex-wrap: wrap;
 }

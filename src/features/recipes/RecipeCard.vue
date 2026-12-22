@@ -6,7 +6,7 @@ import {
   Plus,
   ChefHat,
 } from "@lucide/vue";
-import { authorized, open, recipeId, busy } from "@/stores/cookbook";
+import { authorized, showRecipe, busy } from "@/stores/cookbook";
 import { send } from "@/stores/actions";
 import type { Card } from "@shared/model";
 import ServingPicker from "@/components/ServingPicker.vue";
@@ -14,7 +14,7 @@ import RecipeTags from "@/features/tags/RecipeTags.vue";
 import RecipeImage from "./RecipeImage.vue";
 import RecipeDuration from "./RecipeDuration.vue";
 import { useRecipeBook } from "./useRecipeBook";
-const props = defineProps<{ recipe: Card }>();
+defineProps<{ recipe: Card }>();
 const {
   filters: { favorite },
   basketRecipes,
@@ -24,10 +24,6 @@ const {
   addToBasket,
   replacement,
 } = useRecipeBook();
-function show() {
-  recipeId.value = props.recipe.id;
-  open("Recette");
-}
 </script>
 <template>
   <article>
@@ -35,7 +31,7 @@ function show() {
       unstyled
       class="picture"
       :aria-label="recipe.title"
-      @click="show()"
+      @click="showRecipe(recipe.id)"
     >
       <ChefHat /><RecipeImage v-if="recipe.image" :image="recipe.image" />
     </PButton>
@@ -52,7 +48,7 @@ function show() {
       <small>{{ recipe.category }}</small><PButton
         unstyled
         class="title"
-        @click="show()"
+        @click="showRecipe(recipe.id)"
       >
         {{ recipe.title }}
       </PButton>

@@ -57,7 +57,7 @@ export function provideRecipeBook() {
     servings.value = {};
   });
   function addToBasket(id: string, count: number) {
-    if (!authorized() || basketRecipes.value.has(id)) return;
+    if (!authorized(!!basket.value) || basketRecipes.value.has(id)) return;
     const target = basket.value;
     const previous = replacement.value;
     send(

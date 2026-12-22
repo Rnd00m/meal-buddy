@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { offline } from "@/pwa/pwa";
 import { nextTick, ref, watch } from "vue";
 import { BookOpen, Plus, Search } from "@lucide/vue";
 import InputText from "primevue/inputtext";
@@ -73,7 +74,11 @@ function add() {
           }}
         </p>
       </div>
-      <PButton class="page-add" aria-label="Ajouter une recette" @click="add"
+      <PButton
+        v-if="!offline"
+        class="page-add"
+        aria-label="Ajouter une recette"
+        @click="add"
         ><Plus /><span>Ajouter une recette</span></PButton
       >
     </div>
@@ -121,7 +126,7 @@ function add() {
               type="search"
               placeholder="Rechercher une recette…"
           /></IconField>
-          <TagPicker v-if="state.email" manage />
+          <TagPicker v-if="state.email && !offline" manage />
         </div>
       </div>
       <div class="grid">
