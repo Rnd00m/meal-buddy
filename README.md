@@ -167,13 +167,13 @@ Oxlint checks Vue and TypeScript sources. Prettier handles formatting. Use the v
 
 Run `pnpm check` to check linting, formatting and types, then run unit and database tests. The browser suite runs separately because it needs Chromium.
 
-| Command                                         | Purpose                                                    |
-| ----------------------------------------------- | ---------------------------------------------------------- |
-| `pnpm typecheck`                                | Check TypeScript and Vue templates without building        |
-| `pnpm build`                                    | Run type checks and build the frontend into `dist/`        |
-| `pnpm lint` / `pnpm lint:fix`                   | Report lint issues or apply safe automatic fixes           |
-| `pnpm format:check` / `pnpm format`             | Check formatting or format files in place                  |
-| `pnpm check && pnpm build && pnpm test:browser` | Run all checks and browser tests after installing Chromium |
+| Command                                         | Purpose                                                                      |
+| ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| `pnpm typecheck`                                | Check TypeScript and Vue templates without building                          |
+| `pnpm build`                                    | Type-check and build the client in `dist/` and Node server in `dist-server/` |
+| `pnpm lint` / `pnpm lint:fix`                   | Report lint issues or apply safe automatic fixes                             |
+| `pnpm format:check` / `pnpm format`             | Check formatting or format files in place                                    |
+| `pnpm check && pnpm build && pnpm test:browser` | Run all checks and browser tests after installing Chromium                   |
 
 ## Configuration
 
@@ -241,6 +241,8 @@ Use relative imports within a feature. The `@/` alias points to `src/` and `@sha
 ### Vercel
 
 Use the repository root with the Vite preset, the `pnpm build` command and the `dist` output directory. Set the Supabase variables for the target environment before building. Use the same values for the client and the functions. The entry points in `api/` serve the Express routes for public examples and authenticated URL imports. Deploy the project source so Vercel can build both the frontend and the functions. A static upload of `dist` alone omits these routes.
+
+Vite builds the standalone Node server for `pnpm start`. Vercel compiles `api/*.ts` separately. Keep relative imports in TypeScript and leave `rewriteRelativeImportExtensions` enabled in the root `tsconfig.json` so emitted Node modules reference JavaScript files.
 
 ### Install Meal Buddy
 

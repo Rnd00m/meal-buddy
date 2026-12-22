@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { VitePWA } from "vite-plugin-pwa";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
-export default defineConfig({
+const clientConfig = defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
@@ -55,3 +55,9 @@ export default defineConfig({
     fs: { deny: ["**/.env*", "**/.git/**", "**/*.sqlite*", "**/server/**"] },
   },
 });
+
+export default defineConfig(({ isSsrBuild }) =>
+  isSsrBuild
+    ? { publicDir: false, build: { target: "node24", outDir: "dist-server" } }
+    : clientConfig,
+);

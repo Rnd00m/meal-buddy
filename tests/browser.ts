@@ -819,6 +819,20 @@ try {
     await field("Lien HTTPS de la photo", "https://example.org/photo.jpg");
     await click("Ajouter un lien");
     await field("Lien HTTPS de la photo 2", "https://example.org/second.jpg");
+    const editorViewport = page.viewportSize()!;
+    for (const width of [320, 1120]) {
+      await page.setViewportSize({ width, height: 720 });
+      for (const row of await page.locator(".photo-row").all()) {
+        const input = (await row.locator("input").boundingBox())!;
+        for (const button of await row.getByRole("button").all()) {
+          const box = (await button.boundingBox())!;
+          assert(
+            Math.abs(box.y + box.height / 2 - input.y - input.height / 2) < 1,
+          );
+        }
+      }
+    }
+    await page.setViewportSize(editorViewport);
     await click("Utiliser la photo 2 en couverture");
     assert.equal(
       await page

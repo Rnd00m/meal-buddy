@@ -97,9 +97,9 @@ async function select(event: FileUploadSelectEvent) {
         photo.</small
       >
     </template>
-    <div v-for="(photo, index) in rows" :key="index" class="photo-row">
-      <div class="field">
-        <small>{{ index === 0 ? "Couverture" : "Photo " + (index + 1) }}</small>
+    <div v-for="(photo, index) in rows" :key="index" class="field">
+      <small>{{ index === 0 ? "Couverture" : "Photo " + (index + 1) }}</small>
+      <div class="photo-row">
         <InputText
           v-if="mode === 'Lien' && typeof photo === 'string'"
           type="url"
@@ -114,27 +114,27 @@ async function select(event: FileUploadSelectEvent) {
           @update:model-value="photos[index] = $event?.trim() ?? ''"
         />
         <RecipeImage v-else class="preview" :image="photo" />
+        <PButton
+          v-if="index"
+          type="button"
+          variant="text"
+          :disabled="processing || !photo"
+          :aria-label="'Utiliser la photo ' + (index + 1) + ' en couverture'"
+          title="Définir comme couverture"
+          @click="cover(index)"
+          ><Star
+        /></PButton>
+        <PButton
+          v-if="photo || index"
+          type="button"
+          variant="text"
+          severity="danger"
+          :disabled="processing"
+          :aria-label="'Retirer la photo ' + (index + 1)"
+          @click="photos.splice(index, 1)"
+          ><Trash2
+        /></PButton>
       </div>
-      <PButton
-        v-if="index"
-        type="button"
-        variant="text"
-        :disabled="processing || !photo"
-        :aria-label="'Utiliser la photo ' + (index + 1) + ' en couverture'"
-        title="Définir comme couverture"
-        @click="cover(index)"
-        ><Star
-      /></PButton>
-      <PButton
-        v-if="photo || index"
-        type="button"
-        variant="text"
-        severity="danger"
-        :disabled="processing"
-        :aria-label="'Retirer la photo ' + (index + 1)"
-        @click="photos.splice(index, 1)"
-        ><Trash2
-      /></PButton>
     </div>
     <PButton
       v-if="mode === 'Lien' && photos.length < maxPhotos"
@@ -152,13 +152,11 @@ async function select(event: FileUploadSelectEvent) {
   align-items: center;
   gap: 4px;
 }
-.photo-row .field {
-  flex: 1;
-}
 .photo-row .p-button {
   padding: 10px;
 }
 .preview {
+  margin-right: auto;
   width: 96px;
   height: 68px;
   object-fit: cover;

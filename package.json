@@ -4,8 +4,8 @@
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "dev": "tsx server/index.ts",
-    "build": "pnpm typecheck && vite build",
-    "start": "NODE_ENV=production tsx server/index.ts",
+    "build": "pnpm typecheck && vite build && vite build --ssr server/index.ts",
+    "start": "NODE_ENV=production node dist-server/index.js",
     "test:browser": "tsx tests/browser.ts",
     "lint": "oxlint --deny-warnings .",
     "lint:fix": "oxlint --fix --deny-warnings .",
