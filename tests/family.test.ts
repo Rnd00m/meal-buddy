@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { database } from "./database.ts";
-import { examples } from "../server/seed.ts";
+import { examples as samples } from "../server/seed.ts";
 import { shopping } from "../shared/model.ts";
+
+const examples = samples.map((r) => ({ ...r, image: "" }));
 
 test("Postgres migrations, family isolation, increments and shopping", async (t) => {
   const { db, register, client } = await database();
@@ -153,7 +155,7 @@ test("Galeries : validation, changement de couverture et nettoyage des fichiers"
   for (const extraImages of [
     [a],
     [b, b],
-    [examples[0].image],
+    [samples[0].image],
     [b.replace("2.webp", "3.webp")],
     [null],
   ])
@@ -174,22 +176,56 @@ test("Galeries : validation, changement de couverture et nettoyage des fichiers"
     recipe: { ...recipe, image: b, extraImages: [] },
   });
   assert.deepEqual(removed.removedPhotos, [a]);
-  const urls = Array.from(
-    { length: 6 },
-    (_, i) => "https://example.org/" + i + ".jpg",
+  await assert.rejects(
+    user.write("save", { id, recipe: samples[1] }),
+    /Supabase/,
   );
+  const originals = [samples[0].image, samples[1].image];
   await assert.rejects(
     user.write("saveGallery", {
       id,
-      recipe: { ...examples[1], extraImages: urls },
+      recipe: { ...samples[0], extraImages: originals.slice(1) },
+    }),
+    /Supabase/,
+  );
+  // Simulate a gallery saved by an earlier release.
+  await db.query(
+    "update meal_buddy.items set body=body || $1::jsonb where id=$2",
+    [
+      JSON.stringify({ image: originals[0], extraImages: originals.slice(1) }),
+      id,
+    ],
+  );
+  const { basketId: basket } = await user.write("meal", {
+    title: "Menu",
+    recipeId: id,
+    count: 2,
+  });
+  const key = shopping((await user.read()).baskets[0], [first])[0].key;
+  await user.write("check", { basket, key, checked: true });
+  await user.write("favorite", { id });
+  await assert.rejects(
+    user.write("archivePhotos", { id, originals, paths: [a, a] }),
+  );
+  await assert.rejects(
+    user.write("archivePhotos", {
+      id,
+      originals,
+      paths: [a, b.replace("2.webp", "3.webp")],
     }),
   );
-  const changed = await user.write("saveGallery", {
-    id,
-    recipe: { ...examples[1], extraImages: urls.slice(1) },
-  });
-  assert.deepEqual(changed.removedPhotos, [b]);
-  assert.deepEqual((await user.read()).recipes[0].extraImages, urls.slice(1));
+  await user.write("archivePhotos", { id, originals, paths: [a, b] });
+  await assert.rejects(
+    user.write("archivePhotos", { id, originals, paths: [a, b] }),
+    /modifiée/,
+  );
+  const archived = await user.read();
+  assert.equal(archived.recipes[0].image, a);
+  assert.deepEqual(archived.recipes[0].extraImages, [b]);
+  assert.equal(archived.recipes[0].fans.length, 1);
+  assert.deepEqual(archived.baskets[0].checked, [key]);
+  const deleted = await user.write("deleteRecipe", { id });
+  assert.deepEqual(deleted.removedPhotos.sort(), [a, b].sort());
 });
 
 test("Tags partagés, isolation, renommage et suppression synchronisée", async (t) => {

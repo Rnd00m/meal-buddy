@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { createClient } from "@supabase/supabase-js";
+import { importPhoto } from "./photo.ts";
 import { importRecipe } from "./import.ts";
 import { examples } from "./seed.ts";
 
@@ -23,24 +24,58 @@ if (process.env.VERCEL) app.set("trust proxy", 1);
 app.get("/api/examples", (_req, res) => {
   res.json(examples);
 });
+const authorizeImport: express.RequestHandler = async (req, res, next) => {
+  const token = req.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+  if (!auth || !token) {
+    res
+      .status(401)
+      .json({ message: "Connectez-vous pour importer une recette." });
+    return;
+  }
+  try {
+    const { data, error } = await auth.getUser(token);
+    if (error || !data.user) {
+      res.status(401).json({ message: "Session expirée. Reconnectez-vous." });
+      return;
+    }
+  } catch {
+    res.status(503).json({ message: "Authentification indisponible." });
+    return;
+  }
+  if (typeof req.body?.url !== "string" || req.body.url.length > 3000) {
+    res.status(400).json({ message: "Lien invalide." });
+    return;
+  }
+  next();
+};
+const parse = express.json({ limit: "8kb" });
+app.post(
+  "/api/photo",
+  rateLimit({ windowMs: 60000, limit: 60 }),
+  parse,
+  authorizeImport,
+  async (req, res) => {
+    try {
+      const webp = await importPhoto(req.body.url);
+      res
+        .set("Cache-Control", "private, no-store")
+        .type("image/webp")
+        .send(webp);
+    } catch {
+      res.status(400).json({
+        message:
+          "Photo inaccessible ou invalide. Remplacez le lien ou retirez la photo avant d’enregistrer.",
+      });
+    }
+  },
+);
 app.post(
   "/api/import",
   rateLimit({ windowMs: 60000, limit: 12 }),
-  express.json({ limit: "8kb" }),
+  parse,
+  authorizeImport,
   async (req, res) => {
-    const token = req.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
-    if (!auth || !token) {
-      res
-        .status(401)
-        .json({ message: "Connectez-vous pour importer une recette." });
-      return;
-    }
     try {
-      const { data, error } = await auth.getUser(token);
-      if (error || !data.user) {
-        res.status(401).json({ message: "Session expirée. Reconnectez-vous." });
-        return;
-      }
       res.json(await importRecipe(req.body.url));
     } catch {
       res.status(400).json({

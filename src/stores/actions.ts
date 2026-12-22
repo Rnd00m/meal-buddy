@@ -1,6 +1,7 @@
 import { maxPhotos, photoSource, recipe, type Recipe } from "@shared/model";
 import { client } from "@/services/supabase";
-import { isStored, removePhotos, uploadPhoto } from "@/services/photos";
+import { isStored, removePhotos, storeGallery } from "@/services/photos";
+import { importRecipe } from "@/services/imports";
 import { queueEdit } from "./basketQueue";
 import {
   basket,
@@ -20,22 +21,6 @@ type Payload = Credentials & {
   url?: string;
   [key: string]: unknown;
 };
-async function importRecipe(url: string) {
-  const { data } = await client().auth.getSession();
-  const response = await fetch("/api/import", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + data.session?.access_token,
-    },
-    body: JSON.stringify({ url }),
-  });
-  if (response.status === 429)
-    throw new Error("Trop de requêtes. Réessayez dans une minute.");
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.message);
-  return result;
-}
 async function cleanup(paths: string[]) {
   const files = paths.filter(isStored);
   if (!files.length) return;
@@ -49,7 +34,7 @@ export async function change(action: string, body: Payload) {
   const { photos = [], ...args } = body;
   const expected = sync.space;
   if (!expected) throw new Error("Reconnectez-vous à votre compte.");
-  const uploaded: string[] = [];
+  let uploaded: string[] = [];
   if (action === "save") {
     const parsed = recipe.safeParse(args.recipe);
     if (!parsed.success) throw new Error("Vérifiez les champs de la recette.");
@@ -62,20 +47,9 @@ export async function change(action: string, body: Payload) {
       sources.some((source) => !photoSource.safeParse(source).success)
     )
       throw new Error("Vérifiez les liens des photos et retirez les doublons.");
-    const images: string[] = [];
-    try {
-      for (const photo of photos) {
-        if (typeof photo === "string") images.push(photo);
-        else {
-          const path = await uploadPhoto(expected, photo);
-          uploaded.push(path);
-          images.push(path);
-        }
-      }
-    } catch (e) {
-      await cleanup(uploaded);
-      throw e;
-    }
+    const gallery = await storeGallery(expected, photos);
+    const images = gallery.paths;
+    uploaded = gallery.uploaded;
     args.recipe = {
       ...parsed.data,
       image: images[0] ?? "",
@@ -106,7 +80,7 @@ export async function change(action: string, body: Payload) {
         : "Enregistrement impossible. Vérifiez la connexion et les migrations Supabase.",
     );
   }
-  void cleanup(
+  await cleanup(
     data.removedPhotos ?? (data.removedPhoto ? [data.removedPhoto] : []),
   );
   if (action !== "invite") await sync.update(data.stamp);
@@ -151,7 +125,7 @@ export async function send<T = unknown>(
   try {
     if (["login", "register", "logout"].includes(action))
       done((await authenticate(action, body)) as T);
-    else if (action === "import") done(await importRecipe(body.url!));
+    else if (action === "import") done((await importRecipe(body.url!)) as T);
     else done(await change(action, body));
   } catch (e) {
     report(e);

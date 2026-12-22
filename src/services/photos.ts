@@ -1,9 +1,15 @@
+import { del, get, keys, set } from "idb-keyval";
 import { client } from "./supabase";
+import { importPhoto } from "./imports";
+import { maxPhotoBytes, photoSizes, photoQualities } from "@shared/photos";
 const bucket = "meal-photos";
 export const isStored = (image: string) =>
   /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.webp$/.test(image);
-export const maxBytes = 200 * 1024;
-export async function uploadPhoto(space: string, blob: Blob) {
+async function uploadPhoto(space: string, blob: Blob) {
+  if (blob.type !== "image/webp" || !blob.size || blob.size > maxPhotoBytes)
+    throw new Error(
+      "La photo doit être au format WebP et ne pas dépasser 200 Ko.",
+    );
   const path = space + "/" + crypto.randomUUID() + ".webp";
   const { error } = await client()
     .storage.from(bucket)
@@ -14,9 +20,35 @@ export async function uploadPhoto(space: string, blob: Blob) {
     );
   return path;
 }
-export async function removePhotos(paths: string[]) {
+const cleanupPrefix = "meal-buddy:remove-photos:";
+async function deleteBatch(key: string, paths: string[]) {
   const { error } = await client().storage.from(bucket).remove(paths);
-  if (error) throw new Error("Le nettoyage de la photo a échoué.");
+  if (error) throw new Error("Le nettoyage des photos a échoué.");
+  await del(key).catch(() => {
+    /* The next attempt is idempotent. */
+  });
+}
+export async function removePhotos(paths: string[]) {
+  if (!paths.length) return;
+  const key = cleanupPrefix + paths[0];
+  // Retain failed batches for reconnection. Storage RLS protects any file
+  // still referenced by a recipe, even if an RPC response was lost.
+  await set(key, paths).catch(() => {
+    /* Still attempt deletion without IndexedDB. */
+  });
+  await deleteBatch(key, paths);
+}
+export async function retryPhotoCleanup(space: string) {
+  const prefix = cleanupPrefix + space + "/";
+  for (const key of await keys().catch(() => [])) {
+    if (typeof key !== "string" || !key.startsWith(prefix)) continue;
+    const paths = await get<string[]>(key);
+    if (
+      paths?.length &&
+      paths.every((p) => isStored(p) && p.startsWith(space + "/"))
+    )
+      await deleteBatch(key, paths);
+  }
 }
 export async function downloadPhoto(path: string) {
   const { data, error } = await client().storage.from(bucket).download(path);
@@ -38,16 +70,17 @@ export async function optimizePhoto(file: File): Promise<Blob> {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Conversion indisponible.");
-    for (const side of [960, 800, 640, 480]) {
+    for (const side of photoSizes) {
       const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      for (const quality of [0.8, 0.65, 0.5]) {
+      for (const quality of photoQualities) {
         const blob = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob(resolve, "image/webp", quality),
+          canvas.toBlob(resolve, "image/webp", quality / 100),
         );
-        if (blob?.type === "image/webp" && blob.size <= maxBytes) return blob;
+        if (blob?.type === "image/webp" && blob.size <= maxPhotoBytes)
+          return blob;
       }
     }
     throw new Error(
@@ -55,5 +88,26 @@ export async function optimizePhoto(file: File): Promise<Blob> {
     );
   } finally {
     bitmap.close();
+  }
+}
+
+export async function storeGallery(space: string, photos: (string | Blob)[]) {
+  const uploaded: string[] = [];
+  const paths: string[] = [];
+  try {
+    for (const photo of photos) {
+      if (typeof photo === "string" && isStored(photo)) {
+        paths.push(photo);
+        continue;
+      }
+      const blob = typeof photo === "string" ? await importPhoto(photo) : photo;
+      const path = await uploadPhoto(space, blob);
+      uploaded.push(path);
+      paths.push(path);
+    }
+    return { paths, uploaded };
+  } catch (e) {
+    if (uploaded.length) await removePhotos(uploaded);
+    throw e;
   }
 }

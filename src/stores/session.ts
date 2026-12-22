@@ -9,6 +9,8 @@ import {
 } from "./basketQueue";
 import { offline, connectionLost } from "@/pwa/pwa";
 import { client, supabase, offlineIdentity } from "@/services/supabase";
+import { retryPhotoCleanup } from "@/services/photos";
+import { archivePhotos } from "@/services/archivePhotos";
 import { cookbookSync } from "@/services/sync";
 import {
   empty,
@@ -97,6 +99,8 @@ async function switchUser(uid: string, email = "") {
     if (run !== generation || !navigator.onLine) return;
     connected();
     void flushQueue(sync);
+    void retryPhotoCleanup(sync.space).catch(report);
+    void archivePhotos(sync, snapshot.value.recipes).catch(report);
     return;
   }
   const res = await fetch("/api/examples");

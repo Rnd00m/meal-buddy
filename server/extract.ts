@@ -136,7 +136,7 @@ function minutes(x: unknown) {
   return Number(m?.[1] || 0) * 60 + Number(m?.[2] || 0);
 }
 
-export function extract(html: string): Recipe {
+export function extract(html: string, pageUrl?: URL): Recipe {
   const $ = load(html);
   const r = structuredRecipe($);
   const props = object(json($("#__NEXT_DATA__").text())).props;
@@ -174,18 +174,32 @@ export function extract(html: string): Recipe {
   }
   if (!r["@type"] && (!steps.length || !ingredients.length))
     throw Error("Recette introuvable");
-  const image = list(r.image)[0];
-  const src = string(
-    object(image).url ??
-      object(image).contentUrl ??
-      image ??
-      jow.imageUrl ??
-      $('meta[property="og:image"]').attr("content"),
-  );
+  const sources = [
+    ...list(r.image),
+    jow.imageUrl,
+    $('meta[property="og:image"]').attr("content"),
+  ];
+  let image = "";
+  for (const candidate of sources) {
+    const src = string(
+      object(candidate).url ?? object(candidate).contentUrl ?? candidate,
+    ).trim();
+    if (!src || !URL.canParse(src, pageUrl)) continue;
+    const url = new URL(src, pageUrl);
+    if (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      url.href.length <= 3000
+    ) {
+      image = url.href;
+      break;
+    }
+  }
   return {
     title: lines(r.name ?? jow.title ?? $("h1").first().text()).join(" "),
     category: "Plat",
-    image: src.startsWith("https://") ? src : "",
+    image,
     servings,
     minutes:
       minutes(r.totalTime || prop("totalTime")) ||

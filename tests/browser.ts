@@ -1,4 +1,6 @@
 import { chromium, type Locator } from "playwright";
+import { compressPhoto } from "../server/photo.ts";
+import sharp from "sharp";
 import { browserBackend } from "./browserBackend.ts";
 
 import assert from "node:assert/strict";
@@ -253,8 +255,12 @@ try {
       assert(await button.locator("span").isHidden());
       assert.equal((await button.boundingBox())!.width, 44);
     };
+    await page.locator(".filters").evaluate((el) => (el.scrollLeft = 0));
     const filters = await page.locator(".filters").boundingBox();
     await swipe(250, filters!.y + 16, -160);
+    await page.waitForFunction(
+      () => document.querySelector(".filters")!.scrollLeft > 0,
+    );
     await selectedPage("Recettes");
     // Start the gesture below all rows of filters, even on narrow screens.
     const swipeY = Math.ceil(filters!.y + filters!.height + 40);
@@ -398,6 +404,31 @@ try {
     assert.equal(importBox.height, linkBox.height);
     assert(importBox.y >= linkBox.y + linkBox.height);
     assert(await page.getByLabel("Nom de la recette").isHidden());
+    const remotePhoto = "https://example.org/crepes.jpg";
+    const source = await sharp({
+      create: { width: 1400, height: 800, channels: 3, background: "orange" },
+    })
+      .jpeg()
+      .toBuffer();
+    let downloads = 0;
+    await page.route("**/api/photo", async (route) => {
+      downloads++;
+      if (
+        route.request().postDataJSON().url === "https://example.org/broken.jpg"
+      ) {
+        await route.fulfill({
+          status: 400,
+          json: { message: "Photo inaccessible." },
+        });
+        return;
+      }
+      assert.equal(route.request().postDataJSON().url, remotePhoto);
+      assert(route.request().headers().authorization.startsWith("Bearer "));
+      await route.fulfill({
+        contentType: "image/webp",
+        body: await compressPhoto(source),
+      });
+    });
     await page.route("**/api/import", (route) =>
       route.fulfill({
         json: {
@@ -406,11 +437,19 @@ try {
           category: "Plat",
           minutes: 20,
           servings: 2,
-          image: "",
+          image: remotePhoto,
           steps: "Cuire.\n\nMélanger.",
         },
       }),
     );
+    await field("Lien de recette", "https://jow.fr/recipes/test");
+    await click("Importer");
+    await page.getByLabel("Lien HTTPS de la photo", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal(downloads, 0);
+    await click("Ajouter une recette");
+    await imports.click();
     await field("Lien de recette", "https://jow.fr/recipes/test");
     await click("Importer");
     await page.getByLabel("Étape 2", { exact: true }).waitFor();
@@ -491,7 +530,30 @@ try {
     await field("Quantité", "200");
     await field("Unité", "g");
     await field("Ingrédient", "farine");
+    assert.equal(downloads, 0);
+    // A broken second link must roll back the first upload and keep the draft open.
+    await click("Ajouter un lien");
+    await field("Lien HTTPS de la photo 2", "https://example.org/broken.jpg");
+    const rollback = page.waitForRequest(
+      (r) => r.method() === "DELETE" && r.url().includes("/storage/"),
+    );
     await click("Enregistrer la recette");
+    assert.equal((await rollback).postDataJSON().prefixes.length, 1);
+    await page.locator(".p-toast").getByText("Photo inaccessible.").waitFor();
+    assert.equal(downloads, 2);
+    await click("Retirer la photo 2");
+    const savedPhoto = page.waitForRequest(
+      (r) =>
+        r.url().endsWith("/rpc/meal_change") && r.postDataJSON().act === "save",
+    );
+    await click("Enregistrer la recette");
+    const payload = (await savedPhoto).postDataJSON();
+    assert.equal(downloads, 3);
+    assert.match(
+      payload.args.recipe.image,
+      /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.webp$/,
+    );
+    assert(!JSON.stringify(payload).includes(remotePhoto));
     const addIcon = page.locator(".meta > button .lucide-plus");
     const basketIcon = page.locator(".meta > button .lucide-shopping-basket");
     await addIcon.waitFor();
@@ -546,9 +608,13 @@ try {
       const searchBox = (await page.locator(".search-row").boundingBox())!;
       const filterBox = (await filterList.boundingBox())!;
       assert(searchBox.y + searchBox.height <= filterBox.y);
-      assert(
-        await filterList.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      const scrollsHorizontally = await filterList.evaluate(
+        (el) => el.scrollWidth > el.clientWidth,
       );
+      assert.equal(scrollsHorizontally, width === 375);
+      if (width === 375) {
+        assert.equal(filterBox.height, (await lastTag.boundingBox())!.height);
+      }
       await lastTag.click();
       assert.equal(await lastTag.getAttribute("aria-pressed"), "true");
       await lastTag.click();

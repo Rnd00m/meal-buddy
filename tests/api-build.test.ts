@@ -20,7 +20,7 @@ test("Node loads both compiled API routes without a TypeScript loader", async ()
       [
         "--input-type=module",
         "--eval",
-        'import "./api/import.js"; import "./api/examples.js";',
+        'import "./api/photo.js"; import "./api/import.js"; import "./api/examples.js";',
       ],
       { cwd: out },
     );

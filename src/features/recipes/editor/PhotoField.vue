@@ -97,6 +97,10 @@ async function select(event: FileUploadSelectEvent) {
         photo.</small
       >
     </template>
+    <small v-else
+      >Les photos seront copiées dans votre espace privé à l’enregistrement de
+      la recette (200 Ko maximum par photo).</small
+    >
     <div v-for="(photo, index) in rows" :key="index" class="field">
       <small>{{ index === 0 ? "Couverture" : "Photo " + (index + 1) }}</small>
       <div class="photo-row">
