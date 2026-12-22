@@ -933,7 +933,7 @@ try {
         .locator("img.preview")
         .first()
         .evaluate((img: HTMLImageElement) => img.naturalWidth),
-      960,
+      1280,
     );
 
     await field("Quantité", "100");

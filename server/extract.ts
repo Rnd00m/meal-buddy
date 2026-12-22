@@ -187,6 +187,11 @@ export function extract(html: string, pageUrl?: URL): Recipe {
     if (!src || !URL.canParse(src, pageUrl)) continue;
     const url = new URL(src, pageUrl);
     if (
+      url.hostname === "www.marmiton.org" &&
+      url.pathname.startsWith("/assets/images/default-recipe-picture_")
+    )
+      continue;
+    if (
       url.protocol === "https:" &&
       !url.username &&
       !url.password &&

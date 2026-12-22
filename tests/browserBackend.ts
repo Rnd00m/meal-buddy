@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { database } from "./database.ts";
+import { maxPhotoBytes } from "../shared/photos.ts";
 import { examples } from "../server/seed.ts";
 
 // Build only against loopback so tests can never write to the real project.
@@ -64,7 +65,10 @@ export async function browserBackend() {
   const uploads = new Map<string, Buffer>();
   app.post(
     "/storage/v1/object/meal-photos/:space/:file",
-    express.raw({ type: "multipart/form-data", limit: "220kb" }),
+    express.raw({
+      type: "multipart/form-data",
+      limit: maxPhotoBytes + 20 * 1024,
+    }),
     async (req, res) => {
       const form = await new Response(req.body, {
         headers: { "content-type": req.headers["content-type"]! },
@@ -73,7 +77,7 @@ export async function browserBackend() {
       const path = req.params.space + "/" + req.params.file;
       if (
         blob?.type !== "image/webp" ||
-        blob.size > 204800 ||
+        blob.size > maxPhotoBytes ||
         req.params.space !== uid
       ) {
         res.sendStatus(400);

@@ -1,14 +1,19 @@
 import { del, get, keys, set } from "idb-keyval";
 import { client } from "./supabase";
 import { importPhoto } from "./imports";
-import { maxPhotoBytes, photoSizes, photoQualities } from "@shared/photos";
+import {
+  maxPhotoKiB,
+  maxPhotoBytes,
+  photoSizes,
+  photoQualities,
+} from "@shared/photos";
 const bucket = "meal-photos";
 export const isStored = (image: string) =>
   /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.webp$/.test(image);
 async function uploadPhoto(space: string, blob: Blob) {
   if (blob.type !== "image/webp" || !blob.size || blob.size > maxPhotoBytes)
     throw new Error(
-      "La photo doit être au format WebP et ne pas dépasser 200 Ko.",
+      `La photo doit être au format WebP et ne pas dépasser ${maxPhotoKiB} Ko.`,
     );
   const path = space + "/" + crypto.randomUUID() + ".webp";
   const { error } = await client()
@@ -84,7 +89,7 @@ export async function optimizePhoto(file: File): Promise<Blob> {
       }
     }
     throw new Error(
-      "Impossible de compresser cette image en WebP sous 200 Ko.",
+      `Impossible de compresser cette image en WebP sous ${maxPhotoKiB} Ko.`,
     );
   } finally {
     bitmap.close();

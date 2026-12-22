@@ -1,7 +1,9 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { database } from "./database.ts";
 import { examples as samples } from "../server/seed.ts";
+import { maxPhotoBytes } from "../shared/photos.ts";
 import { shopping } from "../shared/model.ts";
 
 const examples = samples.map((r) => ({ ...r, image: "" }));
@@ -139,6 +141,12 @@ test("Private storage and Realtime policies follow family membership", async (t)
 test("Galeries : validation, changement de couverture et nettoyage des fichiers", async (t) => {
   const { db, register, client } = await database();
   t.after(() => db.close());
+  const bucket = await db.query(
+    "select file_size_limit,public from storage.buckets where id='meal-photos'",
+  );
+  assert.deepEqual(bucket.rows, [
+    { file_size_limit: maxPhotoBytes, public: false },
+  ]);
   const owner = await register("photos@example.org", "Photographe");
   const user = client(owner);
   const a = owner + "/" + owner + ".webp";
@@ -349,4 +357,36 @@ test("Ordre des tags partagé, conservé au renommage et limité à la famille",
     b.write("reorderTags", { ids: [second, first] }),
     /changé/,
   );
+});
+
+test("Removing the expired Marmiton thumbnail preserves valid galleries and incremental sync", async (t) => {
+  const { db, client, register } = await database();
+  t.after(() => db.close());
+  const user = client(await register("example@example.org", "A"));
+  const placeholder =
+    "https://www.marmiton.org/assets/images/default-recipe-picture_80x80-6PRRwF3.jpg";
+  for (const recipe of examples.slice(0, 2))
+    await user.write("save", { recipe });
+  const [first, other] = (await user.read()).recipes;
+  await db.query(
+    "update meal_buddy.items set body=body || $1::jsonb where id=$2",
+    [JSON.stringify({ image: placeholder }), first.id],
+  );
+  await db.query(
+    "update meal_buddy.items set body=body || $1::jsonb where id=$2",
+    [JSON.stringify({ image: samples[1].image }), other.id],
+  );
+  const before = await user.sync();
+  const sql = await readFile(
+    "supabase/migrations/20261222215356_remove_unavailable_marmiton_placeholder.sql",
+    "utf8",
+  );
+  await db.exec(sql);
+  const after = await user.sync(before.revision);
+  assert.equal(after.changes.length, 1);
+  assert.equal(after.changes[0].id, first.id);
+  assert.equal(after.changes[0].body.image, "");
+  assert.notEqual(after.stamp, before.stamp);
+  await db.exec(sql);
+  assert.equal((await user.sync(after.revision)).changes.length, 0);
 });

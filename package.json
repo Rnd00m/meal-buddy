@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
-    "dev": "tsx server/index.ts",
+    "dev": "tsx watch server/index.ts",
     "build": "pnpm typecheck && vite build && vite build --ssr server/index.ts",
     "start": "NODE_ENV=production node dist-server/index.js",
     "test:browser": "tsx tests/browser.ts",

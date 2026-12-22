@@ -9,6 +9,7 @@ import { computed, ref, onBeforeUnmount } from "vue";
 import RecipeImage from "@/features/recipes/RecipeImage.vue";
 import { useNotifications } from "@/composables/useNotifications";
 import { isStored, optimizePhoto } from "@/services/photos";
+import { maxPhotoKiB } from "@shared/photos";
 import { maxPhotos } from "@shared/model";
 
 const photos = defineModel<(string | Blob)[]>({ required: true });
@@ -93,13 +94,13 @@ async function select(event: FileUploadSelectEvent) {
         />
       </div>
       <small
-        >JPEG, PNG ou WebP, 15 Mo par fichier. Compression à 200 Ko maximum par
-        photo.</small
+        >JPEG, PNG ou WebP, 15 Mo par fichier. Compression à
+        {{ maxPhotoKiB }} Ko maximum par photo.</small
       >
     </template>
     <small v-else
       >Les photos seront copiées dans votre espace privé à l’enregistrement de
-      la recette (200 Ko maximum par photo).</small
+      la recette ({{ maxPhotoKiB }} Ko maximum par photo).</small
     >
     <div v-for="(photo, index) in rows" :key="index" class="field">
       <small>{{ index === 0 ? "Couverture" : "Photo " + (index + 1) }}</small>
