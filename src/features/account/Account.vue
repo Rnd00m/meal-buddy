@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenWakeSetting from "@/pwa/ScreenWakeSetting.vue";
 import InstallApp from "@/pwa/InstallApp.vue";
 import { useNotifications } from "@/composables/useNotifications";
 import InputText from "primevue/inputtext";
@@ -183,6 +184,7 @@ function reset() {
       >Se déconnecter</PButton
     >
   </div>
+  <ScreenWakeSetting v-if="!registering" />
   <InstallApp v-if="!registering" />
 </template>
 

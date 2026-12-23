@@ -1,3 +1,4 @@
+import { testScreenWake } from "./screenWake.browser.ts";
 import { chromium, type Locator } from "playwright";
 import { compressPhoto } from "../server/photo.ts";
 import sharp from "sharp";
@@ -9,6 +10,7 @@ const { savedBasket, stop, remoteFavorite, releaseUpdate } =
 try {
   const browser = await chromium.launch();
   try {
+    await testScreenWake(browser, "http://127.0.0.1:5197");
     const context = await browser.newContext({
       viewport: { width: 1120, height: 900 },
       hasTouch: true,

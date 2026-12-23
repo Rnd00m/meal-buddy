@@ -262,6 +262,10 @@ For phone access, deploy the production server behind HTTPS. A phone's localhost
 - **iPhone or iPad** — In Safari, use **Share** → **Add to Home Screen**. Choose **Open as Web App** if prompted.
 - **Updates** — The app checks for updates on launch and when it returns to the foreground. Finish your edits, then select **Mettre à jour** when prompted. On older builds, close every Meal Buddy tab and installed window, then reopen the app online.
 
+#### Keep the screen on
+
+Turn on **Garder l’écran allumé** in the account dialog or use the sun button on a recipe. The setting is off by default and saved in this browser. It applies across the app while visible, including offline. The browser may refuse or release the [screen wake lock](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API), for example when battery power is low. The app requests it again when it returns to the foreground. Manual locking remains available.
+
 #### Offline access
 
 Open the production app online on the device you will take shopping. Sign in, let the cookbook load and open the basket you plan to use. The service worker caches the app shell on HTTPS or localhost. You can reopen it offline in the same browser or installed PWA.

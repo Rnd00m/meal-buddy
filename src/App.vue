@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, watch } from "vue";
 import Toast from "primevue/toast";
+import { useScreenWakeLock } from "@/pwa/screenWakeLock";
 import ConnectionStatus from "@/pwa/ConnectionStatus.vue";
 import ConfirmDialog from "primevue/confirmdialog";
 import PageTabs from "@/layout/PageTabs.vue";
@@ -20,6 +21,7 @@ import RecipeList from "@/features/recipes/RecipeList.vue";
 import RecipePage from "@/features/recipes/RecipePage.vue";
 import { useRecipePage } from "@/features/recipes/useRecipePage";
 import { provideRecipeBook } from "@/features/recipes/useRecipeBook";
+useScreenWakeLock();
 const { startReplacement } = provideRecipeBook();
 const Account = defineAsyncComponent(
   () => import("@/features/account/Account.vue"),

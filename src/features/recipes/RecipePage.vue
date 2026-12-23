@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ScreenWakeSetting from "@/pwa/ScreenWakeSetting.vue";
 import { offline } from "@/pwa/pwa";
 import { ref, onMounted } from "vue";
 import { backToCookbook } from "./useRecipePage";
@@ -53,7 +54,10 @@ function confirmRecipeDeletion(recipe: Card) {
         <PButton variant="text" @click="backToCookbook"
           ><ArrowLeft />Retour</PButton
         >
-        <RecipeDuration :minutes="recipe.minutes" />
+        <div class="row">
+          <RecipeDuration :minutes="recipe.minutes" />
+          <ScreenWakeSetting compact />
+        </div>
       </div>
     </header>
     <div class="stack content">
@@ -159,16 +163,16 @@ function confirmRecipeDeletion(recipe: Card) {
   top: var(--menu-offset);
   z-index: 1;
 }
-header .row,
+header > .row,
 .content {
   max-width: 920px;
   margin-inline: auto;
   padding: var(--gutter);
 }
-header .row {
+header > .row {
   padding-block: 6px;
 }
-header .p-button {
+header > .row > .p-button {
   margin-left: -12px;
 }
 .content > h1 {
