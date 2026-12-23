@@ -1,3 +1,4 @@
+import { backToCookbook } from "./useRecipePage";
 import { computed, ref, watch, provide, inject, type InjectionKey } from "vue";
 import type { Card, Meal } from "@shared/model";
 import {
@@ -5,7 +6,7 @@ import {
   basket,
   basketId,
   tab,
-  open,
+  recipeId,
   authorized,
 } from "@/stores/cookbook";
 import { send } from "@/stores/actions";
@@ -72,7 +73,7 @@ export function provideRecipeBook() {
       (result: { basketId: string }) => {
         basketId.value = result.basketId;
         delete servings.value[id];
-        open("");
+        if (previous && recipeId.value === id) backToCookbook();
         if (previous) tab.value = "Paniers";
         notify.success(
           (previous ? "Repas remplacé · " : "Ajouté au panier · ") +

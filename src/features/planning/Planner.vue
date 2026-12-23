@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showRecipe } from "@/features/recipes/useRecipePage";
 import { offline } from "@/pwa/pwa";
 import ShoppingPanel from "@/features/shopping/ShoppingPanel.vue";
 import { useDeleteConfirmation } from "@/composables/useDeleteConfirmation";
@@ -20,7 +21,6 @@ import {
   tab,
   dialog,
   open,
-  showRecipe,
   authorized,
   busy,
 } from "@/stores/cookbook";

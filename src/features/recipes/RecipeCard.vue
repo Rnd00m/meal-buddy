@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showRecipe } from "@/features/recipes/useRecipePage";
 import {
   ArrowLeftRight,
   ShoppingBasket,
@@ -6,7 +7,7 @@ import {
   Plus,
   ChefHat,
 } from "@lucide/vue";
-import { authorized, showRecipe, busy } from "@/stores/cookbook";
+import { authorized, busy } from "@/stores/cookbook";
 import { send } from "@/stores/actions";
 import type { Card } from "@shared/model";
 import ServingPicker from "@/components/ServingPicker.vue";

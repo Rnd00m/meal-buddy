@@ -11,7 +11,8 @@ import Tabs from "primevue/tabs";
 import TabList from "primevue/tablist";
 import Tab from "primevue/tab";
 import TabPanel from "primevue/tabpanel";
-import { dialog, tab } from "@/stores/cookbook";
+import { backToCookbook } from "@/features/recipes/useRecipePage";
+import { current, dialog, tab } from "@/stores/cookbook";
 
 defineProps<{ accountLabel: string }>();
 defineEmits<{ account: [] }>();
@@ -37,11 +38,21 @@ function resetSwipe() {
   preview.value = "";
   track.value?.style.removeProperty("transform");
 }
-watch([tab, dialog], resetSwipe, { flush: "sync" });
+watch([tab, dialog, current], resetSwipe, { flush: "sync" });
+
+function navigate(destination: string) {
+  tab.value = destination;
+  if (current.value) backToCookbook();
+}
 
 function startSwipe(event: TouchEvent) {
   if (event.touches.length !== 1) return resetSwipe();
-  if (!window.matchMedia("(max-width: 760px)").matches || dialog.value) return;
+  if (
+    current.value ||
+    !window.matchMedia("(max-width: 760px)").matches ||
+    dialog.value
+  )
+    return;
   if (
     event.target instanceof Element &&
     event.target.closest(
@@ -138,16 +149,21 @@ function endSwipe(event: TouchEvent) {
     @touchend.passive="endSwipe"
     @touchcancel="resetSwipe"
   >
-    <header>
+    <header :class="{ 'detail-header': current }">
       <div class="bar">
-        <PButton unstyled class="logo" @click="tab = 'Recettes'">
+        <PButton unstyled class="logo" @click="navigate('Recettes')">
           <span><ChefHat /></span>Meal Buddy
         </PButton>
         <TabList
           class="page-nav"
           :pt="{ content: { 'aria-label': 'Navigation principale' } }"
         >
-          <Tab v-for="[title, icon] in pages" :key="title" :value="title">
+          <Tab
+            v-for="[title, icon] in pages"
+            :key="title"
+            :value="title"
+            @click="navigate(title)"
+          >
             <component :is="icon" />{{ title }}
           </Tab>
         </TabList>
@@ -161,7 +177,8 @@ function endSwipe(event: TouchEvent) {
         </PButton>
       </div>
     </header>
-    <main class="page-viewport">
+    <slot name="detail" />
+    <main v-show="!current" class="page-viewport">
       <div ref="track" class="page-track">
         <TabPanel
           v-for="[title] in pages"
@@ -182,6 +199,11 @@ function endSwipe(event: TouchEvent) {
 </template>
 
 <style scoped>
+@media (max-width: 760px) {
+  .detail-header {
+    display: none;
+  }
+}
 .page-viewport {
   overflow: clip;
   flex: 1;

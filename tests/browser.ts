@@ -136,32 +136,57 @@ try {
       assert(await page.evaluate(() => window.scrollY > 300));
       await checkPinned();
       const lastRecipe = page.locator("article .picture").last();
-      await lastRecipe.click();
-      const content = page.locator(".p-dialog-content");
-      await content.hover();
-      await page.locator(".p-dialog-title:focus").waitFor();
-      await page.keyboard.press("Tab");
-      await page.locator(".p-dialog-header button:focus-visible").waitFor();
       const scrollPosition = await page.evaluate(() => window.scrollY);
-      assert(scrollPosition > 0);
-      assert.equal(
-        await content.evaluate(
-          (el) => getComputedStyle(el).overscrollBehaviorY,
+      await lastRecipe.click();
+      const recipePage = page.locator("main.recipe-page");
+      await recipePage.locator("h1:focus").waitFor();
+      assert.match(page.url(), /#\/recettes\//);
+      assert.equal(await page.getByRole("dialog").count(), 0);
+      assert.equal(await search.isVisible(), false);
+      assert.equal(await page.evaluate(() => window.scrollY), 0);
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
         ),
-        "contain",
       );
-      await content.evaluate((el) => (el.scrollTop = 0));
-      await page.mouse.wheel(0, -800);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const menu = page.locator(".pages > header");
+      assert.equal(await menu.isVisible(), width > 760);
+      if (width > 760) {
+        assert.equal((await menu.boundingBox())!.y, 0);
+        await menu.getByRole("button", { name: "Connexion" }).waitFor();
+      }
+      assert.equal(
+        (await recipePage.locator("header").boundingBox())!.y,
+        width > 760 ? (await menu.boundingBox())!.height : 0,
+      );
+      if (width === 320) {
+        const direct = await context.newPage();
+        await direct.goto(page.url(), { waitUntil: "domcontentloaded" });
+        await direct.locator(".recipe-page h1").waitFor({ timeout: 6000 });
+        assert.equal(await direct.title(), await page.title());
+        await direct
+          .getByRole("button", { name: "Retour", exact: true })
+          .click();
+        await direct.getByRole("searchbox").waitFor({ timeout: 6000 });
+        await direct.close();
+      }
+      await page.goBack();
+      await search.waitFor();
       await checkPinned();
       assert.equal(await page.evaluate(() => window.scrollY), scrollPosition);
-      await page.mouse.click(3, 3);
-      await page.locator(".p-dialog-mask").waitFor({ state: "detached" });
-      assert.notEqual(
-        await page.evaluate(
-          () => getComputedStyle(document.documentElement).overflowY,
-        ),
-        "hidden",
-      );
+      await page.goForward();
+      await recipePage.waitFor();
+      if (width > 760) {
+        const recipesTab = page.getByRole("tab", {
+          name: "Recettes",
+          exact: true,
+        });
+        assert.equal(await recipesTab.getAttribute("tabindex"), "0");
+        await recipesTab.press("Enter");
+      } else await click("Retour");
+      await search.waitFor();
+      await checkPinned();
       await search.click();
       if (width === 320) await page.setViewportSize({ width, height: 390 });
       for (const letter of "verrines") {
@@ -176,6 +201,11 @@ try {
       const card = (await page.locator("article").boundingBox())!;
       const tools = (await toolbar.boundingBox())!;
       assert(card.y >= tools.y + tools.height && card.y < 680);
+      await lastRecipe.click();
+      await click("Retour");
+      await search.waitFor();
+      assert.equal(await search.inputValue(), "verrines");
+      await checkPinned();
       await search.fill("aucun résultat possible");
       await page.getByText("Aucune recette trouvée").waitFor();
       await checkPinned();
@@ -199,6 +229,18 @@ try {
       assert.deepEqual(await activeFilters(), ["Toutes"]);
       assert((await page.locator("article").count()) > 1);
       await page.evaluate(() => window.scrollTo(0, 0));
+      if (width > 760) {
+        await page.locator("article .picture").first().click();
+        await recipePage.waitFor();
+        await navigate("Paniers");
+        await recipePage.waitFor({ state: "detached" });
+        await page
+          .getByRole("heading", { name: /panier/i })
+          .first()
+          .waitFor();
+        await navigate("Recettes");
+        await search.waitFor();
+      }
     }
     const addButton = page.getByRole("button", {
       name: "Ajouter une recette",
@@ -789,7 +831,7 @@ try {
     assert.equal(await badges.count(), 1);
     await page.locator("article .picture").click();
     assert.deepEqual(
-      await badgeColors(".p-dialog .recipe-tags", "Rapide"),
+      await badgeColors(".recipe-page .recipe-tags", "Rapide"),
       activeTagColors,
     );
     for (const selected of [false, true]) {
@@ -808,7 +850,9 @@ try {
       await page.getByRole("button", { name: "Modifier la recette" }).waitFor();
     }
     await click("Retirer le tag Rapide de la recette");
-    await page.locator(".p-dialog .recipe-tags").waitFor({ state: "hidden" });
+    await page
+      .locator(".recipe-page .recipe-tags")
+      .waitFor({ state: "hidden" });
     assert.equal(await badges.count(), 0);
     assert((await filterNames()).includes("Rapide"));
     await click("Ajouter ou retirer des tags");
@@ -817,7 +861,7 @@ try {
       .getByRole("button", { name: "Rapide", exact: true })
       .click();
     await click("Appliquer");
-    await page.locator(".p-dialog .recipe-tags").waitFor();
+    await page.locator(".recipe-page .recipe-tags").waitFor();
     await page
       .getByRole("dialog", { name: "Tags de la recette" })
       .waitFor({ state: "hidden" });
@@ -872,12 +916,15 @@ try {
     ]);
     assert(
       await page
-        .getByRole("dialog")
+        .getByRole("main")
         .getByRole("button", { name: "Déjà dans le panier" })
         .isDisabled(),
     );
     await click("Modifier la recette");
-    await click("Retirer le tag Rapide de la recette");
+    await page
+      .getByRole("dialog", { name: "Modifier la recette" })
+      .getByRole("button", { name: "Retirer le tag Rapide de la recette" })
+      .click();
     assert.equal(await editTags.innerText(), "Ajouter un tag");
     assert.equal(await editTags.locator("svg.lucide-tags").count(), 1);
     assert.equal(await badges.count(), 1);
@@ -893,6 +940,8 @@ try {
       "farine",
     );
     await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await click("Retour");
     await page.getByRole("searchbox").waitFor();
     await navigate("Paniers");
     const selected = page.getByRole("combobox", { name: "Panier" });
@@ -1288,9 +1337,17 @@ try {
     await click("Utiliser la photo 2 en couverture");
     await click("Enregistrer la recette");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
-    await click("Galettes");
+    await page
+      .getByRole("heading", { name: "Galettes", exact: true })
+      .waitFor();
     await page.getByText("Photo 1 sur 2").waitFor();
     assert.equal(await page.locator(".recipe-description").count(), 0);
+    // Hovering a PrimeVue toast pauses its timer above the last action.
+    await page.mouse.move(1, 1);
+    await page
+      .locator(".p-toast")
+      .getByText("Recette enregistrée · Galettes")
+      .waitFor({ state: "hidden" });
     await click("Supprimer la recette");
     const confirmation = page.getByRole("alertdialog");
     await confirmation.getByText(/Weekend/).waitFor();

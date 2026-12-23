@@ -14,11 +14,11 @@ import {
   current,
   dialog,
   open,
-  recipeId,
 } from "@/stores/cookbook";
 import { initialize } from "@/stores/session";
 import RecipeList from "@/features/recipes/RecipeList.vue";
-import RecipePreview from "@/features/recipes/RecipePreview.vue";
+import RecipePage from "@/features/recipes/RecipePage.vue";
+import { useRecipePage } from "@/features/recipes/useRecipePage";
 import { provideRecipeBook } from "@/features/recipes/useRecipeBook";
 const { startReplacement } = provideRecipeBook();
 const Account = defineAsyncComponent(
@@ -43,24 +43,17 @@ const recipeProgress = computed(() => {
 watch(error, (message) => {
   if (message) notify.error(message);
 });
-// A family member can remove a recipe while its editor is open.
-watch(current, (next, old) => {
-  if (
-    old &&
-    !next &&
-    ["Recette", "Modifier la recette"].includes(dialog.value)
-  ) {
-    open("");
-    recipeId.value = "";
-  }
-});
+const readLocation = useRecipePage();
 function account() {
   open(state.value.email ? "Ma famille" : "Connexion");
 }
 function handleInvite() {
   if (/^#[a-f0-9-]{36}$/.test(location.hash)) account();
 }
-initialize().then(handleInvite);
+initialize().then(() => {
+  readLocation();
+  handleInvite();
+});
 window.addEventListener("hashchange", handleInvite);
 </script>
 <template>
@@ -81,6 +74,14 @@ window.addEventListener("hashchange", handleInvite);
     :account-label="state.email ? state.family || state.name : 'Connexion'"
     @account="account"
   >
+    <template #detail>
+      <RecipePage
+        :inert="!!dialog"
+        v-if="current"
+        :key="current.id"
+        :recipe="current"
+      />
+    </template>
     <RecipeList />
     <template #planner="{ page }"
       ><Planner :page="page" @replace="startReplacement"
@@ -90,7 +91,7 @@ window.addEventListener("hashchange", handleInvite);
     :loading-label="recipeProgress"
     :class="{ 'creation-dialog': dialog === 'Ajouter une recette' }"
     :visible="!!dialog && dialog !== 'Nouveau panier'"
-    :header="dialog === 'Recette' ? current?.title : dialog"
+    :header="dialog"
     @update:visible="open('')"
   >
     <Account
@@ -101,7 +102,6 @@ window.addEventListener("hashchange", handleInvite);
         ['Ajouter une recette', 'Modifier la recette'].includes(dialog)
       "
     />
-    <RecipePreview v-else-if="current" :key="current.id" :recipe="current" />
   </Modal>
 </template>
 <style scoped>

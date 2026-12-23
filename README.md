@@ -113,7 +113,9 @@ Express runs Vite in development mode and serves the API under `/api`. Leave the
 
 ### Organize your recipes with tags
 
-Choose **Ajouter un tag** in the recipe preview, select or deselect tags and press **Appliquer**. This changes only the tag assignments and preserves shopping check marks. In the recipe editor, confirm with **Terminé** and save the recipe. In either picker, type a new name, choose a color and press **+** or Enter to create and select a shared tag.
+Open a recipe from the catalog or a basket to view its dedicated page at \`#/recettes/<id>\`. Use **Retour** or the browser back button to return to the same search and scroll position. A direct link still requires access to the recipe.
+
+Choose **Ajouter un tag** on the recipe page, select or deselect tags and press **Appliquer**. This changes only the tag assignments and preserves shopping check marks. In the recipe editor, confirm with **Terminé** and save the recipe. In either picker, type a new name, choose a color and press **+** or Enter to create and select a shared tag.
 
 Use **Tags** next to the search field to create, rename, recolor or delete tags across the cookbook. Drag the handle next to a tag or focus it and use the up and down arrows to change the shared filter order. When searching, hidden tags keep their positions. Use the trash icon next to a tag and confirm to remove it from all recipes. The recipes are kept. To filter, toggle individual tags in the same row as **Toutes** and **Favoris**. Results must match every selected tag, the text search and the current category or favorites filter.
 

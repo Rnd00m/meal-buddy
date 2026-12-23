@@ -46,10 +46,6 @@ export function open(title: string) {
   error.value = "";
   dialog.value = title;
 }
-export function showRecipe(id: string) {
-  recipeId.value = id;
-  open("Recette");
-}
 export function requireConnection() {
   if (!offline.value) return true;
   error.value = "Cette action nécessite une connexion Internet.";

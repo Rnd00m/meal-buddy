@@ -7,8 +7,8 @@ import RecipeImage from "./RecipeImage.vue";
 const props = defineProps<{ recipe: Recipe }>();
 const images = computed(() => recipePhotos(props.recipe));
 const index = ref(0);
-watch(images, (next) => {
-  if (index.value >= next.length) index.value = 0;
+watch(images, (next, previous) => {
+  if (next[0] !== previous[0] || index.value >= next.length) index.value = 0;
 });
 </script>
 
