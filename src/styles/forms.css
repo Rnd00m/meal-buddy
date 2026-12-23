@@ -20,7 +20,8 @@ label {
 }
 .recipe-fields {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  align-items: end;
   gap: 12px;
 }
 .p-autocomplete,

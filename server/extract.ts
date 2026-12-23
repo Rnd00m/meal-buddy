@@ -1,3 +1,4 @@
+import { recipeDurations } from "../shared/durations.ts";
 import { normalizeIngredient } from "../shared/ingredients.ts";
 import { load, type CheerioAPI } from "cheerio/slim";
 import type { Recipe } from "../shared/model.ts";
@@ -173,9 +174,30 @@ function jowIngredients(recipe: Entry, servings: number) {
     });
 }
 
-function minutes(x: unknown) {
-  const m = string(x).match(/PT(?:(\d+)H)?(?:(\d+)M)?/i);
-  return Number(m?.[1] || 0) * 60 + Number(m?.[2] || 0);
+function minutes(value: unknown): number | undefined {
+  const text = typeof value === "number" ? String(value) : clean(string(value));
+  if (!text) return;
+  const iso = text.match(
+    /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i,
+  );
+  if (iso && iso.slice(1).some(Boolean))
+    return (
+      Number(iso[1] ?? 0) * 1440 +
+      Number(iso[2] ?? 0) * 60 +
+      Number(iso[3] ?? 0) +
+      Math.ceil(Number(iso[4] ?? 0) / 60)
+    );
+  const french = text.match(
+    /^(?:(\d+)\s*h(?:eures?)?\s*)?(?:(\d+)\s*(?:min(?:ute)?s?\.?)?)?$/i,
+  );
+  if (french) return Number(french[1] ?? 0) * 60 + Number(french[2] ?? 0);
+}
+
+function firstDuration(...values: unknown[]) {
+  for (const value of values) {
+    const duration = minutes(value);
+    if (duration !== undefined) return duration;
+  }
 }
 
 export function extract(html: string, pageUrl?: URL): Recipe {
@@ -258,11 +280,29 @@ export function extract(html: string, pageUrl?: URL): Recipe {
     category: "Plat",
     image,
     servings,
-    minutes:
-      minutes(r.totalTime || prop("totalTime")) ||
-      minutes(r.prepTime || prop("prepTime")) +
-        minutes(r.cookTime || prop("cookTime")) ||
-      Number(jow.preparationTime || 0) + Number(jow.cookingTime || 0),
+    ...recipeDurations(
+      firstDuration(
+        r.prepTime,
+        prop("prepTime"),
+        jow.preparationTime,
+        $(
+          ".time__details__preparation .time__details__time, .wprm-recipe-prep_time",
+        )
+          .first()
+          .text(),
+      ),
+      firstDuration(
+        r.cookTime,
+        prop("cookTime"),
+        jow.cookingTime,
+        $(
+          ".time__details__cooking .time__details__time, .wprm-recipe-cook_time",
+        )
+          .first()
+          .text(),
+      ),
+      firstDuration(r.totalTime, prop("totalTime"), jow.totalTime),
+    ),
     ingredients,
     steps: joinSteps(
       steps.map((step) =>

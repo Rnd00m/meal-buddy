@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { recipeDurations } from "@shared/durations";
 import IngredientField from "./IngredientField.vue";
 import {
   ingredientNames,
@@ -48,13 +49,20 @@ const draft = ref<Recipe>(
     ? JSON.parse(JSON.stringify(current.value))
     : {
         title: "",
-        minutes: 20,
+        ...recipeDurations(20, 0),
         category: "Plat",
         image: "",
         servings: 2,
         steps: "",
         ingredients: [blank()],
       },
+);
+const times = computed(() =>
+  recipeDurations(
+    draft.value.prepMinutes,
+    draft.value.cookMinutes,
+    draft.value.minutes,
+  ),
 );
 function editableSteps(text: string) {
   const steps = splitSteps(text);
@@ -97,6 +105,7 @@ function save() {
       photos: photos.value.filter(Boolean),
       recipe: {
         ...draft.value,
+        ...times.value,
         description: draft.value.description ?? "",
         tagIds: tagIds.value,
         steps: joinSteps(steps.value),
@@ -159,21 +168,37 @@ function save() {
           />
         </div>
         <label
-          >Minutes<InputNumber
-            required
-            v-model="draft.minutes"
-            :min="0"
-            :max="10000"
-            :use-grouping="false"
-        /></label>
-        <label
           >Personnes<InputNumber
             required
             v-model="draft.servings"
             :min="1"
             :max="999"
         /></label>
+        <label
+          >Préparation (min)<InputNumber
+            v-model="draft.prepMinutes"
+            :min="0"
+            :max="10000"
+            :use-grouping="false"
+            placeholder="—"
+        /></label>
+        <label
+          >Cuisson (min)<InputNumber
+            v-model="draft.cookMinutes"
+            :min="0"
+            :max="10000"
+            :use-grouping="false"
+            placeholder="—"
+        /></label>
       </div>
+      <small aria-live="polite"
+        >Total : {{ times.minutes }} min<span
+          v-if="times.prepMinutes == null || times.cookMinutes == null"
+        >
+          · Renseignez les deux durées pour recalculer le total. Indiquez 0 pour
+          une recette sans cuisson.</span
+        ></small
+      >
       <TagPicker v-model="tagIds" />
       <strong>Ingrédients</strong>
       <div

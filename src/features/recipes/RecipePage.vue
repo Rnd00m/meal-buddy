@@ -2,7 +2,7 @@
 import { offline } from "@/pwa/pwa";
 import { ref, onMounted } from "vue";
 import { backToCookbook } from "./useRecipePage";
-import { ArrowLeft, Pencil, Trash2 } from "@lucide/vue";
+import { ArrowLeft, Pencil, Trash2, ChefHat, CookingPot } from "@lucide/vue";
 import { useDeleteConfirmation } from "@/composables/useDeleteConfirmation";
 import { splitSteps } from "@shared/steps";
 import { displayUnit } from "@shared/ingredients";
@@ -58,6 +58,33 @@ function confirmRecipeDeletion(recipe: Card) {
     </header>
     <div class="stack content">
       <h1 ref="heading" tabindex="-1">{{ recipe.title }}</h1>
+      <dl
+        class="timings"
+        v-if="recipe.prepMinutes != null || recipe.cookMinutes != null"
+      >
+        <div>
+          <dt><ChefHat aria-hidden="true" />Préparation</dt>
+          <dd>
+            {{
+              recipe.prepMinutes == null
+                ? "Non précisée"
+                : recipe.prepMinutes + " min"
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt><CookingPot aria-hidden="true" />Cuisson</dt>
+          <dd>
+            {{
+              recipe.cookMinutes == null
+                ? "Non précisée"
+                : recipe.cookMinutes === 0
+                  ? "Sans cuisson"
+                  : recipe.cookMinutes + " min"
+            }}
+          </dd>
+        </div>
+      </dl>
       <RecipeGallery v-if="recipe.image" :key="recipe.id" :recipe="recipe" />
       <TagPicker
         v-if="state.email && !offline"
@@ -149,6 +176,22 @@ header .p-button {
   line-height: 1.12;
   letter-spacing: -1px;
   outline: none;
+}
+.timings {
+  display: flex;
+  margin: 0;
+  gap: clamp(16px, 5vw, 36px);
+}
+.timings dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #67736a;
+  font-size: 14px;
+}
+.timings dd {
+  margin: 4px 0 0 25px;
+  font-weight: 700;
 }
 .content :deep(.cover) {
   max-height: 46vh;

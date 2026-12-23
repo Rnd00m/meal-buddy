@@ -466,3 +466,41 @@ test("Reprise des ingrédients existants sans perte ni nouvelle révision au sec
   await db.exec(sql);
   assert.equal((await user.sync(after.revision)).changes.length, 0);
 });
+
+test("Les durées sont validées et préservées lors des modifications par un ancien client", async (t) => {
+  const { db, client, register } = await database();
+  t.after(() => db.close());
+  const user = client(await register("time@example.org", "A"));
+  const recipe = {
+    ...examples[0],
+    prepMinutes: 15,
+    cookMinutes: 20,
+    minutes: 99,
+  };
+  await user.write("save", { recipe });
+  const read = async () => (await user.read()).recipes[0];
+  const saved = await read();
+  const id = saved.id;
+  assert.equal(saved.minutes, 35);
+  const legacy = {
+    ...recipe,
+    minutes: 35,
+    prepMinutes: undefined,
+    cookMinutes: undefined,
+  };
+  await user.write("save", { id, recipe: legacy });
+  assert.equal((await read()).prepMinutes, 15);
+  assert.equal((await read()).cookMinutes, 20);
+  await user.write("save", { id, recipe: { ...legacy, minutes: 50 } });
+  assert.equal((await read()).prepMinutes, undefined);
+  assert.equal((await read()).minutes, 50);
+  await user.write("save", { id, recipe: { ...recipe, cookMinutes: 0 } });
+  assert.equal((await read()).minutes, 15);
+  assert.equal((await read()).cookMinutes, 0);
+  for (const cookMinutes of [-1, 1.5, 10000, "5", null]) {
+    await assert.rejects(
+      user.write("save", { id, recipe: { ...recipe, cookMinutes } }),
+      /Durée invalide/,
+    );
+  }
+});

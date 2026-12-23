@@ -60,6 +60,8 @@ test("Jow : données de page sans JSON-LD et quantités par personne", () => {
       "</script>",
   );
   assert.equal(r.minutes, 25);
+  assert.equal(r.prepMinutes, 5);
+  assert.equal(r.cookMinutes, 20);
   assert.deepEqual(r.ingredients, [{ name: "farine", qty: 200, unit: "g" }]);
   assert.deepEqual(splitSteps(r.steps), ["Pétrir.\nConseil.", "Cuire."]);
 });
@@ -128,5 +130,43 @@ test("Hill Cottage : fiche produit, préparation en plusieurs listes et service"
         ),
       ),
     /introuvable/,
+  );
+});
+
+test("Les durées JSON-LD priment sur un total incluant du repos", () => {
+  const html = schema().replace(
+    '"name":"Pain"',
+    '"name":"Pain","prepTime":"PT20M","cookTime":"PT1H5M","totalTime":"PT3H"',
+  );
+  const r = extract(html);
+  assert.deepEqual([r.prepMinutes, r.cookMinutes, r.minutes], [20, 65, 85]);
+});
+
+test("Microdonnées, heures françaises, cuisson nulle et durées manquantes", () => {
+  const duration = (html: string) => {
+    const r = extract(schema() + html);
+    return [r.prepMinutes, r.cookMinutes, r.minutes];
+  };
+  assert.deepEqual(
+    duration(
+      '<time itemprop="prepTime">1 h 15 min</time><time itemprop="cookTime" datetime="PT0M"/>',
+    ),
+    [75, 0, 75],
+  );
+  assert.deepEqual(duration('<meta itemprop="totalTime" content="PT45M">'), [
+    undefined,
+    undefined,
+    45,
+  ]);
+  assert.deepEqual(duration('<meta itemprop="cookTime" content="PT12M">'), [
+    undefined,
+    12,
+    12,
+  ]);
+  assert.deepEqual(
+    duration(
+      '<meta itemprop="prepTime" content="PT5M"><meta itemprop="totalTime" content="PT30M">',
+    ),
+    [5, undefined, 30],
   );
 });

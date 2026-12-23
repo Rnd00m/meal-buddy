@@ -502,6 +502,8 @@ try {
           ingredients: [{ qty: null, unit: "", name: "Farine" }],
           category: "Plat",
           minutes: 20,
+          prepMinutes: 5,
+          cookMinutes: 15,
           servings: 2,
           image: remotePhoto,
           steps: "Cuire.\n\nMélanger.",
@@ -533,6 +535,13 @@ try {
     await importedPreview.waitFor();
     await page.getByLabel("Étape 2", { exact: true }).waitFor();
     assert.equal(await creation.getAttribute("aria-selected"), "true");
+    const prep = page.getByLabel("Préparation (min)", { exact: true });
+    const cook = page.getByLabel("Cuisson (min)", { exact: true });
+    assert.equal(await prep.inputValue(), "5");
+    assert.equal(await cook.inputValue(), "15");
+    await cook.fill("18");
+    await cook.blur();
+    await page.getByText("Total : 23 min", { exact: true }).waitFor();
     await click("Monter l’étape 2");
     assert.equal(
       await page.getByLabel("Étape 1", { exact: true }).inputValue(),
@@ -908,7 +917,12 @@ try {
       name: "Déjà dans le panier",
     });
     assert(await alreadyAdded.isDisabled());
+    assert.equal(await page.locator("article .duration").innerText(), "23 min");
     await click("Crêpes");
+    assert.deepEqual(await page.locator(".timings dd").allTextContents(), [
+      "5 min",
+      "18 min",
+    ]);
     await page.locator(".preparation li").first().waitFor();
     assert.deepEqual(await page.locator(".preparation li").allTextContents(), [
       "Mélanger.",

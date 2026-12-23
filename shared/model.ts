@@ -14,13 +14,16 @@ export const photoSource = z.union([
   z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/),
   z.url({ protocol: /^https$/ }).max(3000),
 ]);
+const duration = z.int().min(0).max(10000);
 export const recipe = z.object({
   title: label,
   description: z.string().trim().max(maxDescriptionLength).optional(),
   descriptionHtml: z.string().max(64000).optional(),
   tagIds: z.array(z.uuid()).max(50).optional(),
   category: label,
-  minutes: z.int().min(0).max(10000),
+  minutes: duration,
+  prepMinutes: duration.optional(),
+  cookMinutes: duration.optional(),
   servings: portions,
   image: photoSource.or(z.literal("")),
   extraImages: z
