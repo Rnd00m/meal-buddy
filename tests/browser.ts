@@ -429,6 +429,9 @@ try {
           .evaluate((el) => el.hasAttribute("inert")),
       );
     };
+    await page.route(remotePhoto, (route) =>
+      route.fulfill({ contentType: "image/jpeg", body: source }),
+    );
     let downloads = 0;
     await page.route("**/api/photo", async (route) => {
       await waitForProgress("Enregistrement de la recette en cours");
@@ -465,7 +468,19 @@ try {
     });
     await field("Lien de recette", "https://jow.fr/recipes/test");
     await click("Importer");
-    await page.getByLabel("Lien HTTPS de la photo", { exact: true }).waitFor();
+    const importedPreview = page.getByRole("img", {
+      name: "Aperçu de la photo importée",
+    });
+    await importedPreview.waitFor();
+    await importedPreview.evaluate((img: HTMLImageElement) => img.decode());
+    const photoInput = page.getByLabel("Lien HTTPS de la photo", {
+      exact: true,
+    });
+    assert.equal(await photoInput.count(), 0);
+    await click("Modifier le lien de la photo importée");
+    assert.equal(await photoInput.inputValue(), remotePhoto);
+    await click("Retirer la photo 1");
+    assert.equal(await photoInput.inputValue(), "");
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     assert.equal(downloads, 0);
@@ -473,6 +488,7 @@ try {
     await imports.click();
     await field("Lien de recette", "https://jow.fr/recipes/test");
     await click("Importer");
+    await importedPreview.waitFor();
     await page.getByLabel("Étape 2", { exact: true }).waitFor();
     assert.equal(await creation.getAttribute("aria-selected"), "true");
     await click("Monter l’étape 2");

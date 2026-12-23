@@ -4,7 +4,7 @@ import FileUpload, { type FileUploadSelectEvent } from "primevue/fileupload";
 import SelectButton from "primevue/selectbutton";
 import InputText from "primevue/inputtext";
 import ProgressSpinner from "primevue/progressspinner";
-import { Star, Trash2, Plus } from "@lucide/vue";
+import { Pencil, Star, Trash2, Plus } from "@lucide/vue";
 import { computed, ref, onBeforeUnmount } from "vue";
 import RecipeImage from "@/features/recipes/RecipeImage.vue";
 import { useNotifications } from "@/composables/useNotifications";
@@ -12,6 +12,9 @@ import { isStored, optimizePhoto } from "@/services/photos";
 import { maxPhotoKiB } from "@shared/photos";
 import { maxPhotos } from "@shared/model";
 
+const props = defineProps<{ importedImage?: string }>();
+const previewUrl = ref(props.importedImage);
+const previewFailed = ref(false);
 const photos = defineModel<(string | Blob)[]>({ required: true });
 const processing = defineModel<boolean>("processing", { required: true });
 const notify = useNotifications();
@@ -28,6 +31,10 @@ onBeforeUnmount(() => {
   mounted = false;
 });
 
+function remove(index: number) {
+  if (photos.value[index] === previewUrl.value) previewUrl.value = undefined;
+  photos.value.splice(index, 1);
+}
 function cover(index: number) {
   photos.value = moveItem(photos.value, index, 0);
 }
@@ -70,7 +77,10 @@ async function select(event: FileUploadSelectEvent) {
         :allow-empty="false"
         :disabled="processing"
         aria-label="Source des photos"
-        @change="photos = []"
+        @change="
+          photos = [];
+          previewUrl = undefined;
+        "
       />
     </div>
     <template v-if="mode === 'Fichier'">
@@ -105,8 +115,28 @@ async function select(event: FileUploadSelectEvent) {
     <div v-for="(photo, index) in rows" :key="index" class="field">
       <small>{{ index === 0 ? "Couverture" : "Photo " + (index + 1) }}</small>
       <div class="photo-row">
+        <template v-if="previewUrl && photo === previewUrl">
+          <small v-if="previewFailed" class="preview-fallback" role="status"
+            >Aperçu indisponible</small
+          >
+          <RecipeImage
+            v-else
+            class="preview"
+            :image="photo"
+            alt="Aperçu de la photo importée"
+            @error="previewFailed = true"
+          />
+          <PButton
+            type="button"
+            variant="text"
+            aria-label="Modifier le lien de la photo importée"
+            title="Modifier le lien"
+            @click="previewUrl = undefined"
+            ><Pencil
+          /></PButton>
+        </template>
         <InputText
-          v-if="mode === 'Lien' && typeof photo === 'string'"
+          v-else-if="mode === 'Lien' && typeof photo === 'string'"
           type="url"
           pattern="https://.*"
           :aria-label="
@@ -136,7 +166,7 @@ async function select(event: FileUploadSelectEvent) {
           severity="danger"
           :disabled="processing"
           :aria-label="'Retirer la photo ' + (index + 1)"
-          @click="photos.splice(index, 1)"
+          @click="remove(index)"
           ><Trash2
         /></PButton>
       </div>
@@ -160,8 +190,12 @@ async function select(event: FileUploadSelectEvent) {
 .photo-row .p-button {
   padding: 10px;
 }
-.preview {
+.preview,
+.preview-fallback {
   margin-right: auto;
+  min-width: 0;
+}
+.preview {
   width: 96px;
   height: 68px;
   object-fit: cover;

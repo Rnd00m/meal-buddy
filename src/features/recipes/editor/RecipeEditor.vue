@@ -135,6 +135,7 @@ function save() {
       />
       <PhotoField
         :key="'photos-' + draftVersion"
+        :imported-image="draftVersion ? draft.image : undefined"
         v-model="photos"
         v-model:processing="processing"
       />
