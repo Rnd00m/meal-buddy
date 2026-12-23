@@ -1,14 +1,14 @@
 import { get } from "node:https";
 import { lookup } from "node:dns/promises";
 import ip from "ipaddr.js";
-type Resource = "page" | "photo";
+type Resource = "page" | "photo" | "photo-head";
 export async function download(
   url: URL,
   kind: Resource,
   remaining = 3,
   signal = AbortSignal.timeout(10000),
 ): Promise<{ bytes: Buffer; url: URL }> {
-  const limit = kind === "photo" ? 15 * 1024 * 1024 : 4000000;
+  const limit = kind === "page" ? 4000000 : 15 * 1024 * 1024;
   if (
     remaining < 0 ||
     url.protocol !== "https:" ||
@@ -23,6 +23,7 @@ export async function download(
     const request = get(
       url,
       {
+        method: kind === "photo-head" ? "HEAD" : "GET",
         agent: false,
         family,
         lookup: (_host, _options, done) => done(null, address, family),

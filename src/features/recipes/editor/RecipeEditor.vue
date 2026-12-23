@@ -3,6 +3,7 @@ import AutoComplete from "primevue/autocomplete";
 import { ingredientNames } from "@shared/ingredients";
 import { searchText } from "@shared/text";
 import InputText from "primevue/inputtext";
+import DescriptionEditor from "./DescriptionEditor.vue";
 import InputNumber from "primevue/inputnumber";
 import { categories } from "../useRecipeFilters";
 import Select from "primevue/select";
@@ -17,7 +18,7 @@ import { send } from "@/stores/actions";
 import { recipePhotos, type Recipe } from "@shared/model";
 import TagPicker from "@/features/tags/TagPicker.vue";
 import PhotoField from "./PhotoField.vue";
-const photoVersion = ref(0);
+const draftVersion = ref(0);
 
 const processing = ref(false);
 const notify = useNotifications();
@@ -66,7 +67,7 @@ function load() {
       return;
     }
     tab.value = "create";
-    photoVersion.value++;
+    draftVersion.value++;
     photos.value = recipePhotos(r);
     draft.value = r;
     steps.value = editableSteps(r.steps);
@@ -86,6 +87,7 @@ function save() {
       photos: photos.value.filter(Boolean),
       recipe: {
         ...draft.value,
+        description: draft.value.description ?? "",
         tagIds: tagIds.value,
         steps: joinSteps(steps.value),
         ingredients: draft.value.ingredients.map((i) => ({
@@ -111,7 +113,7 @@ function save() {
           required
           placeholder="Lien Marmiton, Jow…"
           aria-label="Lien de recette"
-        /><PButton type="submit" :loading="busy" :disabled="processing"
+        /><PButton type="submit" :disabled="busy || processing"
           ><Link2 />{{
             current
               ? joinSteps(steps)
@@ -126,8 +128,13 @@ function save() {
       <label
         >Nom de la recette<InputText required v-model="draft.title"
       /></label>
+      <DescriptionEditor
+        :key="draftVersion"
+        v-model:text="draft.description"
+        v-model:html="draft.descriptionHtml"
+      />
       <PhotoField
-        :key="photoVersion"
+        :key="'photos-' + draftVersion"
         v-model="photos"
         v-model:processing="processing"
       />

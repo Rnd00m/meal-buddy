@@ -5,6 +5,7 @@ import { Pencil, Trash2 } from "@lucide/vue";
 import { useDeleteConfirmation } from "@/composables/useDeleteConfirmation";
 import { splitSteps } from "@shared/steps";
 import { amount, scale, type Card } from "@shared/model";
+import { cleanDescription } from "./description";
 import RecipeGallery from "./RecipeGallery.vue";
 import RecipeDuration from "./RecipeDuration.vue";
 import ServingPicker from "@/components/ServingPicker.vue";
@@ -57,6 +58,14 @@ function confirmRecipeDeletion(recipe: Card) {
     <small v-if="recipe.fans.length"
       >En favori chez {{ recipe.fans.join(", ") }}</small
     >
+    <div
+      v-if="recipe.description && recipe.descriptionHtml"
+      class="recipe-description"
+      v-html="cleanDescription(recipe.descriptionHtml)"
+    />
+    <p v-else-if="recipe.description" class="recipe-description">
+      {{ recipe.description }}
+    </p>
     <h3>Ingrédients</h3>
     <div v-for="(i, n) in scale(recipe, count)" :key="n">
       <b>{{ amount(i.qty) }} {{ i.unit }}</b> {{ i.name }}

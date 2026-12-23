@@ -1,6 +1,7 @@
 export function ingredient(raw: string) {
   const line = raw
     .trim()
+    .replace(/(c\.? à (?:soupe|café)) rase(?= de | d['’])/i, "$1")
     .replace("½", " 1/2")
     .replace("¼", " 1/4")
     .replace("¾", " 3/4")

@@ -390,3 +390,46 @@ test("Removing the expired Marmiton thumbnail preserves valid galleries and incr
   await db.exec(sql);
   assert.equal((await user.sync(after.revision)).changes.length, 0);
 });
+
+test("Description facultative, édition par un ancien client et suppression", async (t) => {
+  const { db, client, register } = await database();
+  t.after(() => db.close());
+  const user = client(await register("description@example.org", "A"));
+  const recipe = examples[0];
+  await user.write("save", {
+    recipe: { ...recipe, description: "  Sauce maison.\nServir chaud.  " },
+  });
+  const [saved] = (await user.read()).recipes;
+  assert.equal(saved.description, "Sauce maison.\nServir chaud.");
+  const id = saved.id;
+  await user.write("save", { id, recipe });
+  assert.equal((await user.read()).recipes[0].description, saved.description);
+  const descriptionHtml =
+    "<h1><strong>Sauce maison.</strong></h1><h2><em>Servir</em> <u>chaud.</u></h2>";
+  await user.write("save", {
+    id,
+    recipe: { ...recipe, description: saved.description, descriptionHtml },
+  });
+  await user.write("save", { id, recipe });
+  assert.equal((await user.read()).recipes[0].descriptionHtml, descriptionHtml);
+  await assert.rejects(
+    user.write("save", {
+      id,
+      recipe: {
+        ...recipe,
+        description: "Test",
+        descriptionHtml: '<p onclick="alert(1)">Test</p>',
+      },
+    }),
+    /Format de description/,
+  );
+  for (const description of [false, null, "a".repeat(2001)]) {
+    await assert.rejects(
+      user.write("save", { id, recipe: { ...recipe, description } }),
+      /Description invalide/,
+    );
+  }
+  await user.write("save", { id, recipe: { ...recipe, description: " " } });
+  assert.equal((await user.read()).recipes[0].description, "");
+  assert.equal((await user.read()).recipes[0].descriptionHtml, undefined);
+});

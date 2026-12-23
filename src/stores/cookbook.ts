@@ -21,7 +21,8 @@ export const state = computed<State>(() => ({
 export const tab = ref("Recettes"),
   dialog = ref(""),
   error = ref(""),
-  busy = ref(false),
+  pendingAction = ref(""),
+  busy = computed(() => !!pendingAction.value),
   basketId = ref(""),
   recipeId = ref("");
 export const basket = computed(

@@ -7,6 +7,7 @@ import {
   basket,
   pendingEdits,
   busy,
+  pendingAction,
   open,
   error,
   requireConnection,
@@ -120,7 +121,7 @@ export async function send<T = unknown>(
     error.value = "Attendez la synchronisation des modifications du panier.";
     return;
   }
-  busy.value = true;
+  pendingAction.value = action;
   error.value = "";
   try {
     if (["login", "register", "logout"].includes(action))
@@ -130,6 +131,6 @@ export async function send<T = unknown>(
   } catch (e) {
     report(e);
   } finally {
-    busy.value = false;
+    pendingAction.value = "";
   }
 }

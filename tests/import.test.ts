@@ -93,3 +93,40 @@ test("Les anciennes recettes et les retours à la ligne restent lisibles", () =>
   assert.equal(joinSteps(splitSteps(saved)), saved);
   assert.equal(joinSteps([" ", " Cuire. "]), "Cuire.");
 });
+
+test("Hill Cottage : fiche produit, préparation en plusieurs listes et service", () => {
+  const html = `
+ <div class="product-description"></div>
+ <div class="product-description">
+   <h2>Rôti &amp; légumes</h2><p>Présentation du plat</p>
+   <h3><span>Ingrédients :</span></h3>
+   <ul><li><p>50 cl de bouillon<br/>(Note de dégustation)</p></li>
+   <li>1/2 c. à soupe rase de paprika</li></ul>
+   <h3>Étapes de préparation :</h3>
+   <h4>1. Marinade</h4><ol><li><p>Mélanger.<br/>Réserver.</p></li></ol>
+   <h4>2. Cuisson</h4><ol><li>Faire cuire.</li></ol>
+   <h3>Service</h3><p>Dresser.</p>
+   <h2>Accords</h2><ol><li>Boisson</li></ol>
+ </div>`;
+  const result = extract(html);
+  assert.equal(result.title, "Rôti & légumes");
+  assert.deepEqual(result.ingredients, [
+    { qty: 50, unit: "cl", name: "bouillon" },
+    { qty: 0.5, unit: "c. à soupe", name: "paprika" },
+  ]);
+  assert.deepEqual(splitSteps(result.steps), [
+    "Mélanger.\nRéserver.",
+    "Faire cuire.",
+    "Dresser.",
+  ]);
+  assert.throws(
+    () =>
+      extract(
+        html.replace(
+          "<h3>Étapes",
+          "</div><div class='product-description'><h3>Étapes",
+        ),
+      ),
+    /introuvable/,
+  );
+});

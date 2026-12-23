@@ -1,5 +1,6 @@
 import { load, type CheerioAPI } from "cheerio/slim";
 import type { Recipe } from "../shared/model.ts";
+import { searchText } from "../shared/text.ts";
 import { joinSteps } from "../shared/steps.ts";
 import { ingredient } from "./ingredient.ts";
 
@@ -114,6 +115,46 @@ function pageIngredients($: CheerioAPI) {
   ).map(ingredient);
 }
 
+// Some publishers use an ordinary product or article description. Keep both
+// sections in the same container so that unrelated lists never become steps.
+function descriptionRecipe($: CheerioAPI) {
+  for (const root of $(".product-description, article").toArray()) {
+    const content = $(root);
+    const headings = content.children("h2, h3");
+    const findHeading = (pattern: RegExp) =>
+      headings
+        .filter((_, el) =>
+          pattern.test(searchText($(el).text()).replace(/\s*:$/, "")),
+        )
+        .first();
+    const ingredientsHeading = findHeading(/^ingredients$/);
+    const preparation = findHeading(/^(?:etapes de )?preparation$/);
+    if (!ingredientsHeading.length || !preparation.length) continue;
+    const items = ingredientsHeading.nextUntil("h2,h3", "ul,ol").children("li");
+    const ingredients = items.toArray().flatMap((item) => {
+      // A tasting note may follow the ingredient after a line break.
+      const name = lines($(item).html())
+        .filter((line, index) => index === 0 || !line.startsWith("("))
+        .join(" ");
+      return name ? [ingredient(name)] : [];
+    });
+    const steps = preparation
+      .nextUntil("h2,h3", "ol,ul")
+      .children("li")
+      .toArray()
+      .map((item) => lines($(item).html()).join("\n"))
+      .filter(Boolean);
+    if (!ingredients.length || !steps.length) continue;
+    const service = preparation.nextAll("h2,h3").first();
+    if (/^service\s*:?$/.test(searchText(service.text()))) {
+      for (const paragraph of service.nextUntil("h2,h3", "p").toArray())
+        steps.push(lines($(paragraph).html()).join("\n"));
+    }
+    const title = clean(ingredientsHeading.prevAll("h1,h2").first().text());
+    return { title, ingredients, steps };
+  }
+}
+
 function jowIngredients(recipe: Entry, servings: number) {
   return list(recipe.constituents)
     .map(object)
@@ -172,6 +213,12 @@ export function extract(html: string, pageUrl?: URL): Recipe {
     const visible = pageSteps($);
     if (visible.length > steps.length) steps = visible;
   }
+  const description =
+    !steps.length || !ingredients.length ? descriptionRecipe($) : undefined;
+  if (description) {
+    if (!ingredients.length) ingredients = description.ingredients;
+    if (!steps.length) steps = description.steps;
+  }
   if (!r["@type"] && (!steps.length || !ingredients.length))
     throw Error("Recette introuvable");
   const sources = [
@@ -202,7 +249,11 @@ export function extract(html: string, pageUrl?: URL): Recipe {
     }
   }
   return {
-    title: lines(r.name ?? jow.title ?? $("h1").first().text()).join(" "),
+    title: lines(
+      r.name ??
+        jow.title ??
+        ($("h1, .productpage_title").first().text() || description?.title),
+    ).join(" "),
     category: "Plat",
     image,
     servings,

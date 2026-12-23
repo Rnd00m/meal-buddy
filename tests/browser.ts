@@ -410,8 +410,28 @@ try {
     })
       .jpeg()
       .toBuffer();
+    const waitForProgress = async (label: string) => {
+      const dialog = page.getByRole("dialog");
+      const progress = dialog.getByRole("status").filter({ hasText: label });
+      await progress.waitFor();
+      const spinner = progress.locator("svg");
+      await spinner.waitFor();
+      const bounds = (await dialog.boundingBox())!;
+      const overlay = (await progress.boundingBox())!;
+      assert(Math.abs(overlay.y - bounds.y) < 2);
+      assert(Math.abs(overlay.height - bounds.height) < 3);
+      const box = (await spinner.boundingBox())!;
+      assert(Math.abs(box.x + box.width / 2 - bounds.x - bounds.width / 2) < 2);
+      assert(box.y > bounds.y && box.y + box.height < bounds.y + bounds.height);
+      assert(
+        await dialog
+          .locator(".p-dialog-content")
+          .evaluate((el) => el.hasAttribute("inert")),
+      );
+    };
     let downloads = 0;
     await page.route("**/api/photo", async (route) => {
+      await waitForProgress("Enregistrement de la recette en cours");
       downloads++;
       if (
         route.request().postDataJSON().url === "https://example.org/broken.jpg"
@@ -429,8 +449,9 @@ try {
         body: await compressPhoto(source),
       });
     });
-    await page.route("**/api/import", (route) =>
-      route.fulfill({
+    await page.route("**/api/import", async (route) => {
+      await waitForProgress("Import");
+      await route.fulfill({
         json: {
           title: "Crêpes",
           ingredients: [{ qty: null, unit: "", name: "Farine" }],
@@ -440,8 +461,8 @@ try {
           image: remotePhoto,
           steps: "Cuire.\n\nMélanger.",
         },
-      }),
-    );
+      });
+    });
     await field("Lien de recette", "https://jow.fr/recipes/test");
     await click("Importer");
     await page.getByLabel("Lien HTTPS de la photo", { exact: true }).waitFor();
@@ -540,6 +561,7 @@ try {
     await click("Enregistrer la recette");
     assert.equal((await rollback).postDataJSON().prefixes.length, 1);
     await page.locator(".p-toast").getByText("Photo inaccessible.").waitFor();
+    await page.locator(".modal-progress").waitFor({ state: "detached" });
     assert.equal(downloads, 2);
     await click("Retirer la photo 2");
     const savedPhoto = page.waitForRequest(
@@ -875,6 +897,71 @@ try {
     await click("Remplacer");
     await click("Ajouter une recette");
     await field("Nom de la recette", "Galettes");
+    const description = page.getByRole("textbox", {
+      name: "Description (facultative)",
+    });
+    await description.click();
+    await description.evaluate((el) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData(
+        "text/html",
+        '<p><em>Essai</em> <a href="https://example.org">test</a></p>',
+      );
+      el.dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    await description.getByText("Essai test").waitFor();
+    assert.equal(await description.locator("em").textContent(), "Essai");
+    assert.equal(await description.locator("a").count(), 0);
+    await description.press("Control+a");
+    await page.keyboard.press("Backspace");
+    await click("Titre");
+    await page.keyboard.type("Astuces");
+    await page.keyboard.press("Enter");
+    await click("Sous-titre");
+    await page.keyboard.type("Service");
+    await page.keyboard.press("Enter");
+    await click("Gras");
+    await page.keyboard.type("Conseil");
+    await click("Gras");
+    await page.keyboard.press("Enter");
+    await click("Liste à puces");
+    await click("Italique");
+    await page.keyboard.type("Salade");
+    await click("Italique");
+    await page.keyboard.press("Enter");
+    await click("Souligner");
+    await page.keyboard.type("Sauce");
+    await click("Souligner");
+    await description.locator('li[data-list="bullet"]').nth(1).waitFor();
+    await click("Liste numérotée");
+    await description.locator('li[data-list="ordered"]').waitFor();
+    const descriptionStyles = (root: Locator) =>
+      root.locator("h1,h2,p,strong,li,em,u").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const css = getComputedStyle(node);
+          return {
+            tag: node.tagName,
+            font: css.font,
+            color: css.color,
+            lineHeight: css.lineHeight,
+            letterSpacing: css.letterSpacing,
+            margin: css.margin,
+            padding: css.padding,
+            ...(node.tagName === "LI" && {
+              marker: css.listStyleType,
+              indent: getComputedStyle(node.parentElement!).paddingInlineStart,
+              before: getComputedStyle(node, "::before").content,
+            }),
+          };
+        }),
+      );
+    const editedStyles = await descriptionStyles(description);
     await imports.click();
     assert.equal(await fieldHeight("Lien de recette"), inputHeight);
     await creation.click();
@@ -1083,6 +1170,19 @@ try {
         .filter({ hasText: "Galettes" })
         .click();
       await offlinePage.getByRole("heading", { name: "Ingrédients" }).waitFor();
+      const notes = offlinePage.locator(".recipe-description");
+      assert.equal(await notes.locator("h1").textContent(), "Astuces");
+      assert.equal(await notes.locator("h2").textContent(), "Service");
+      const sizes = await notes
+        .locator("h1,h2,p")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => parseFloat(getComputedStyle(node).fontSize)),
+        );
+      assert.deepEqual(sizes, [20, 17, 16]);
+      assert.deepEqual(await descriptionStyles(notes), editedStyles);
+      assert.equal(await notes.locator("strong").textContent(), "Conseil");
+      assert.equal(await notes.locator("ul li em").textContent(), "Salade");
+      assert.equal(await notes.locator("ol li u").textContent(), "Sauce");
       await offlinePage.keyboard.press("Escape");
       await offlineTab("Courses");
       await offlinePage.getByText("1 / 2 articles cochés").waitFor();
@@ -1146,11 +1246,21 @@ try {
     await page.getByText("Photo 2 sur 2").waitFor();
     await click("Modifier la recette");
     await page.locator("img.preview").nth(1).waitFor();
+    await description.locator("strong").waitFor();
+    assert.equal(await description.locator("h1").textContent(), "Astuces");
+    assert.equal(await description.locator("h2").textContent(), "Service");
+    assert.equal(await description.locator("em").textContent(), "Salade");
+    assert.equal(await description.locator("u").textContent(), "Sauce");
+    await description.locator('li[data-list="ordered"]').waitFor();
+    await description.locator('li[data-list="bullet"]').waitFor();
+    await description.press("Control+a");
+    await page.keyboard.press("Backspace");
     await click("Utiliser la photo 2 en couverture");
     await click("Enregistrer la recette");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await click("Galettes");
     await page.getByText("Photo 1 sur 2").waitFor();
+    assert.equal(await page.locator(".recipe-description").count(), 0);
     await click("Supprimer la recette");
     const confirmation = page.getByRole("alertdialog");
     await confirmation.getByText(/Weekend/).waitFor();

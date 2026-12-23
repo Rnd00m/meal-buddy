@@ -5,5 +5,19 @@ export { ingredient } from "./ingredient.ts";
 
 export async function importRecipe(url: string) {
   const page = await download(new URL(url), "page");
-  return extract(page.bytes.toString(), page.url);
+  const recipe = extract(page.bytes.toString(), page.url);
+  // Wayback can archive the page without the cover. Check headers only.
+  if (recipe.image && new URL(recipe.image).hostname === "web.archive.org") {
+    try {
+      await download(
+        new URL(recipe.image),
+        "photo-head",
+        3,
+        AbortSignal.timeout(4000),
+      );
+    } catch {
+      recipe.image = "";
+    }
+  }
+  return recipe;
 }

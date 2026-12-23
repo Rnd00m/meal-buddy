@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, watch } from "vue";
+import { computed, defineAsyncComponent, watch } from "vue";
 import Toast from "primevue/toast";
 import ConnectionStatus from "@/pwa/ConnectionStatus.vue";
 import ConfirmDialog from "primevue/confirmdialog";
@@ -10,6 +10,7 @@ import {
   state,
   error,
   busy,
+  pendingAction,
   current,
   dialog,
   open,
@@ -30,6 +31,15 @@ const Planner = defineAsyncComponent(
   () => import("@/features/planning/Planner.vue"),
 );
 const notify = useNotifications();
+const recipeProgress = computed(() => {
+  if (pendingAction.value === "import")
+    return current.value
+      ? "Import des étapes en cours…"
+      : "Import de la recette en cours…";
+  if (pendingAction.value === "save")
+    return "Enregistrement de la recette en cours…";
+  return "";
+});
 watch(error, (message) => {
   if (message) notify.error(message);
 });
@@ -77,6 +87,7 @@ window.addEventListener("hashchange", handleInvite);
     /></template>
   </PageTabs>
   <Modal
+    :loading-label="recipeProgress"
     :class="{ 'creation-dialog': dialog === 'Ajouter une recette' }"
     :visible="!!dialog && dialog !== 'Nouveau panier'"
     :header="dialog === 'Recette' ? current?.title : dialog"
