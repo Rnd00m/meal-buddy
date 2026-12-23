@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { database } from "./database.ts";
 import { examples as samples } from "../server/seed.ts";
 import { maxPhotoBytes } from "../shared/photos.ts";
+import { normalizeIngredient } from "../shared/ingredients.ts";
 import { shopping } from "../shared/model.ts";
 
 const examples = samples.map((r) => ({ ...r, image: "" }));
@@ -432,4 +433,36 @@ test("Description facultative, édition par un ancien client et suppression", as
   await user.write("save", { id, recipe: { ...recipe, description: " " } });
   assert.equal((await user.read()).recipes[0].description, "");
   assert.equal((await user.read()).recipes[0].descriptionHtml, undefined);
+});
+
+test("Reprise des ingrédients existants sans perte ni nouvelle révision au second passage", async (t) => {
+  const { db, client, register } = await database();
+  t.after(() => db.close());
+  const user = client(await register("ingredients@example.org", "A"));
+  const ingredients = [
+    { qty: 1, unit: "", name: "sachet de levure traditionnelle" },
+    { qty: 1, unit: "pincée", name: "de sel" },
+    { qty: 2, unit: "cuillères à soupe", name: "Nutella" },
+    { qty: 250, unit: "g", name: "Épinard (frais)" },
+    { qty: 1, unit: "", name: "filet de poulet" },
+    { qty: 2, unit: "", name: "petites poignées de noix" },
+    { qty: 1, unit: "", name: "botte d’asperges" },
+    { qty: null, unit: "", name: "Poivre du moulin" },
+  ];
+  await user.write("save", { recipe: { ...examples[0], ingredients } });
+  const before = await user.sync();
+  const sql = await readFile(
+    "supabase/migrations/20261223213000_normalize_recipe_ingredients.sql",
+    "utf8",
+  );
+  await db.exec(sql);
+  const after = await user.sync(before.revision);
+  assert.equal(after.changes.length, 1);
+  assert.notEqual(after.stamp, before.stamp);
+  assert.deepEqual(
+    after.changes[0].body.ingredients,
+    ingredients.map(normalizeIngredient),
+  );
+  await db.exec(sql);
+  assert.equal((await user.sync(after.revision)).changes.length, 0);
 });

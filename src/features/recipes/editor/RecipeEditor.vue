@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import AutoComplete from "primevue/autocomplete";
-import { ingredientNames } from "@shared/ingredients";
+import IngredientField from "./IngredientField.vue";
+import {
+  ingredientNames,
+  suggestUnits,
+  withoutConnector,
+} from "@shared/ingredients";
 import { searchText } from "@shared/text";
 import InputText from "primevue/inputtext";
 import DescriptionEditor from "./DescriptionEditor.vue";
@@ -23,10 +27,16 @@ const draftVersion = ref(0);
 const processing = ref(false);
 const notify = useNotifications();
 const catalog = computed(() => ingredientNames(state.value.recipes));
-const suggestions = ref<string[]>([]);
+const customUnits = computed(() => [
+  ...new Set(
+    state.value.recipes
+      .flatMap((recipe) => recipe.ingredients.map((i) => i.unit))
+      .filter(Boolean),
+  ),
+]);
 function suggestIngredients(query: string) {
-  const text = searchText(query);
-  suggestions.value = catalog.value
+  const text = searchText(withoutConnector(query.trim()));
+  return catalog.value
     .filter((name) => searchText(name).includes(text))
     .slice(0, 12);
 }
@@ -180,16 +190,18 @@ function save() {
           :use-grouping="false"
           placeholder="Qté"
         />
-        <InputText aria-label="Unité" v-model="i.unit" placeholder="Unité" />
-        <AutoComplete
+        <IngredientField
+          v-model="i.unit"
+          label="Unité"
+          :suggest="(query) => suggestUnits(query, customUnits)"
+        />
+        <IngredientField
           v-model="i.name"
-          aria-label="Ingrédient"
-          :input-props="{ required: true }"
-          :suggestions="suggestions"
-          fluid
-          @complete="suggestIngredients($event.query)"
-          placeholder="Ingrédient"
-        /><PButton
+          label="Ingrédient"
+          required
+          :suggest="suggestIngredients"
+        />
+        <PButton
           variant="text"
           type="button"
           :disabled="draft.ingredients.length === 1"

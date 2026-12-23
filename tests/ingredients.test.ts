@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ingredient } from "../server/ingredient.ts";
-import { ingredientNames } from "../shared/ingredients.ts";
+import { ingredientNames, suggestUnits } from "../shared/ingredients.ts";
 import { shopping, type Card } from "../shared/model.ts";
 
 function menu(...lines: string[]) {
@@ -91,4 +91,37 @@ test("Des produits différents ne sont pas fusionnés par le pluriel ou les acce
   );
   assert.equal(ingredientNames(recipes).length, 3);
   assert.equal(shopping(basket, recipes).length, 3);
+});
+
+test("Les conditionnements et les liaisons initiales ne polluent pas les suggestions", () => {
+  const { basket, recipes } = menu(
+    "1 sachet de Levure",
+    "2 sachets levure",
+    "100 g de la levure",
+  );
+  assert.deepEqual(ingredientNames(recipes), ["levure"]);
+  assert.deepEqual(suggestUnits("SACH"), ["sachet"]);
+  assert.deepEqual(suggestUnits("cuill"), ["c. à soupe", "c. à café"]);
+  assert.deepEqual(suggestUnits("mes", ["Mesure", "mesure"]), ["mesure"]);
+  const key = JSON.stringify(["sachet de levure", "", false]);
+  basket.checked.push(key);
+  const rows = shopping(basket, recipes);
+  assert.deepEqual(
+    rows.map((row) => row.text),
+    ["3 sachets levure", "100 g levure"],
+  );
+  assert.equal(rows[0].key, key);
+});
+
+test("Les unités composées, noms propres et liaisons internes restent lisibles", () => {
+  for (const [raw, unit, name] of [
+    ["1 petite poignée de pignons de pin", "poignée", "pignons de pin"],
+    ["1 botte d’asperges", "botte", "asperges"],
+    ["1 cuillère à soupe bombée de Nutella", "c. à soupe", "Nutella"],
+    ["1 filet d’huile d’olive", "filet", "huile d’olive"],
+    ["1 filet de poulet", "", "filet de poulet"],
+    ["1kg de Pommes de terre", "kg", "pommes de terre"],
+    ["1 tranche de jambon de Bayonne", "tranche", "jambon de Bayonne"],
+  ])
+    assert.deepEqual(ingredient(raw), { qty: 1, unit, name });
 });

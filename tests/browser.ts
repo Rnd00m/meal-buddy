@@ -1040,6 +1040,20 @@ try {
     );
 
     await field("Quantité", "100");
+    for (const label of ["Unité", "Ingrédient"]) {
+      assert.equal(
+        await page
+          .getByLabel(label, { exact: true })
+          .getAttribute("autocapitalize"),
+        "none",
+      );
+    }
+    await field("Unité", "sach");
+    await page.getByRole("option", { name: "sachet", exact: true }).click();
+    assert.equal(
+      await page.getByLabel("Unité", { exact: true }).inputValue(),
+      "sachet",
+    );
     await field("Unité", "g");
     await click("Choisir les tags");
     await page
@@ -1079,10 +1093,10 @@ try {
     const rows = page.locator(".shopping-list li");
     const handles = rows.locator(".drag-handle");
     await dragFirstToLast(handles, "reorder");
-    assert.equal(await rows.first().innerText(), "Sel");
+    assert.equal(await rows.first().innerText(), "sel");
     await navigate("Paniers");
     await navigate("Courses");
-    assert.equal(await rows.first().innerText(), "Sel");
+    assert.equal(await rows.first().innerText(), "sel");
     const restored = orderSaved();
     await handles.first().press("ArrowDown");
     assert((await restored).ok());
@@ -1106,11 +1120,11 @@ try {
     await flour.click();
     await firstWrite;
     assert.equal(await rows.last().innerText(), "100 g farine");
-    const salt = page.getByRole("checkbox", { name: "Sel" });
+    const salt = page.getByRole("checkbox", { name: "sel" });
     assert(await salt.isEnabled());
-    await page.getByText("Sel", { exact: true }).click();
+    await page.getByText("sel", { exact: true }).click();
     await page.getByText("2 / 2 articles cochés").waitFor();
-    assert.equal(await rows.last().innerText(), "Sel");
+    assert.equal(await rows.last().innerText(), "sel");
     await flour.click();
     await page.getByText("1 / 2 articles cochés").waitFor();
     const undone = page.waitForResponse(
@@ -1133,7 +1147,7 @@ try {
         }),
       { times: 1 },
     );
-    await page.getByText("Sel", { exact: true }).click();
+    await page.getByText("sel", { exact: true }).click();
     await page.locator(".p-toast").getByText("Article invalide").waitFor();
     assert(await salt.isChecked());
     await page.getByText("1 / 2 articles cochés").waitFor();
@@ -1177,7 +1191,7 @@ try {
       await offlinePage.goto(page.url(), { waitUntil: "domcontentloaded" });
       const offlineTab = (name: string) =>
         offlinePage.getByRole("tab", { name, exact: true }).click();
-      const offlineSalt = offlinePage.getByRole("checkbox", { name: "Sel" });
+      const offlineSalt = offlinePage.getByRole("checkbox", { name: "sel" });
       await offlinePage.getByText(/Paniers et courses disponibles/).waitFor();
       await offlinePage.getByText("Galettes", { exact: true }).waitFor();
       await offlineTab("Paniers");
@@ -1203,7 +1217,7 @@ try {
       await offlineTab("Courses");
       await offlinePage.getByText("1 / 2 articles cochés").waitFor();
       assert(await offlineSalt.isEnabled());
-      await offlinePage.getByText("Sel", { exact: true }).click();
+      await offlinePage.getByText("sel", { exact: true }).click();
       await offlinePage.getByText("0 / 2 articles cochés").waitFor();
       await offlineTab("Paniers");
       await offlinePage
@@ -1213,7 +1227,7 @@ try {
       await offlineTab("Courses");
       const offlineRows = offlinePage.locator(".shopping-list li");
       await offlineRows.first().locator(".drag-handle").press("ArrowDown");
-      assert.equal(await offlineRows.first().innerText(), "Sel");
+      assert.equal(await offlineRows.first().innerText(), "sel");
       await offlinePage.getByText("150 g farine", { exact: true }).click();
       await offlinePage.getByText(/4 modifications en attente/).waitFor();
       await offlinePage.reload({ waitUntil: "domcontentloaded" });

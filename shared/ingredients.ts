@@ -37,38 +37,177 @@ export function ingredientNames(
   return [...names.values()].sort((a, b) => a.localeCompare(b, "fr"));
 }
 
-const measures = new Map<string, [string, number]>();
-function register(unit: string, factor: number, ...aliases: string[]) {
-  for (const alias of aliases) measures.set(alias, [unit, factor]);
+type Ingredient = { name: string; unit: string; qty: number | null };
+type Measure = { label: string; base: string; factor: number };
+const measures = new Map<string, Measure>();
+const unitKey = (value: string) => searchText(value).replaceAll(".", "");
+
+function register(
+  label: string,
+  aliases: string[] = [],
+  base = label,
+  factor = 1,
+) {
+  for (const alias of [label, ...aliases])
+    measures.set(unitKey(alias), { label, base, factor });
 }
-register("", 1, "", "piece", "pieces", "unite", "unites", "u");
-register("g", 1, "g", "gr", "gramme", "grammes");
-register("g", 1000, "kg", "kilo", "kilos", "kilogramme", "kilogrammes");
-register("ml", 1, "ml", "millilitre", "millilitres");
-register("ml", 10, "cl", "centilitre", "centilitres");
-register("ml", 100, "dl", "decilitre", "decilitres");
-register("ml", 1000, "l", "litre", "litres");
-register(
-  "c. à soupe",
-  1,
-  "cas",
-  "c a s",
-  "c a soupe",
-  "cuillere a soupe",
-  "cuilleres a soupe",
-);
-register(
-  "c. à café",
-  1,
-  "cac",
-  "c a c",
-  "c a cafe",
-  "cuillere a cafe",
-  "cuilleres a cafe",
-);
+register("", ["pièce", "pièces", "unité", "unités", "u"]);
+register("g", ["gr", "gramme", "grammes"]);
+register("kg", ["kilo", "kilos", "kilogramme", "kilogrammes"], "g", 1000);
+register("ml", ["millilitre", "millilitres"]);
+register("cl", ["centilitre", "centilitres"], "ml", 10);
+register("dl", ["décilitre", "décilitres"], "ml", 100);
+register("l", ["litre", "litres"], "ml", 1000);
+for (const type of ["soupe", "café"]) {
+  register("c. à " + type, [
+    "ca" + type[0],
+    "c a " + type[0],
+    ...["cuillère", "cuillères", "cuiller", "cuillers", "cuill", "c"].map(
+      (word) => word + " à " + type,
+    ),
+  ]);
+}
+register("gousse", ["gousses", "gou."]);
+register("bouquet", ["bouquets", "bou."]);
+register("morceau", ["morceaux"]);
+for (const label of [
+  "sachet",
+  "pincée",
+  "poignée",
+  "botte",
+  "tranche",
+  "feuille",
+  "dose",
+  "goutte",
+  "tête",
+  "bûche",
+  "boule",
+  "verre",
+  "tasse",
+  "pot",
+  "boîte",
+  "paquet",
+  "barquette",
+  "branche",
+  "brin",
+  "plaque",
+  "tablette",
+  "bouteille",
+  "rouleau",
+  "cube",
+  "rondelle",
+  "filet",
+  "brique",
+  "flacon",
+  "bâton",
+  "portion",
+  "barre",
+  "bol",
+  "louche",
+  "pointe",
+])
+  register(label, [label + "s"]);
+
+export function suggestUnits(query: string, custom: string[] = []) {
+  const key = unitKey(query);
+  const result = new Set<string>();
+  for (const [alias, { label }] of measures)
+    if (label && alias.startsWith(key)) result.add(label);
+  for (const unit of custom)
+    if (unitKey(unit).startsWith(key) && !measures.has(unitKey(unit)))
+      result.add(clean(unit));
+  return [...result];
+}
+
+const connector =
+  /^(?:de\s+(?:la\s+|l['’]\s*)?|des\s+|du\s+|d['’]\s*|l['’]\s*)/i;
+export function withoutConnector(name: string) {
+  return name.replace(connector, "") || name;
+}
+
+function splitMeasure(name: string, qty: number | null) {
+  const words = name.split(" ");
+  const start = /^(?:petite?s?|grosses?|grandes?)$/i.test(words[0]) ? 1 : 0;
+  for (let n = Math.min(words.length - 1, start + 3); n > start; n--) {
+    const measure = measures.get(unitKey(words.slice(start, n).join(" ")));
+    if (!measure) continue;
+    const rest = words
+      .slice(n)
+      .join(" ")
+      .replace(/^(?:rases?|bombées?) +/i, "");
+    if (qty === null && !connector.test(rest)) continue;
+    // A filet can be a cut of meat rather than a drizzle.
+    if (
+      measure.label === "filet" &&
+      !/^(?:huile|vinaigre|citron|jus|eau|crème)\b/i.test(
+        withoutConnector(rest),
+      )
+    )
+      continue;
+    return { unit: measure.label, name: rest };
+  }
+  return { unit: "", name };
+}
+
+function ingredientCase(name: string) {
+  if (
+    /^(?:Nutella|Maïzena|Tabasco|Philadelphia|Kiri|Coca-Cola|Ricard|Chimay|La Vache qui rit)(?!\p{L})|^\p{Lu}{2,}(?!\p{L})/u.test(
+      name,
+    )
+  )
+    return name;
+  return name.replace(/^\p{Lu}/u, (first) => first.toLowerCase());
+}
+
+export function normalizeIngredient(input: Ingredient): Ingredient {
+  const qty = input.qty;
+  let unit = measures.get(unitKey(input.unit))?.label ?? clean(input.unit);
+  let name = input.name.trim().replace(/\s+/g, " ");
+  if (!unit) ({ unit, name } = splitMeasure(name, qty));
+  return { qty, unit, name: ingredientCase(withoutConnector(name)) };
+}
+
+export function displayUnit(unit: string, qty: number | null) {
+  if (qty === null || qty < 2) return unit;
+  const plural = unit + (unit === "morceau" ? "x" : "s");
+  return measures.get(unitKey(plural))?.label === unit ? plural : unit;
+}
 
 export function shoppingMeasure(unit: string, qty: number | null) {
-  const measure = measures.get(searchText(unit).replaceAll(".", ""));
+  const measure = measures.get(unitKey(unit));
   if (!measure || qty === null) return { unit: clean(unit), qty };
-  return { unit: measure[0], qty: qty * measure[1] };
+  return { unit: measure.base, qty: qty * measure.factor };
+}
+
+export function shoppingKey(name: string, unit: string, qty: number | null) {
+  return JSON.stringify([ingredientKey(name), unit, qty === null]);
+}
+
+// Keep checked and manually sorted rows addressable across ingredient migrations.
+export function savedShoppingKeys(keys: string[]) {
+  const saved = new Map<string, string>();
+  for (const key of keys) {
+    let row: unknown;
+    try {
+      row = JSON.parse(key);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(row)) continue;
+    const [name, unit, unmeasured] = row;
+    if (
+      typeof name !== "string" ||
+      typeof unit !== "string" ||
+      typeof unmeasured !== "boolean"
+    )
+      continue;
+    const i = normalizeIngredient({ name, unit, qty: unmeasured ? null : 1 });
+    const canonical = shoppingKey(
+      i.name,
+      shoppingMeasure(i.unit, i.qty).unit,
+      i.qty,
+    );
+    if (!saved.has(canonical)) saved.set(canonical, key);
+  }
+  return saved;
 }

@@ -60,7 +60,7 @@ test("Jow : données de page sans JSON-LD et quantités par personne", () => {
       "</script>",
   );
   assert.equal(r.minutes, 25);
-  assert.deepEqual(r.ingredients, [{ name: "Farine", qty: 200, unit: "g" }]);
+  assert.deepEqual(r.ingredients, [{ name: "farine", qty: 200, unit: "g" }]);
   assert.deepEqual(splitSteps(r.steps), ["Pétrir.\nConseil.", "Cuire."]);
 });
 

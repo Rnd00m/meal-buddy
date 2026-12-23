@@ -1,3 +1,4 @@
+import { normalizeIngredient } from "@shared/ingredients";
 import { ref, shallowRef, computed } from "vue";
 import { projectBaskets, type BasketEdit } from "@/services/basketEdits";
 import type { State } from "@shared/model";
@@ -14,8 +15,16 @@ export const empty = (): State => ({
 });
 export const snapshot = shallowRef<State>(empty());
 export const pendingEdits = shallowRef<BasketEdit[]>([]);
+// Offline snapshots can predate the ingredient migration.
+const recipes = computed(() =>
+  snapshot.value.recipes.map((recipe) => ({
+    ...recipe,
+    ingredients: recipe.ingredients.map(normalizeIngredient),
+  })),
+);
 export const state = computed<State>(() => ({
   ...snapshot.value,
+  recipes: recipes.value,
   baskets: projectBaskets(snapshot.value.baskets, pendingEdits.value),
 }));
 export const tab = ref("Recettes"),

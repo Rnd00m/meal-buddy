@@ -4,6 +4,7 @@ import { ref } from "vue";
 import { Pencil, Trash2 } from "@lucide/vue";
 import { useDeleteConfirmation } from "@/composables/useDeleteConfirmation";
 import { splitSteps } from "@shared/steps";
+import { displayUnit } from "@shared/ingredients";
 import { amount, scale, type Card } from "@shared/model";
 import { cleanDescription } from "./description";
 import RecipeGallery from "./RecipeGallery.vue";
@@ -68,7 +69,7 @@ function confirmRecipeDeletion(recipe: Card) {
     </p>
     <h3>Ingrédients</h3>
     <div v-for="(i, n) in scale(recipe, count)" :key="n">
-      <b>{{ amount(i.qty) }} {{ i.unit }}</b> {{ i.name }}
+      <b>{{ amount(i.qty) }} {{ displayUnit(i.unit, i.qty) }}</b> {{ i.name }}
     </div>
     <h3 v-if="recipe.steps">Préparation</h3>
     <ol v-if="recipe.steps" class="preparation">

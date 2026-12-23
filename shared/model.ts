@@ -1,4 +1,10 @@
-import { ingredientKey, shoppingMeasure } from "./ingredients.ts";
+import {
+  displayUnit,
+  savedShoppingKeys,
+  shoppingKey,
+  normalizeIngredient,
+  shoppingMeasure,
+} from "./ingredients.ts";
 import { z } from "zod";
 export const label = z.string().trim().min(1).max(200);
 export const portions = z.int().min(1).max(999);
@@ -23,11 +29,13 @@ export const recipe = z.object({
     .optional(),
   ingredients: z
     .array(
-      z.object({
-        name: label,
-        qty: z.number().positive().max(1e7).nullable(),
-        unit: z.string().trim().max(40),
-      }),
+      z
+        .object({
+          name: label,
+          qty: z.number().positive().max(1e7).nullable(),
+          unit: z.string().trim().max(40),
+        })
+        .transform(normalizeIngredient),
     )
     .min(1)
     .max(200),
@@ -87,31 +95,20 @@ export function shopping(b: Basket, recipes: Card[]) {
     string,
     Recipe["ingredients"][number] & { key: string }
   >();
-  // Keep the stored identifiers of rows checked or moved before normalization.
-  const saved = new Set([...b.checked, ...(b.shoppingOrder ?? [])]);
+  const saved = savedShoppingKeys([...b.checked, ...(b.shoppingOrder ?? [])]);
   for (const m of b.meals) {
     const r = recipes.find((x) => x.id === m.recipeId);
     if (!r) continue;
     for (const i of scale(r, m.count)) {
       const { unit, qty } = shoppingMeasure(i.unit, i.qty);
-      const key = JSON.stringify([ingredientKey(i.name), unit, qty === null]);
+      const key = shoppingKey(i.name, unit, qty);
       const prev = items.get(key);
       if (!prev) {
-        const originalUnit = i.unit.toLowerCase();
-        const oldUnit =
-          qty !== null && ["kg", "cl", "l"].includes(originalUnit)
-            ? unit
-            : originalUnit;
-        const oldKey = JSON.stringify([
-          i.name.toLowerCase(),
-          oldUnit,
-          qty === null,
-        ]);
         items.set(key, {
           name: i.name,
           unit,
           qty,
-          key: saved.has(oldKey) ? oldKey : key,
+          key: saved.get(key) ?? key,
         });
       } else if (prev.qty !== null && qty !== null) {
         prev.qty += qty;
@@ -125,6 +122,8 @@ export function shopping(b: Basket, recipes: Card[]) {
   }
   return [...items.values()].map((i) => ({
     key: i.key,
-    text: [amount(i.qty), i.unit, i.name].filter(Boolean).join(" "),
+    text: [amount(i.qty), displayUnit(i.unit, i.qty), i.name]
+      .filter(Boolean)
+      .join(" "),
   }));
 }

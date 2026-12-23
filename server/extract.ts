@@ -1,3 +1,4 @@
+import { normalizeIngredient } from "../shared/ingredients.ts";
 import { load, type CheerioAPI } from "cheerio/slim";
 import type { Recipe } from "../shared/model.ts";
 import { searchText } from "../shared/text.ts";
@@ -162,13 +163,13 @@ function jowIngredients(recipe: Entry, servings: number) {
     .map((item) => {
       const unit = string(object(item.unit).name).toLowerCase();
       const qty = Number(item.quantityPerCover) * servings;
-      return {
+      return normalizeIngredient({
         name: string(item.name),
         qty: qty
           ? Number((unit === "kilogramme" ? qty * 1000 : qty).toFixed(6))
           : null,
-        unit: unit === "kilogramme" ? "g" : unit === "pièce" ? "" : unit,
-      };
+        unit: unit === "kilogramme" ? "g" : unit,
+      });
     });
 }
 
