@@ -1,6 +1,31 @@
-import type { Browser } from "playwright";
+import type { Browser, Page } from "playwright";
 import sharp from "sharp";
 import assert from "node:assert/strict";
+
+export async function checkGestureArea(page: Page) {
+  // A scrolling element must remain visible behind the gesture area.
+  await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.id = "edge-probe";
+    probe.style.cssText =
+      "position:absolute;left:2px;width:8px;height:8px;background:#d85020;top:" +
+      (scrollY + innerHeight - 8) +
+      "px";
+    document.body.append(probe);
+  });
+  const pixel = await sharp(await page.screenshot())
+    .extract({
+      left: 5,
+      top: page.viewportSize()!.height - 2,
+      width: 1,
+      height: 1,
+    })
+    .removeAlpha()
+    .raw()
+    .toBuffer();
+  assert.deepEqual([...pixel], [216, 80, 32]);
+  await page.locator("#edge-probe").evaluate((el) => el.remove());
+}
 
 export async function testSystemBars(browser: Browser, origin: string) {
   const page = await browser.newPage({ viewport: { width: 360, height: 720 } });
@@ -75,8 +100,16 @@ export async function testSystemBars(browser: Browser, origin: string) {
     };
     await insets(0, 24);
     await color("rgb(255, 255, 255)");
+    assert.equal(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).backgroundColor,
+      ),
+      "rgb(250, 249, 245)",
+      "The white status bar must not recolor the gesture area",
+    );
     await page.evaluate(() => window.scrollTo(0, 350));
     await color("rgb(250, 249, 245)");
+    await checkGestureArea(page);
     await page.evaluate(() => window.scrollTo(0, 0));
     await color("rgb(255, 255, 255)");
     await insets(40, 0);
@@ -117,33 +150,9 @@ export async function testSystemBars(browser: Browser, origin: string) {
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await insets(40, 24);
     await color("transparent");
-    assert.deepEqual(
-      await page.evaluate(() =>
-        ["::before", "::after"].map(
-          (pseudo) => getComputedStyle(document.body, pseudo).content,
-        ),
-      ),
-      ["none", "none"],
-    );
     await page.evaluate(() => window.scrollTo(0, 350));
     assert.equal((await page.locator(".tools").boundingBox())!.y, 40);
-    // A scrolling element must remain visible behind the gesture area.
-    await page.evaluate(() => {
-      const probe = document.createElement("div");
-      probe.id = "edge-probe";
-      probe.style.cssText =
-        "position:absolute;left:2px;width:8px;height:8px;background:#d85020;top:" +
-        (scrollY + innerHeight - 8) +
-        "px";
-      document.body.append(probe);
-    });
-    const pixel = await sharp(await page.screenshot())
-      .extract({ left: 5, top: 718, width: 1, height: 1 })
-      .removeAlpha()
-      .raw()
-      .toBuffer();
-    assert.deepEqual([...pixel], [216, 80, 32]);
-    await page.locator("#edge-probe").evaluate((el) => el.remove());
+    await checkGestureArea(page);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByRole("button", { name: "Connexion", exact: true }).click();
     const dialog = await page.getByRole("dialog").boundingBox();

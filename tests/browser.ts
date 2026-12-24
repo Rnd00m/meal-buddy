@@ -1,4 +1,4 @@
-import { testSystemBars } from "./systemBars.browser.ts";
+import { checkGestureArea, testSystemBars } from "./systemBars.browser.ts";
 import { testScreenWake } from "./screenWake.browser.ts";
 import { chromium, type Locator } from "playwright";
 import { compressPhoto } from "../server/photo.ts";
@@ -344,18 +344,7 @@ try {
     });
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     assert.equal((await page.locator(".tools").boundingBox())!.y, 47);
-    assert.deepEqual(
-      await page.evaluate(() =>
-        ["::before", "::after"].map((pseudo) => {
-          const style = getComputedStyle(document.body, pseudo);
-          return [style.height, style.backgroundColor];
-        }),
-      ),
-      [
-        ["47px", "rgb(255, 255, 255)"],
-        ["34px", "rgb(250, 249, 245)"],
-      ],
-    );
+    await checkGestureArea(page);
     await session.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
     await page.evaluate(() => window.scrollTo(0, 0));
     await session.detach();

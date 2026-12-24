@@ -39,27 +39,6 @@ body {
   padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom)
     env(safe-area-inset-left, 0px);
 }
-/* Keep the gesture area clear even before Vue mounts in an installed app. */
-@media (display-mode: browser) {
-  :root:not(.standalone) body::before,
-  :root:not(.standalone) body::after {
-    content: "";
-    position: fixed;
-    inset-inline: 0;
-    z-index: 3;
-    pointer-events: none;
-  }
-  :root:not(.standalone) body::before {
-    top: 0;
-    height: var(--safe-top);
-    background: var(--header-background);
-  }
-  :root:not(.standalone) body::after {
-    bottom: 0;
-    height: var(--safe-bottom);
-    background: var(--page-background);
-  }
-}
 /* iOS uses white status icons in overlay mode. Keep the content visible. */
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) {

@@ -50,8 +50,10 @@ export function useSystemBars(
       // Android can reserve the navigation bar independently of the status bar.
       // With only one theme color available, match both edges to the page.
       root.classList.toggle("shared-bar-color", !coversBottom);
+      // When Android exposes the gesture area, leave the canvas behind it
+      // to the page, even if the status bar still needs a theme color.
+      if (coversBottom) root.style.removeProperty("background-color");
       if (coversTop && coversBottom) {
-        root.style.removeProperty("background-color");
         if (meta.content !== "transparent") meta.content = "transparent";
         return;
       }
@@ -62,8 +64,7 @@ export function useSystemBars(
         schedule,
       );
       if (meta.content !== color) meta.content = color;
-      // Some mobile surfaces sample the document canvas rather than theme-color.
-      if (root.style.backgroundColor !== color)
+      if (!coversBottom && root.style.backgroundColor !== color)
         root.style.backgroundColor = color;
     };
     const animationStarted = (event: Event) => {
