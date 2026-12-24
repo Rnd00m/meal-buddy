@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { browserBackend } from "./browserBackend.ts";
 
 import assert from "node:assert/strict";
-const { savedBasket, stop, remoteFavorite, releaseUpdate } =
+const { savedBasket, stop, remoteFavorite, releaseUpdate, confirmAddress } =
   await browserBackend();
 try {
   const browser = await chromium.launch();
@@ -365,18 +365,17 @@ try {
           .count(),
         0,
       );
-      for (const [action, dialog] of [
-        ["Créer un compte", "Inscription"],
-        ["Se connecter", "Connexion"],
-      ]) {
-        await page
-          .getByRole("main")
-          .getByRole("button", { name: action, exact: true })
-          .click();
-        await page.getByRole("dialog", { name: dialog }).waitFor();
-        await page.keyboard.press("Escape");
-        await page.getByRole("dialog").waitFor({ state: "hidden" });
-      }
+      assert.equal(
+        await page.getByRole("button", { name: "Créer un compte" }).count(),
+        0,
+      );
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: "Se connecter", exact: true })
+        .click();
+      await page.getByRole("dialog", { name: "Connexion" }).waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
     }
     await navigate("Recettes");
     await page.setViewportSize({ width: 1120, height: 900 });
@@ -402,7 +401,40 @@ try {
     await failure.getByRole("button").click();
     await failure.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "Installer Meal Buddy" }).waitFor();
-    await click("Créer un compte");
+    assert.equal(
+      await page.getByRole("button", { name: "Créer un compte" }).count(),
+      0,
+    );
+    await field("Adresse e-mail", "admin@example.org");
+    await field("Mot de passe", "admin-test");
+    await click("Se connecter");
+    await click("Chef");
+    await page.setViewportSize({ width: 320, height: 680 });
+    await click("Créer un lien d’inscription");
+    const qr = page.getByRole("img", { name: "QR code d’inscription" });
+    await qr.waitFor();
+    assert(
+      await qr
+        .locator("canvas")
+        .evaluate((el: HTMLCanvasElement) => el.toDataURL().length > 1000),
+    );
+    const signupUrl = await page
+      .getByLabel("Lien d’inscription", { exact: true })
+      .inputValue();
+    assert.match(signupUrl, /#inscription\/[a-f0-9-]{36}$/);
+    const download = page.waitForEvent("download");
+    await click("Télécharger le QR code");
+    assert.equal(
+      (await download).suggestedFilename(),
+      "invitation-meal-buddy.png",
+    );
+    await click("Se déconnecter");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await page.setViewportSize({ width: 1120, height: 900 });
+    await page.goto(signupUrl, { waitUntil: "domcontentloaded" });
+    await page.getByRole("dialog", { name: "Inscription" }).waitFor();
+    assert.equal(new URL(page.url()).hash, "");
+
     await field("Pseudo", "Chef_Anne42");
     await field("Adresse e-mail", "anne@example.org");
     const submitRegistration = page.getByRole("button", {
@@ -425,6 +457,16 @@ try {
     assert(await submitRegistration.isDisabled());
     await field("Mot de passe", "Épices et cacao 7!");
     await click("Créer mon compte");
+    await page.getByRole("dialog", { name: "Connexion" }).waitFor();
+    await field("Mot de passe", "Épices et cacao 7!");
+    await click("Se connecter");
+    await page
+      .getByText("Confirmez votre adresse e-mail avant de vous connecter.", {
+        exact: true,
+      })
+      .waitFor();
+    await confirmAddress();
+    await click("Se connecter");
     await page.getByText("Votre carnet est vide").waitFor();
     await page.getByRole("button", { name: "Chef_Anne42" }).waitFor();
     await click("Ajouter une recette");
@@ -1406,6 +1448,13 @@ try {
     await page.setViewportSize({ width: 375, height: 720 });
     assert(await page.evaluate(() => document.body.scrollWidth <= 375));
     await click("Chef_Anne42");
+    await page.getByRole("button", { name: "Se déconnecter" }).waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Créer un lien d’inscription" })
+        .count(),
+      0,
+    );
     await click("Se déconnecter");
     await page.getByRole("button", { name: "Connexion" }).waitFor();
     assert.equal(

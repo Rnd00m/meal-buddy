@@ -16,6 +16,10 @@ import {
   dialog,
   open,
 } from "@/stores/cookbook";
+import {
+  signupToken,
+  takeSignupLink,
+} from "@/features/account/signupInvitation";
 import { initialize } from "@/stores/session";
 import RecipeList from "@/features/recipes/RecipeList.vue";
 import RecipePage from "@/features/recipes/RecipePage.vue";
@@ -49,7 +53,21 @@ const readLocation = useRecipePage();
 function account() {
   open(state.value.email ? "Ma famille" : "Connexion");
 }
+watch(dialog, (next) => {
+  if (next !== "Inscription") signupToken.value = "";
+});
 function handleInvite() {
+  const token = takeSignupLink();
+  if (token !== undefined) {
+    if (!token) return notify.error("Lien d’inscription invalide.");
+    if (state.value.email)
+      return notify.warn(
+        "Déconnectez-vous puis rouvrez le lien pour créer un autre compte.",
+      );
+    signupToken.value = token;
+    open("Inscription");
+    return;
+  }
   if (/^#[a-f0-9-]{36}$/.test(location.hash)) account();
 }
 initialize().then(() => {

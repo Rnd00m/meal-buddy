@@ -106,15 +106,15 @@ function date(d: string) {
       <ShoppingBasket v-if="page === 'Paniers'" />
       <ShoppingCart v-else />
       <p>
-        Créez un compte ou connectez-vous pour
+        Connectez-vous pour
         {{
           page === "Paniers"
             ? "planifier vos repas."
             : "retrouver vos listes de courses."
         }}
       </p>
-      <PButton @click="open('Inscription')">Créer un compte</PButton>
-      <PButton variant="text" @click="open('Connexion')">Se connecter</PButton>
+      <PButton @click="open('Connexion')">Se connecter</PButton>
+      <small>L’inscription se fait uniquement sur invitation.</small>
     </div>
     <div v-else-if="!basket" class="empty">
       <ShoppingBasket />

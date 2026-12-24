@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { signupToken } from "./signupInvitation";
+import SignupInvitations from "./SignupInvitations.vue";
+import { offline } from "@/pwa/pwa";
 import ScreenWakeSetting from "@/pwa/ScreenWakeSetting.vue";
 import InstallApp from "@/pwa/InstallApp.vue";
 import { useNotifications } from "@/composables/useNotifications";
@@ -19,7 +22,9 @@ const notify = useNotifications();
 const code = ref(
   /^#[a-f0-9-]{36}$/.test(location.hash) ? location.hash.slice(1) : "",
 );
-const registering = computed(() => dialog.value === "Inscription");
+const registering = computed(
+  () => dialog.value === "Inscription" && !!signupToken.value,
+);
 const masked = ref(true);
 const checks = computed(() => passwordChecks(password.value));
 const valid = computed(
@@ -32,8 +37,13 @@ watch(registering, () => {
 function login() {
   if (!valid.value) return;
   send(
-    dialog.value === "Connexion" ? "login" : "register",
-    { email: email.value, password: password.value, name: name.value },
+    registering.value ? "register" : "login",
+    {
+      email: email.value,
+      password: password.value,
+      name: name.value,
+      signupInvitation: signupToken.value,
+    },
     (result: { confirmEmail?: boolean }) => {
       if (result.confirmEmail) {
         notify.warn(
@@ -59,11 +69,17 @@ function reset() {
 </script>
 <template>
   <form v-if="!state.email" @submit.prevent="login">
-    <p v-if="code">Utilisez l’adresse invitée pour rejoindre la famille.</p>
+    <p v-if="registering">
+      Créez votre compte avec cette invitation à usage unique. Vous devrez
+      confirmer votre adresse e-mail.
+    </p>
+    <p v-else-if="code">
+      Utilisez l’adresse invitée pour rejoindre la famille.
+    </p>
     <p v-else>
       Connectez-vous pour enregistrer vos recettes et préparer vos paniers.
     </p>
-    <label v-if="dialog !== 'Connexion'"
+    <label v-if="registering"
       >Pseudo<InputText required v-model="name" autocomplete="nickname"
     /></label>
     <label
@@ -114,28 +130,29 @@ function reset() {
       </ul>
     </div>
     <PButton type="submit" :disabled="!valid">{{
-      dialog === "Connexion" ? "Se connecter" : "Créer mon compte"
+      registering ? "Créer mon compte" : "Se connecter"
     }}</PButton>
     <PButton
+      v-if="registering"
       variant="text"
       type="button"
-      @click="open(dialog === 'Connexion' ? 'Inscription' : 'Connexion')"
+      @click="open('Connexion')"
+      >Déjà inscrit ? Se connecter</PButton
     >
-      {{
-        dialog === "Connexion"
-          ? "Créer un compte"
-          : "Déjà inscrit ? Se connecter"
-      }}
-    </PButton>
+    <small v-else
+      >Inscription sur invitation uniquement. Ouvrez votre lien ou scannez votre
+      QR code pour créer un compte.</small
+    >
   </form>
   <div v-else class="stack">
     <p>{{ state.name }} · {{ state.email }}</p>
+    <SignupInvitations v-if="state.canInvite && !offline" />
     <template v-if="state.family">
       <h3>{{ state.family }}</h3>
       <div v-for="member in state.members" :key="member">{{ member }}</div>
       <form @submit.prevent="invite">
         <label
-          >Inviter un membre<InputText
+          >Inviter un membre déjà inscrit<InputText
             v-model="email"
             type="email"
             placeholder="Adresse e-mail"

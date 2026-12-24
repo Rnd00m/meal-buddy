@@ -504,3 +504,111 @@ test("Les durées sont validées et préservées lors des modifications par un a
     );
   }
 });
+
+test("Les inscriptions nécessitent une invitation unique émise par un compte confirmé et autorisé", async (t) => {
+  const { db, client, admin, rpc, register } = await database();
+  t.after(() => db.close());
+  const issue = (id: string) => rpc(id, "meal_issue_signup", {});
+  assert.equal((await client(admin).read()).canInvite, true);
+  await assert.rejects(
+    db.query(
+      "insert into auth.users values(gen_random_uuid(),'x@example.org','{}',null)",
+    ),
+    /Invitation requise/,
+  );
+  const token = await issue(admin);
+  const guest = await register("guest@example.org", "Invité", token);
+  await assert.rejects(
+    register("other@example.org", "B", token),
+    /Invitation invalide/,
+  );
+  const profile = await client(guest).read();
+  assert.equal(profile.owner, true);
+  assert.equal(profile.canInvite, false);
+  await assert.rejects(issue(guest), /Accès refusé/);
+  await assert.rejects(
+    db.exec(
+      "begin; set local role anon; select public.meal_issue_signup(); commit;",
+    ),
+    /permission denied/,
+  );
+  await db.exec("rollback");
+  const expired = await issue(admin);
+  await db.exec(
+    "update meal_buddy.signup_invitations set expires_at=now()-interval '1 minute'",
+  );
+  await assert.rejects(
+    register("late@example.org", "B", expired),
+    /Invitation invalide/,
+  );
+  const family = client(guest);
+  await family.write("family", { title: "Cuisine" });
+  const { code } = await family.write("invite", {
+    email: "family@example.org",
+  });
+  await assert.rejects(
+    register("family@example.org", "B", code),
+    /Invitation invalide/,
+  );
+  const row = await db.query(
+    "select raw_user_meta_data from auth.users where id=$1",
+    [guest],
+  );
+  assert.deepEqual(row.rows, [{ raw_user_meta_data: { name: "Invité" } }]);
+  await db.query("update auth.users set email_confirmed_at=null where id=$1", [
+    admin,
+  ]);
+  await assert.rejects(issue(admin), /Accès refusé/);
+});
+
+test("Aucune permission par défaut, attribution individuelle et révocation en temps réel", async (t) => {
+  const { db, client, admin, rpc, register, setInvites } = await database({
+    grantInvites: false,
+  });
+  t.after(() => db.close());
+  const issue = (id: string) => rpc(id, "meal_issue_signup", {});
+  const initial = await client(admin).sync();
+  assert.equal(initial.canInvite, false);
+  await assert.rejects(issue(admin), /Accès refusé/);
+  assert.equal((await setInvites("ADMIN@example.org", true)).rows.length, 1);
+  assert.equal((await setInvites("admin@example.org", true)).rows.length, 0);
+  const granted = await client(admin).sync();
+  assert.equal(granted.canInvite, true);
+  assert.notEqual(granted.stamp, initial.stamp);
+  const guest = await register(
+    "guest@example.org",
+    "Invité",
+    await issue(admin),
+  );
+  await db.query(
+    "insert into meal_buddy.user_permissions select profile_no,'another_permission' from meal_buddy.profiles where id=$1",
+    [guest],
+  );
+  await assert.rejects(issue(guest), /Accès refusé/);
+  await assert.rejects(
+    db.transaction(async (tx) => {
+      await tx.exec("set local role authenticated");
+      await tx.exec(
+        "insert into meal_buddy.user_permissions values (1,'invite_users')",
+      );
+    }),
+    /permission denied/,
+  );
+  await setInvites("guest@example.org", true);
+  assert.notEqual(await issue(admin), await issue(guest));
+  const before = await client(guest).sync();
+  await setInvites("guest@example.org", false);
+  const after = await client(guest).sync();
+  assert.notEqual(after.stamp, before.stamp);
+  assert.equal(after.canInvite, false);
+  await assert.rejects(issue(guest), /Accès refusé/);
+  assert.equal((await client(admin).sync()).canInvite, true);
+  assert.equal(
+    (
+      await db.query(
+        "select permission from meal_buddy.user_permissions where permission='another_permission'",
+      )
+    ).rows.length,
+    1,
+  );
+});

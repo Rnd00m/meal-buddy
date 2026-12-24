@@ -221,6 +221,9 @@ importers:
       primevue:
         specifier: ^5.0.6
         version: 5.0.6(vue@3.5.48(typescript@6.0.3))
+      qrcode.vue:
+        specifier: 3.11.1
+        version: 3.11.1(vue@3.5.48(typescript@6.0.3))
       quill:
         specifier: 2.0.3
         version: 2.0.3
@@ -2658,6 +2661,11 @@ packages:
   proxy-addr@2.0.8:
     resolution: {integrity: sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==}
     engines: {node: '>= 0.10'}
+
+  qrcode.vue@3.11.1:
+    resolution: {integrity: sha512-AFxuCbIeInStY7oZ8MutirgaJ9nvQMb5uM32ckoZKIeZEoW/wiHEdIzCligQZ49DTAk/mXS5CPa6D/n8iZP8rQ==}
+    peerDependencies:
+      vue: ^3.0.0
 
   qs@6.17.2:
     resolution: {integrity: sha512-bvpC1/FAyCs9N4zOou5SfKHfyzEnDadNuspMmBKFU7enxU6Mx2DMtDhXavBs2G3SC1SpyDhJkOk5InIIMMEksw==}
@@ -5517,6 +5525,10 @@ snapshots:
     dependencies:
       forwarded: 0.2.0
       ipaddr.js: 1.9.1
+
+  qrcode.vue@3.11.1(vue@3.5.48(typescript@6.0.3)):
+    dependencies:
+      vue: 3.5.48(typescript@6.0.3)
 
   qs@6.17.2:
     dependencies:

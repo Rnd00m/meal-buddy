@@ -4,13 +4,13 @@ import { randomUUID } from "node:crypto";
 import type { State } from "../shared/model.ts";
 
 // Model Supabase's auth.uid() and Storage metadata in a disposable Postgres.
-export async function database() {
+export async function database({ grantInvites = true } = {}) {
   const db = new PGlite();
   await db.exec(`
  create role anon;
  create role authenticated;
  create schema auth;
- create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb);
+ create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb,email_confirmed_at timestamptz);
  create function auth.uid() returns uuid language sql stable as $$
  select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  create schema storage;
@@ -21,16 +21,31 @@ export async function database() {
  grant select,insert,delete on storage.objects to authenticated;
  create publication supabase_realtime;
  `);
+  const admin = randomUUID();
   for (const f of (await readdir("supabase/migrations"))
     .filter((f) => f.endsWith(".sql"))
-    .sort())
+    .sort()) {
+    if (f.endsWith("_invitation_only_signup.sql"))
+      await db.query(
+        "insert into auth.users values ($1,'admin@example.org','{}',now())",
+        [admin],
+      );
     await db.exec(await readFile("supabase/migrations/" + f, "utf8"));
-  async function register(email: string, name: string) {
+  }
+  async function setInvites(email: string, grant: boolean) {
+    const file = grant ? "grant_invite_users" : "revoke_invite_users";
+    const sql = await readFile("supabase/queries/" + file + ".sql", "utf8");
+    return db.query(sql.replace("'account@example.com'", "$1"), [email]);
+  }
+  if (grantInvites) await setInvites("admin@example.org", true);
+  async function register(email: string, name: string, token?: string) {
     const id = randomUUID();
-    await db.query("insert into auth.users values ($1,$2,$3)", [
+    const signup_invitation =
+      token ?? (await rpc(admin, "meal_issue_signup", {}));
+    await db.query("insert into auth.users values ($1,$2,$3,now())", [
       id,
       email,
-      JSON.stringify({ name }),
+      JSON.stringify({ name, signup_invitation }),
     ]);
     return id;
   }
@@ -40,6 +55,12 @@ export async function database() {
       await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
         uid,
       ]);
+      if (fn === "meal_issue_signup") {
+        const result = await tx.query<{ token: string }>(
+          "select public.meal_issue_signup() as token",
+        );
+        return result.rows[0].token;
+      }
       const result =
         fn === "meal_sync"
           ? await tx.query<{ value: any }>(
@@ -71,5 +92,5 @@ export async function database() {
     }
     return { read, write, sync };
   }
-  return { db, client, register, rpc };
+  return { db, client, register, rpc, admin, setInvites };
 }

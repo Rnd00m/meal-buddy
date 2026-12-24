@@ -174,7 +174,12 @@ async function restoreSession() {
     scheduleRetry();
   }
 }
-export type Credentials = { email?: string; name?: string; password?: string };
+export type Credentials = {
+  signupInvitation?: string;
+  email?: string;
+  name?: string;
+  password?: string;
+};
 export async function authenticate(action: string, body: Credentials) {
   const auth = client().auth;
   authChange = true;
@@ -192,12 +197,29 @@ export async function authenticate(action: string, body: Credentials) {
     }
     const credentials = { email: body.email!.trim(), password: body.password! };
     const registration = action === "register";
+    if (registration && !body.signupInvitation)
+      throw new Error("Invitation requise pour créer un compte.");
     const { data, error } = registration
       ? await auth.signUp({
           ...credentials,
-          options: { data: { name: body.name!.trim() } },
+          options: {
+            emailRedirectTo: location.origin + "/",
+            data: {
+              name: body.name!.trim(),
+              signup_invitation: body.signupInvitation,
+            },
+          },
         })
       : await auth.signInWithPassword(credentials);
+    if (
+      registration &&
+      error &&
+      (error.code === "unexpected_failure" ||
+        error.message.includes("Database error saving new user"))
+    )
+      throw new Error(
+        "Inscription impossible. L’invitation peut être expirée ou déjà utilisée.",
+      );
     if (error)
       throw new Error(
         registration

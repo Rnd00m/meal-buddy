@@ -88,9 +88,32 @@ pnpm dlx supabase@3.7.0 db push --remote
 
 For an existing deployment, apply all pending migrations in order before deploying the new client. The [recipe durations migration](./supabase/migrations/20261223215335_recipe_durations.sql) stores preparation and cooking minutes separately. Cards show their sum. Recipes with only a published total keep that duration until the breakdown is entered. The [recipe tags migration](./supabase/migrations/20261220000600_recipe_tags.sql) adds shared tags to the existing incremental sync stream. Apply the [preview tags migration](./supabase/migrations/20261220000700_preview_tags.sql) next to enable changes from the recipe preview. The [tag ordering migration](./supabase/migrations/20261220000800_tag_order.sql) saves filter order across the household. Existing recipes start without tags. The [photo size migration](./supabase/migrations/20261222215844_increase_recipe_photo_limit.sql) raises the private bucket limit to 300 KiB for new uploads. Apply the [private photo migration](./supabase/migrations/20261222214307_archive_recipe_photos.sql) before deploying the client. The app copies existing remote galleries on an authenticated online load. Each recipe keeps its original links until all images have been copied successfully. If a link is broken, replace or remove it in the editor.
 
-The migrations set up the private cookbook schema, a Realtime publication entry with a per-user read policy, a private Storage bucket and two authenticated RPCs. Keep the `meal_buddy` schema outside the schemas exposed by the Data API. Future changes belong in new timestamped migration files.
+The migrations set up the private cookbook schema, a Realtime publication entry with a per-user read policy, a private Storage bucket and authenticated RPCs. Keep the `meal_buddy` schema outside the schemas exposed by the Data API. Future changes belong in new timestamped migration files.
 
-In **Authentication**, enable email/password sign-up. Set the Site URL to `http://localhost:5173` for development or to your deployed origin. If email confirmation is on, confirm the account before signing in. Set the hosted password policy to at least 12 characters with uppercase, lowercase, digits and symbols. SQL migrations do not apply the local Auth settings in [config.jsonc](./supabase/config.jsonc) to the hosted project. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) for confirmation emails outside the Supabase project team.
+In **Authentication**, enable email/password sign-up. Set the Site URL to `http://localhost:5173` for development or to your deployed origin. Keep **Confirm email** enabled. Leave email sign-up enabled so invited users can register. The database enforces invitations before a user is inserted. Set the hosted password policy to at least 12 characters with uppercase, lowercase, digits and symbols. SQL migrations do not apply the local Auth settings in [config.jsonc](./supabase/config.jsonc) to the hosted project. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) for confirmation emails outside the Supabase project team.
+
+#### Invitation-only registration
+
+Apply [the registration migration](./supabase/migrations/20261224082518_invitation_only_signup.sql) before releasing the updated client. The migration grants no permissions, including to existing accounts. Existing sign-ins continue to work.
+
+To authorize a verified account, run [grant_invite_users.sql](./supabase/queries/grant_invite_users.sql) manually in the Supabase SQL editor after replacing the example email. Repeat for each account that should be able to invite. The query stores only an internal profile number and the permission name. The existing Auth UUID remains in Auth and the profile. Family ownership grants no registration rights.
+
+To remove the permission, run [revoke_invite_users.sql](./supabase/queries/revoke_invite_users.sql) with the account’s email. The database checks the permission on every new invitation and signals the affected client via Realtime. Previously issued links remain valid until used or expired.
+
+Authorized users open the account menu and select **Créer un lien d’inscription**. Share the QR code or copy the link privately. Anyone holding it can claim it for one account within seven days. The browser generates the QR locally. Scanning does not consume the invitation. Creating the account consumes it even if the recipient still needs to confirm their email. New invitations do not cancel earlier ones. Family membership requires a separate invitation.
+
+For an **empty installation only**, use the project's SQL editor as the database operator to issue one initial invitation. Keep the returned token private. Append it to the app origin after `/#inscription/`, register the first user, confirm their email and run the grant query above.
+
+```sql
+with initial as materialized (select gen_random_uuid()::text as token),
+issued as (
+  insert into meal_buddy.signup_invitations(token_hash)
+  select sha256(convert_to(token, 'UTF8')) from initial
+  where not exists (select 1 from auth.users)
+  returning token_hash
+)
+select token from initial where exists (select 1 from issued);
+```
 
 ### 4. Start the app
 
@@ -98,13 +121,13 @@ In **Authentication**, enable email/password sign-up. Set the Site URL to `http:
 pnpm dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). The home page shows six sample recipes. The basket and shopping tabs invite guests to sign in or create an account. A new account starts with an empty private cookbook.
+Open [http://localhost:5173](http://localhost:5173). The home page shows six sample recipes. The basket and shopping tabs invite guests to sign in. A new account starts with an empty private cookbook.
 
 Express runs Vite in development mode and serves the API under `/api`. Leave the terminal open while using the app. Vue changes reload automatically. Restart `pnpm dev` after changing the server code. Press **Ctrl+C** to stop the server.
 
 ## Plan your first menu
 
-1. **Create an account.** Select **Connexion** → **Créer un compte**. Enter a nickname, email address and password. The live checklist requires at least 12 characters, an uppercase letter, a lowercase letter, a digit and a special character.
+1. **Create an account.** Open a registration link or scan a registration QR code while signed out. Enter a nickname, email address and password, then confirm your email before signing in. The live checklist requires at least 12 characters, an uppercase letter, a lowercase letter, a digit and a special character.
 2. **Save a recipe.** Select **Ajouter une recette**. Use **Création** to enter a recipe manually or open **Imports**, paste a recipe URL and select **Importer**. The prefilled recipe opens in **Création**. Review the quantities and units before saving.
 3. **Create a menu.** Open **Paniers** → **Nouveau panier**. The suggested title uses the current ISO week number. Choose an optional default serving count. If you skip this step, adding your first meal creates a basket automatically.
 4. **Choose meals.** Search by recipe or ingredient, filter by category or favorites, then adjust servings with **−** and **+**. Use the separate add button on the card. A basket icon indicates that the recipe is already in the selected basket.
@@ -131,7 +154,7 @@ Use **Tags** next to the search field to create, rename, recolor or delete tags 
 
 Open your account menu and choose **Créer une famille**. Your cookbook and baskets become the shared family space. Enter a member’s email and select **Créer un lien d’invitation**. Send the link privately. Meal Buddy does not send email.
 
-The recipient opens the link, signs in or registers with the invited address, then selects **Accepter l’invitation**. Links expire after seven days and can be used once. Members share recipes, baskets and shopping progress. Favorites are personal, and recipe details show who marked them.
+Family links only work for existing accounts. If the recipient needs an account, ask someone with the `invite_users` permission for a separate registration link first. The recipient opens the family link, signs in with the invited address, then selects **Accepter l’invitation**. Links expire after seven days and can be used once. Members share recipes, baskets and shopping progress. Favorites are personal, and recipe details show who marked them.
 
 An account can belong to one family at a time. Invited members regain their private cookbook when they leave. Recipes they added to the family stay there. Supabase Realtime notifies each member through their own row in `meal_signals`. The app requests only changed or deleted records since its last revision, including after a reconnect. The initial load and a switch to another cookbook fetch the full active cookbook. There is no polling timer.
 

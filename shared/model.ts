@@ -75,6 +75,7 @@ export type RecipeTag = {
 export type State = {
   tags: RecipeTag[];
   owner?: boolean;
+  canInvite?: boolean;
   name: string;
   email: string;
   family: string;

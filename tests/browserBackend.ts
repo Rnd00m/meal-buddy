@@ -22,20 +22,39 @@ export async function browserBackend() {
     },
     build: { outDir: temp },
   });
-  const { db, register, rpc } = await database();
+  const { db, register, rpc, admin } = await database();
   const app = express();
   let uid = "";
   app.use(express.json(), express.static(temp));
   app.get("/api/examples", (_, res) => res.json(examples));
   app.post("/auth/v1/logout", (_, res) => res.sendStatus(204));
-  app.post("/auth/v1/token", (_, res) =>
-    res.status(400).json({
-      code: "invalid_credentials",
-      message: "Invalid login credentials",
-    }),
-  );
+  let invited = "";
+  let confirmed = false;
   app.post("/auth/v1/signup", async (req, res) => {
-    uid = await register(req.body.email, req.body.data.name);
+    const token = req.body.data?.signup_invitation;
+    if (!token) return res.sendStatus(400);
+    invited = await register(req.body.email, req.body.data.name, token);
+    await db.query(
+      "update auth.users set email_confirmed_at=null where id=$1",
+      [invited],
+    );
+    res.json({ id: invited, email: req.body.email, identities: [{}] });
+  });
+  app.post("/auth/v1/token", (req, res) => {
+    res.set("X-Supabase-Api-Version", "2024-01-01");
+    if (req.body.email === "admin@example.org") uid = admin;
+    else if (invited && req.body.email === "anne@example.org") {
+      if (!confirmed)
+        return res.status(400).json({
+          code: "email_not_confirmed",
+          message: "Email not confirmed",
+        });
+      uid = invited;
+    } else
+      return res.status(400).json({
+        code: "invalid_credentials",
+        message: "Invalid login credentials",
+      });
     const user = {
       id: uid,
       email: req.body.email,
@@ -105,6 +124,13 @@ export async function browserBackend() {
   const server = app.listen(5197, "127.0.0.1");
   await once(server, "listening");
   return {
+    async confirmAddress() {
+      await db.query(
+        "update auth.users set email_confirmed_at=now() where id=$1",
+        [invited],
+      );
+      confirmed = true;
+    },
     async savedBasket(title: string) {
       const current = await rpc(uid, "meal_sync", {});
       return current.changes.find(
