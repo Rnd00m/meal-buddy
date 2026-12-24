@@ -1,4 +1,11 @@
-import { del, get, set, update } from "idb-keyval";
+import {
+  createStore,
+  del,
+  get,
+  set,
+  update,
+  promisifyRequest,
+} from "idb-keyval";
 import type { State } from "@shared/model";
 import type { BasketEdit } from "./basketEdits";
 
@@ -46,8 +53,18 @@ export async function readEdits(key: string) {
 export function appendEdit(key: string, edit: BasketEdit) {
   return update<BasketEdit[]>(key, (edits = []) => [...edits, edit]);
 }
+// Keep the read and removal in a single transaction. An empty queue would
+// otherwise outlive the personal cookbook when its owner joins a family.
+const editStore = createStore("keyval-store", "keyval");
 export function forgetEdit(key: string, token: string) {
-  return update<BasketEdit[]>(key, (edits = []) =>
-    edits.filter((edit) => edit.token !== token),
-  );
+  return editStore("readwrite", (store) => {
+    const request = store.get(key);
+    request.onsuccess = () => {
+      const edits: BasketEdit[] = request.result ?? [];
+      const remaining = edits.filter((edit) => edit.token !== token);
+      if (remaining.length) store.put(remaining, key);
+      else store.delete(key);
+    };
+    return promisifyRequest(store.transaction);
+  });
 }

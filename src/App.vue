@@ -17,9 +17,12 @@ import {
   open,
 } from "@/stores/cookbook";
 import {
+  familyInvite,
+  familyCode,
+  previewFamily,
   signupToken,
   takeSignupLink,
-} from "@/features/account/signupInvitation";
+} from "@/features/account/invitations";
 import { initialize } from "@/stores/session";
 import RecipeList from "@/features/recipes/RecipeList.vue";
 import RecipePage from "@/features/recipes/RecipePage.vue";
@@ -54,11 +57,14 @@ function account() {
   open(state.value.email ? "Ma famille" : "Connexion");
 }
 watch(dialog, (next) => {
+  if (!["Inscription", "Connexion", "Ma famille"].includes(next))
+    familyInvite.value = undefined;
   if (next !== "Inscription") signupToken.value = "";
 });
-function handleInvite() {
+async function handleInvite() {
   const token = takeSignupLink();
   if (token !== undefined) {
+    familyInvite.value = undefined;
     if (!token) return notify.error("Lien d’inscription invalide.");
     if (state.value.email)
       return notify.warn(
@@ -68,7 +74,25 @@ function handleInvite() {
     open("Inscription");
     return;
   }
-  if (/^#[a-f0-9-]{36}$/.test(location.hash)) account();
+  const hash = location.hash;
+  const code = familyCode(hash);
+  if (!code && !hash.startsWith("#famille/")) return;
+  try {
+    const preview = await previewFamily(code);
+    if (location.hash !== hash) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    signupToken.value = "";
+    familyInvite.value = preview;
+    open(
+      state.value.email
+        ? "Ma famille"
+        : preview.canSignup
+          ? "Inscription"
+          : "Connexion",
+    );
+  } catch (e) {
+    if (location.hash === hash) notify.error((e as Error).message);
+  }
 }
 initialize().then(() => {
   readLocation();

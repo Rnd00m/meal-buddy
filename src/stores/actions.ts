@@ -116,7 +116,7 @@ export async function send<T = unknown>(
   if (!requireConnection()) return;
   if (
     pendingEdits.value.length &&
-    ["logout", "leave", "join", "deleteBasket"].includes(action)
+    ["logout", "leave", "join", "deleteFamily", "deleteBasket"].includes(action)
   ) {
     error.value = "Attendez la synchronisation des modifications du panier.";
     return;

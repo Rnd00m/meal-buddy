@@ -80,6 +80,7 @@ export type State = {
   email: string;
   family: string;
   members: string[];
+  memberKeys?: Record<string, string> | null;
   recipes: Card[];
   baskets: Basket[];
 };

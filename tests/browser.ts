@@ -428,9 +428,62 @@ try {
       (await download).suggestedFilename(),
       "invitation-meal-buddy.png",
     );
+    await field("Nom de la famille", "Famille Test");
+    await click("Créer une famille");
+    await click("Famille Test");
+    await page.getByRole("button", { name: "Supprimer la famille" }).waitFor();
+    assert.equal(
+      await page.getByRole("dialog").locator('input[type="email"]').count(),
+      0,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Créer un lien d’invitation" })
+        .getAttribute("type"),
+      "button",
+    );
+    await click("Créer un lien d’invitation");
+    const familyQR = page.getByRole("img", {
+      name: "QR code d’invitation familiale",
+    });
+    await familyQR.waitFor();
+    assert(
+      await familyQR
+        .locator("canvas")
+        .evaluate((el: HTMLCanvasElement) => el.toDataURL().length > 1000),
+    );
+    const familyUrl = await page
+      .getByLabel("Lien d’invitation familiale", { exact: true })
+      .inputValue();
+    assert.match(familyUrl, /\/#famille\/([a-f0-9-]{36})$/);
+    const familyDownload = page.waitForEvent("download");
+    await click("Télécharger le QR code");
+    assert.equal(
+      (await familyDownload).suggestedFilename(),
+      "invitation-famille-meal-buddy.png",
+    );
+
+    await click("Créer un lien d’invitation");
+    await page.waitForFunction(
+      (old) =>
+        Array.from(document.querySelectorAll("input")).some(
+          (input) => input.value.includes("#famille/") && input.value !== old,
+        ),
+      familyUrl,
+    );
+    const signupFamilyUrl = await page
+      .getByLabel("Lien d’invitation familiale", { exact: true })
+      .inputValue();
     await click("Se déconnecter");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await page.setViewportSize({ width: 1120, height: 900 });
+    await page.goto(familyUrl, { waitUntil: "domcontentloaded" });
+    await page.getByRole("dialog", { name: "Inscription" }).waitFor();
+    await page.getByText("« Famille Test »", { exact: true }).waitFor();
+    await click("Déjà inscrit ? Se connecter");
+    await page.getByRole("dialog", { name: "Connexion" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
     await page.goto(signupUrl, { waitUntil: "domcontentloaded" });
     await page.getByRole("dialog", { name: "Inscription" }).waitFor();
     assert.equal(new URL(page.url()).hash, "");
@@ -1355,6 +1408,33 @@ try {
       assert.equal(saved.meals[0].count, 3);
       assert.equal(saved.checked.length, 1);
       assert.match(saved.checked[0], /farine/);
+      // Simulate a damaged cached application script on an authenticated restart.
+      await offlinePage.evaluate(async () => {
+        const src = document.querySelector<HTMLScriptElement>(
+          'script[type="module"][src*="/assets/index-"]',
+        )!.src;
+        const name = (await caches.keys()).find((key) =>
+          key.startsWith("workbox-precache-"),
+        )!;
+        const cache = await caches.open(name);
+        if (!(await cache.match(src)))
+          throw new Error("Missing precached entry");
+        await cache.put(
+          src,
+          new Response("/* interrupted download */", {
+            headers: { "Content-Type": "text/javascript" },
+          }),
+        );
+      });
+      await offlinePage.reload({ waitUntil: "domcontentloaded" });
+      await offlinePage
+        .getByRole("link", { name: "Réparer le chargement" })
+        .click({ timeout: 12000 });
+      await offlinePage.waitForURL("**/repair.html");
+      await offlinePage
+        .getByText("Galettes", { exact: true })
+        .waitFor({ timeout: 15000 });
+      assert.equal(await offlinePage.locator("#startup").isVisible(), false);
       await offlinePage.reload({ waitUntil: "domcontentloaded" });
       await offlinePage.getByText("Galettes", { exact: true }).waitFor();
       await offlineTab("Courses");
@@ -1455,6 +1535,23 @@ try {
         .count(),
       0,
     );
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await page.goto(familyUrl, { waitUntil: "domcontentloaded" });
+    await page.getByRole("dialog", { name: "Ma famille" }).waitFor();
+    await page.getByText("« Famille Test »", { exact: true }).waitFor();
+    await click("Accepter l’invitation");
+    await click("Famille Test");
+    await page.getByText("Chef · admin@example.org", { exact: true }).waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "Supprimer la famille" }).count(),
+      0,
+    );
+    await click("Créer un lien d’invitation");
+    await familyQR.waitFor();
+    const memberLink = await page
+      .getByLabel("Lien d’invitation familiale", { exact: true })
+      .inputValue();
     await click("Se déconnecter");
     await page.getByRole("button", { name: "Connexion" }).waitFor();
     assert.equal(
@@ -1474,6 +1571,38 @@ try {
       ),
       0,
     );
+    await page.goto(memberLink, { waitUntil: "domcontentloaded" });
+    await page.getByRole("dialog", { name: "Connexion" }).waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "Créer mon compte" }).count(),
+      0,
+    );
+    await page.goto(signupFamilyUrl, { waitUntil: "domcontentloaded" });
+    await page.getByRole("dialog", { name: "Inscription" }).waitFor();
+    await field("Pseudo", "Luc");
+    await field("Adresse e-mail", "luc@example.org");
+    await field("Mot de passe", "Épices et cacao 7!");
+    await click("Créer mon compte et rejoindre la famille");
+    await page.getByRole("dialog", { name: "Connexion" }).waitFor();
+    await confirmAddress();
+    await field("Mot de passe", "Épices et cacao 7!");
+    await click("Se connecter");
+    await click("Famille Test");
+    await page.getByText("Chef · admin@example.org", { exact: true }).waitFor();
+    await click("Se déconnecter");
+    await page.getByRole("button", { name: "Connexion" }).waitFor();
+    await click("Connexion");
+    await field("Adresse e-mail", "admin@example.org");
+    await field("Mot de passe", "admin-test");
+    await click("Se connecter");
+    await click("Famille Test");
+    await click("Retirer Luc · luc@example.org");
+    await click("Retirer de la famille");
+    await page
+      .getByText("Luc · luc@example.org", { exact: true })
+      .waitFor({ state: "hidden" });
+    await click("Se déconnecter");
+    await page.getByRole("button", { name: "Connexion" }).waitFor();
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("article").first().waitFor();
     await releaseUpdate();

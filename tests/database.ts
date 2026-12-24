@@ -38,20 +38,35 @@ export async function database({ grantInvites = true } = {}) {
     return db.query(sql.replace("'account@example.com'", "$1"), [email]);
   }
   if (grantInvites) await setInvites("admin@example.org", true);
-  async function register(email: string, name: string, token?: string) {
+  async function createUser(
+    email: string,
+    metadata: Record<string, string>,
+    confirmed = false,
+  ) {
     const id = randomUUID();
+    await db.query(
+      "insert into auth.users values ($1,$2,$3,case when $4 then now() end)",
+      [id, email, JSON.stringify(metadata), confirmed],
+    );
+    return id;
+  }
+  async function register(email: string, name: string, token?: string) {
     const signup_invitation =
       token ?? (await rpc(admin, "meal_issue_signup", {}));
-    await db.query("insert into auth.users values ($1,$2,$3,now())", [
-      id,
-      email,
-      JSON.stringify({ name, signup_invitation }),
-    ]);
-    return id;
+    return createUser(email, { name, signup_invitation }, true);
   }
   async function rpc(uid: string, fn: string, p: Record<string, unknown>) {
     return db.transaction(async (tx) => {
-      await tx.exec("set local role authenticated");
+      await tx.exec(
+        uid ? "set local role authenticated" : "set local role anon",
+      );
+      if (fn === "meal_family_preview")
+        return (
+          await tx.query<{ name: { name: string; canSignup: boolean } | null }>(
+            "select public.meal_family_preview($1) as name",
+            [p.token],
+          )
+        ).rows[0].name;
       await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
         uid,
       ]);
@@ -92,5 +107,5 @@ export async function database({ grantInvites = true } = {}) {
     }
     return { read, write, sync };
   }
-  return { db, client, register, rpc, admin, setInvites };
+  return { db, client, register, createUser, rpc, admin, setInvites };
 }

@@ -176,6 +176,7 @@ async function restoreSession() {
 }
 export type Credentials = {
   signupInvitation?: string;
+  familyInvitation?: string;
   email?: string;
   name?: string;
   password?: string;
@@ -197,7 +198,10 @@ export async function authenticate(action: string, body: Credentials) {
     }
     const credentials = { email: body.email!.trim(), password: body.password! };
     const registration = action === "register";
-    if (registration && !body.signupInvitation)
+    if (
+      registration &&
+      Boolean(body.signupInvitation) === Boolean(body.familyInvitation)
+    )
       throw new Error("Invitation requise pour créer un compte.");
     const { data, error } = registration
       ? await auth.signUp({
@@ -206,7 +210,8 @@ export async function authenticate(action: string, body: Credentials) {
             emailRedirectTo: location.origin + "/",
             data: {
               name: body.name!.trim(),
-              signup_invitation: body.signupInvitation,
+              signup_invitation: body.signupInvitation || undefined,
+              family_invitation: body.familyInvitation,
             },
           },
         })

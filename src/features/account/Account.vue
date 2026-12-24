@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { signupToken } from "./signupInvitation";
+import { signupToken, familyInvite } from "./invitations";
+import FamilyPanel from "./FamilyPanel.vue";
 import SignupInvitations from "./SignupInvitations.vue";
 import { offline } from "@/pwa/pwa";
 import ScreenWakeSetting from "@/pwa/ScreenWakeSetting.vue";
@@ -15,15 +16,12 @@ import { dialog, state, open, tab } from "@/stores/cookbook";
 import { send } from "@/stores/actions";
 const email = ref(""),
   name = ref(""),
-  password = ref(""),
-  title = ref(""),
-  link = ref("");
+  password = ref("");
 const notify = useNotifications();
-const code = ref(
-  /^#[a-f0-9-]{36}$/.test(location.hash) ? location.hash.slice(1) : "",
-);
 const registering = computed(
-  () => dialog.value === "Inscription" && !!signupToken.value,
+  () =>
+    dialog.value === "Inscription" &&
+    (!!signupToken.value || !!familyInvite.value?.canSignup),
 );
 const masked = ref(true);
 const checks = computed(() => passwordChecks(password.value));
@@ -36,29 +34,25 @@ watch(registering, () => {
 });
 function login() {
   if (!valid.value) return;
+  const registration = registering.value;
   send(
-    registering.value ? "register" : "login",
+    registration ? "register" : "login",
     {
       email: email.value,
       password: password.value,
       name: name.value,
       signupInvitation: signupToken.value,
+      familyInvitation: familyInvite.value?.code,
     },
     (result: { confirmEmail?: boolean }) => {
+      if (registration) familyInvite.value = undefined;
       if (result.confirmEmail) {
         notify.warn(
           "Confirmez votre adresse avec le lien reçu par e-mail, puis connectez-vous.",
         );
         open("Connexion");
-      } else open(code.value ? "Ma famille" : "");
+      } else open(familyInvite.value ? "Ma famille" : "");
     },
-  );
-}
-function invite() {
-  send<{ code: string }>(
-    "invite",
-    { email: email.value },
-    (r) => (link.value = location.origin + "/#" + r.code),
   );
 }
 function reset() {
@@ -69,12 +63,18 @@ function reset() {
 </script>
 <template>
   <form v-if="!state.email" @submit.prevent="login">
-    <p v-if="registering">
+    <p v-if="familyInvite">
+      Invitation à rejoindre la famille
+      <strong>« {{ familyInvite.name }} »</strong>.
+      {{
+        registering
+          ? "Vous la rejoindrez dès la confirmation de votre adresse e-mail."
+          : "Après connexion, vous pourrez accepter ou refuser."
+      }}
+    </p>
+    <p v-else-if="registering">
       Créez votre compte avec cette invitation à usage unique. Vous devrez
       confirmer votre adresse e-mail.
-    </p>
-    <p v-else-if="code">
-      Utilisez l’adresse invitée pour rejoindre la famille.
     </p>
     <p v-else>
       Connectez-vous pour enregistrer vos recettes et préparer vos paniers.
@@ -130,7 +130,11 @@ function reset() {
       </ul>
     </div>
     <PButton type="submit" :disabled="!valid">{{
-      registering ? "Créer mon compte" : "Se connecter"
+      registering
+        ? familyInvite
+          ? "Créer mon compte et rejoindre la famille"
+          : "Créer mon compte"
+        : "Se connecter"
     }}</PButton>
     <PButton
       v-if="registering"
@@ -139,6 +143,17 @@ function reset() {
       @click="open('Connexion')"
       >Déjà inscrit ? Se connecter</PButton
     >
+    <PButton
+      v-else-if="familyInvite?.canSignup"
+      variant="text"
+      type="button"
+      @click="open('Inscription')"
+      >Créer mon compte</PButton
+    >
+    <small v-else-if="familyInvite"
+      >Cette invitation est réservée aux personnes qui ont déjà un compte Meal
+      Buddy.</small
+    >
     <small v-else
       >Inscription sur invitation uniquement. Ouvrez votre lien ou scannez votre
       QR code pour créer un compte.</small
@@ -146,57 +161,8 @@ function reset() {
   </form>
   <div v-else class="stack">
     <p>{{ state.name }} · {{ state.email }}</p>
-    <SignupInvitations v-if="state.canInvite && !offline" />
-    <template v-if="state.family">
-      <h3>{{ state.family }}</h3>
-      <div v-for="member in state.members" :key="member">{{ member }}</div>
-      <form @submit.prevent="invite">
-        <label
-          >Inviter un membre déjà inscrit<InputText
-            v-model="email"
-            type="email"
-            placeholder="Adresse e-mail"
-            required /></label
-        ><PButton type="submit">Créer un lien d’invitation</PButton>
-      </form>
-      <label v-if="link"
-        >Lien à transmettre · valide 7 jours<InputText
-          readonly
-          :model-value="link"
-          @focus="($event.target as HTMLInputElement).select()"
-      /></label>
-      <PButton
-        variant="text"
-        v-if="!state.owner"
-        @click="send('leave', {}, reset)"
-      >
-        Quitter la famille et retrouver mon espace personnel
-      </PButton>
-    </template>
-    <template v-else>
-      <form v-if="!code" @submit.prevent="send('family', { title })">
-        <label
-          >Nom de la famille<InputText
-            v-model="title"
-            placeholder="Famille Martin"
-            required /></label
-        ><small>Votre carnet et vos paniers deviendront communs.</small
-        ><PButton type="submit">Créer une famille</PButton>
-      </form>
-      <form
-        @submit.prevent="send('join', { code: code.split('#').pop() }, reset)"
-      >
-        <label
-          >Invitation<InputText
-            v-model="code"
-            placeholder="Collez votre lien"
-            required /></label
-        ><small
-          >Votre espace personnel sera conservé à part pendant votre
-          adhésion.</small
-        ><PButton type="submit">Accepter l’invitation</PButton>
-      </form>
-    </template>
+    <SignupInvitations v-if="state.canInvite && !offline && !familyInvite" />
+    <FamilyPanel @reset="reset" />
     <PButton variant="text" @click="send('logout', {}, reset)"
       >Se déconnecter</PButton
     >

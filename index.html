@@ -13,9 +13,50 @@
     <meta name="apple-mobile-web-app-title" content="Meal Buddy" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Meal Buddy · Carnet de recettes</title>
+    <style>
+      #startup {
+        margin: 20vh auto 0;
+        padding: 1.5rem;
+        text-align: center;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+        color: #203e34;
+      }
+      #startup strong {
+        font-size: 1.75rem;
+      }
+      #startup a {
+        color: #b2401e;
+        font-weight: 600;
+      }
+      #app[data-v-app] + #startup {
+        display: none;
+      }
+      #startup div {
+        animation: show-retry 0s 6s backwards;
+      }
+      @keyframes show-retry {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <!-- Keep this independent of Vue, including when a module fails to load. -->
+    <div id="startup" role="status">
+      <strong>Meal Buddy</strong>
+      <p>Ouverture de votre carnet…</p>
+      <div>
+        <p>Si le chargement reste bloqué, vérifiez votre connexion.</p>
+        <a href="/repair.html">Réparer le chargement</a>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

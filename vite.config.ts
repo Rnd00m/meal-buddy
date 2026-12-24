@@ -44,6 +44,7 @@ const clientConfig = defineConfig({
   ],
   build: {
     rolldownOptions: {
+      input: ["index.html", "repair.html"],
       output: {
         codeSplitting: {
           groups: [{ name: "theme", test: /@primeuix[\\/]themes[\\/]/ }],

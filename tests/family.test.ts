@@ -612,3 +612,137 @@ test("Aucune permission par défaut, attribution individuelle et révocation en 
     1,
   );
 });
+
+test("Family QRs are distinct from signup links and require acceptance or verified signup", async (t) => {
+  const { db, client, admin, rpc, register, createUser } = await database();
+  t.after(() => db.close());
+  const owner = client(admin);
+  await owner.write("family", { title: "Martin" });
+  const issue = async (user = owner) => (await user.write("invite")).code;
+  const preview = (token: string) => rpc("", "meal_family_preview", { token });
+  const expired = await issue();
+  await db.query("update meal_buddy.invites set expires=now() where code=$1", [
+    expired,
+  ]);
+  assert.equal(await preview(expired), null);
+  await assert.rejects(
+    createUser("expired@example.org", { family_invitation: expired }),
+  );
+  const code = await issue();
+  assert.deepEqual(await preview(code), { name: "Martin", canSignup: true });
+  const personal = await rpc(admin, "meal_issue_signup", {});
+  assert.equal(await preview(personal), null);
+  await assert.rejects(
+    createUser("bad@example.org", { family_invitation: personal }),
+  );
+  await assert.rejects(
+    createUser("bad@example.org", {
+      family_invitation: code,
+      signup_invitation: personal,
+    }),
+  );
+  await assert.rejects(register("bad@example.org", "Bad", code));
+  const guest = client(await register("guest@example.org", "Guest", personal));
+  assert.equal((await guest.read()).family, "");
+  await guest.write("save", { recipe: examples[1] });
+  const personalId = (await guest.read()).recipes[0].id;
+  await guest.write("join", { code });
+  assert.equal(await preview(code), null);
+  assert.equal((await guest.read()).family, "Martin");
+  await assert.rejects(guest.write("family", { title: "Other" }));
+  await assert.rejects(owner.write("family", { title: "Other" }));
+  await assert.rejects(guest.write("deleteFamily"));
+  await guest.write("save", { recipe: examples[0] });
+  const id = (await owner.read()).recipes[0].id;
+  await guest.write("favorite", { id });
+  await owner.write("favorite", { id });
+  await guest.write("meal", { title: "Menu", recipeId: id, count: 3 });
+  const another = await issue();
+  const pending = await createUser("new@example.org", {
+    name: "New",
+    family_invitation: another,
+  });
+  const confirm = (id: string) =>
+    db.query("update auth.users set email_confirmed_at=now() where id=$1", [
+      id,
+    ]);
+  assert.equal((await client(pending).read()).family, "");
+  assert.equal(await preview(another), null);
+  await assert.rejects(
+    createUser("again@example.org", { family_invitation: another }),
+  );
+  await confirm(pending);
+  assert.equal((await client(pending).read()).family, "Martin");
+  const unused = await issue();
+  const cancelled = await createUser("later@example.org", {
+    name: "Later",
+    family_invitation: await issue(),
+  });
+  const other = client(await register("other@example.org", "Other"));
+  await other.write("family", { title: "Other" });
+  await assert.rejects(other.write("join", { code: unused }));
+  await owner.write("deleteFamily");
+  assert.equal(await preview(unused), null);
+  await confirm(cancelled);
+  for (const user of [owner, guest, client(pending), client(cancelled)])
+    assert.equal((await user.read()).family, "");
+  const restored = await owner.read();
+  assert.equal(restored.baskets.length, 1);
+  assert.equal(restored.recipes[0].id, id);
+  assert.deepEqual(restored.recipes[0].fans, ["admin@example.org"]);
+  assert.deepEqual(
+    (await guest.read()).recipes.map((r) => r.id),
+    [personalId],
+  );
+  await guest.write("family", { title: "New family" });
+});
+
+test("Only authorized issuers permit family signup, only creators remove members", async (t) => {
+  const { db, client, admin, rpc, register, createUser, setInvites } =
+    await database();
+  t.after(() => db.close());
+  const owner = client(admin);
+  const guest = client(await register("guest@example.org", "Guest"));
+  const second = client(await register("other@example.org", "Other"));
+  await owner.write("family", { title: "Test" });
+  const issue = async (user = owner) =>
+    (await user.write("invite", { allows_signup: true })).code;
+  const preview = (token: string) => rpc("", "meal_family_preview", { token });
+  await guest.write("join", { code: await issue() });
+  await guest.read();
+  const restricted = await issue(guest);
+  assert.deepEqual(await preview(restricted), {
+    name: "Test",
+    canSignup: false,
+  });
+  const signup = (code: string) =>
+    createUser("test@example.org", { family_invitation: code });
+  await assert.rejects(signup(restricted), /compte existant/);
+  await setInvites("guest@example.org", true);
+  await assert.rejects(signup(restricted), /compte existant/);
+  const enabled = await issue(guest);
+  assert.deepEqual(await preview(enabled), { name: "Test", canSignup: true });
+  await setInvites("guest@example.org", false);
+  await assert.rejects(signup(enabled), /compte existant/);
+  await second.write("join", { code: restricted });
+  assert.equal((await second.read()).family, "Test");
+  const keys = (await owner.read()).memberKeys!;
+  const member = keys["Guest · guest@example.org"];
+  assert.ok(member);
+  assert.equal((await guest.read()).memberKeys, null);
+  await assert.rejects(second.write("removeMember", { member }));
+  await assert.rejects(owner.write("removeMember", { member: "1" }));
+  await guest.write("save", { recipe: examples[0] });
+  const id = (await guest.read()).recipes[0].id;
+  await guest.write("favorite", { id });
+  const before = (await guest.sync()).stamp;
+  await owner.write("removeMember", { member });
+  assert.notEqual((await guest.sync()).stamp, before);
+  assert.equal(await preview(enabled), null);
+  assert.deepEqual((await owner.read()).recipes[0].fans, []);
+  assert.equal((await guest.read()).family, "");
+  assert.equal((await second.read()).family, "Test");
+  await second.write("leave");
+  assert.equal((await second.read()).family, "");
+  await owner.write("deleteFamily");
+});
