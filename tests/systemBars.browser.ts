@@ -150,10 +150,30 @@ export async function testSystemBars(browser: Browser, origin: string) {
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await insets(40, 24);
     await color("transparent");
+    const checkStatusBar = async (expected: number[]) => {
+      await page.waitForFunction(
+        (rgb) =>
+          getComputedStyle(document.body, "::before").backgroundColor === rgb,
+        `rgb(${expected.join(", ")})`,
+      );
+      const pixel = await sharp(await page.screenshot())
+        .extract({ left: 90, top: 20, width: 1, height: 1 })
+        .removeAlpha()
+        .raw()
+        .toBuffer();
+      assert.deepEqual([...pixel], expected);
+    };
+    await checkStatusBar([255, 255, 255]);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await checkStatusBar([28, 41, 37]);
     await page.evaluate(() => window.scrollTo(0, 350));
+    await checkStatusBar([18, 26, 24]);
+    await page.emulateMedia({ colorScheme: "light" });
+    await checkStatusBar([250, 249, 245]);
     assert.equal((await page.locator(".tools").boundingBox())!.y, 40);
     await checkGestureArea(page);
     await page.evaluate(() => window.scrollTo(0, 0));
+    await checkStatusBar([255, 255, 255]);
     await page.getByRole("button", { name: "Connexion", exact: true }).click();
     const dialog = await page.getByRole("dialog").boundingBox();
     assert.ok(dialog && dialog.y >= 40 && dialog.y + dialog.height <= 720 - 24);

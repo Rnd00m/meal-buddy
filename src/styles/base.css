@@ -39,18 +39,22 @@ body {
   padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom)
     env(safe-area-inset-left, 0px);
 }
-/* iOS uses white status icons in overlay mode. Keep the content visible. */
-@media (display-mode: standalone) {
-  @supports (-webkit-touch-callout: none) {
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0 0 auto;
-      height: var(--safe-top);
-      background: linear-gradient(#0007, #0005 65%, transparent);
-      pointer-events: none;
-      z-index: 3;
-    }
+:root.standalone body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--safe-top);
+  background-color: var(--page-background);
+  pointer-events: none;
+  z-index: 3;
+}
+:root.standalone.header-visible body::before {
+  background-color: var(--header-background);
+}
+/* iOS uses white status icons in overlay mode. */
+@supports (-webkit-touch-callout: none) {
+  :root.standalone body::before {
+    background-image: linear-gradient(#0007, #0005 65%, transparent);
   }
 }
 button,

@@ -38,6 +38,8 @@ export function useSystemBars(
     const root = document.documentElement;
     root.classList.add("standalone");
     let frame = 0;
+    let observer: IntersectionObserver | undefined;
+    let topInset = -1;
     function schedule() {
       if (!frame) frame = requestAnimationFrame(update);
     }
@@ -45,7 +47,20 @@ export function useSystemBars(
       cancelAnimationFrame(frame);
       frame = 0;
       const style = getComputedStyle(document.body);
-      const coversTop = parseFloat(style.paddingTop) > 0;
+      const top = parseFloat(style.paddingTop);
+      // The visible viewport starts below the status icons.
+      if (top !== topInset) {
+        topInset = top;
+        observer?.disconnect();
+        observer = new IntersectionObserver(schedule, {
+          rootMargin: `-${top}px 0px 0px`,
+          threshold: 0.001,
+        });
+        observer.observe(bar);
+      }
+      const showHeader =
+        !!detail.value || bar.getBoundingClientRect().bottom > top;
+      root.classList.toggle("header-visible", showHeader);
       const coversBottom = parseFloat(style.paddingBottom) > 0;
       // Android can reserve the navigation bar independently of the status bar.
       // With only one theme color available, match both edges to the page.
@@ -53,11 +68,10 @@ export function useSystemBars(
       // When Android exposes the gesture area, leave the canvas behind it
       // to the page, even if the status bar still needs a theme color.
       if (coversBottom) root.style.removeProperty("background-color");
-      if (coversTop && coversBottom) {
+      if (top > 0 && coversBottom) {
         if (meta.content !== "transparent") meta.content = "transparent";
         return;
       }
-      const showHeader = detail.value || bar.getBoundingClientRect().bottom > 0;
       const surface = showHeader && coversBottom ? bar : document.body;
       const color = maskedColor(
         getComputedStyle(surface).backgroundColor,
@@ -79,15 +93,13 @@ export function useSystemBars(
     // Android can change safe-area padding without resizing the window.
     const insets = new ResizeObserver(schedule);
     insets.observe(document.body);
-    const observer = new IntersectionObserver(update);
-    observer.observe(bar);
     const dialogs = new MutationObserver(schedule);
     dialogs.observe(document.body, { childList: true });
     window.addEventListener("resize", update);
     const stop = watch([detail, dark], update, { flush: "post" });
     update();
     cleanup = () => {
-      observer.disconnect();
+      observer?.disconnect();
       dialogs.disconnect();
       window.removeEventListener("resize", update);
       stop();
@@ -95,7 +107,7 @@ export function useSystemBars(
       document.removeEventListener("transitionrun", animationStarted);
       insets.disconnect();
       cancelAnimationFrame(frame);
-      root.classList.remove("standalone", "shared-bar-color");
+      root.classList.remove("standalone", "shared-bar-color", "header-visible");
       root.style.removeProperty("background-color");
       meta.content = original;
     };
