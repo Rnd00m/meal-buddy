@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { recipeDurations } from "@shared/durations";
+import { formatDuration, recipeDurations } from "@shared/durations";
 import IngredientField from "./IngredientField.vue";
 import {
   ingredientNames,
@@ -192,9 +192,8 @@ function save() {
         /></label>
       </div>
       <small aria-live="polite"
-        >Total : {{ times.minutes }} min<span
-          v-if="times.prepMinutes == null || times.cookMinutes == null"
-        >
+        >Total : {{ formatDuration(times.minutes)
+        }}<span v-if="times.prepMinutes == null || times.cookMinutes == null">
           · Renseignez les deux durées pour recalculer le total. Indiquez 0 pour
           une recette sans cuisson.</span
         ></small

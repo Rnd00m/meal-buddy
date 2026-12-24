@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDuration } from "@shared/durations";
 import ScreenWakeSetting from "@/pwa/ScreenWakeSetting.vue";
 import { offline } from "@/pwa/pwa";
 import { ref, onMounted } from "vue";
@@ -72,7 +73,7 @@ function confirmRecipeDeletion(recipe: Card) {
             {{
               recipe.prepMinutes == null
                 ? "Non précisée"
-                : recipe.prepMinutes + " min"
+                : formatDuration(recipe.prepMinutes)
             }}
           </dd>
         </div>
@@ -84,7 +85,7 @@ function confirmRecipeDeletion(recipe: Card) {
                 ? "Non précisée"
                 : recipe.cookMinutes === 0
                   ? "Sans cuisson"
-                  : recipe.cookMinutes + " min"
+                  : formatDuration(recipe.cookMinutes)
             }}
           </dd>
         </div>

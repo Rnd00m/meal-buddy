@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { extract, importRecipe } from "../server/import.ts";
+import { formatDuration } from "../shared/durations.ts";
 import { shopping } from "../shared/model.ts";
 import { moveItem } from "../src/utils/moveItem.ts";
 import { searchText } from "../shared/text.ts";
@@ -68,4 +69,13 @@ test("Les déplacements gardent la liste source intacte", () => {
 });
 test("Recherche sans accents, espaces superflus ou ligatures", () => {
   assert.equal(searchText("  ŒUFS   à la   crème "), "oeufs a la creme");
+});
+
+test("Les durées passent au format horaire dès 60 minutes", () => {
+  assert.equal(formatDuration(0), "0 min");
+  assert.equal(formatDuration(59), "59 min");
+  assert.equal(formatDuration(60), "1 h");
+  assert.equal(formatDuration(65), "1 h 05");
+  assert.equal(formatDuration(90), "1 h 30");
+  assert.equal(formatDuration(120), "2 h");
 });
