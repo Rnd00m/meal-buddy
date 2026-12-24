@@ -97,7 +97,7 @@ async function switchUser(uid: string, email = "") {
     if (run !== generation) return;
     if (offline.value) await loadQueue(uid, sync.space);
     if (run !== generation || !navigator.onLine) return;
-    connected();
+    offline.value = false;
     void flushQueue(sync);
     void retryPhotoCleanup(sync.space).catch(report);
     void archivePhotos(sync, snapshot.value.recipes).catch(report);
@@ -108,26 +108,20 @@ async function switchUser(uid: string, email = "") {
   const recipes: Card[] = await res.json();
   if (run === generation && !sync.user) {
     snapshot.value = { ...empty(), recipes };
-    connected();
+    offline.value = false;
   }
 }
 
-let retryTimer: number | undefined;
-let delay = 2500;
 let restoring = false;
-function connected() {
-  clearTimeout(retryTimer);
-  delay = 2500;
-  offline.value = false;
-}
-function scheduleRetry() {
-  clearTimeout(retryTimer);
-  if (!navigator.onLine || !offline.value) return;
-  retryTimer = window.setTimeout(reconnect, delay);
-  delay = Math.min(delay * 2, 60000);
-}
-export function reconnect() {
-  if (!navigator.onLine || restoring || authChange) return;
+function reconnectOnFocus() {
+  if (
+    !offline.value ||
+    document.hidden ||
+    !navigator.onLine ||
+    restoring ||
+    authChange
+  )
+    return;
   void restoreSession();
 }
 export async function initialize() {
@@ -143,11 +137,7 @@ export async function initialize() {
       }, 0);
     });
   }
-  watch(offline, scheduleRetry);
-  window.addEventListener("online", reconnect);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && offline.value) reconnect();
-  });
+  window.addEventListener("focus", reconnectOnFocus);
   await restoreSession();
 }
 async function restoreSession() {
@@ -171,7 +161,6 @@ async function restoreSession() {
     if (!offline.value) report(e);
   } finally {
     restoring = false;
-    scheduleRetry();
   }
 }
 export type Credentials = {

@@ -1319,7 +1319,23 @@ try {
       await connectionToast.evaluate((el) => getComputedStyle(el).position),
       "fixed",
     );
-    await page.getByRole("button", { name: "Réessayer la connexion" }).click();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Réessayer la connexion" })
+        .count(),
+      0,
+    );
+    assert.deepEqual(
+      await connectionToast.evaluate((el) => {
+        const { left, right } = el.getBoundingClientRect();
+        return [left, innerWidth - right];
+      }),
+      [24, 24],
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForTimeout(2800);
+    assert.equal((await savedBasket("Weekend")).checked.length, 1);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await connectionToast.getByText(/Carnet synchronisé/).waitFor();
     assert.equal((await savedBasket("Weekend")).checked.length, 2);
     const unchecked = page.waitForResponse(changeUrl);
@@ -1359,6 +1375,10 @@ try {
         .filter({ hasText: "Galettes" })
         .click();
       await offlinePage.getByRole("heading", { name: "Ingrédients" }).waitFor();
+      await offlinePage
+        .getByRole("img", { name: "Photo indisponible hors connexion" })
+        .first()
+        .waitFor();
       const notes = offlinePage.locator(".recipe-description");
       assert.equal(await notes.locator("h1").textContent(), "Astuces");
       assert.equal(await notes.locator("h2").textContent(), "Service");
@@ -1414,6 +1434,10 @@ try {
       );
       assert(!(await offlineSalt.isChecked()));
       await page.context().setOffline(false);
+      await offlinePage.waitForFunction(() => navigator.onLine);
+      await offlinePage.evaluate(() =>
+        window.dispatchEvent(new Event("focus")),
+      );
       await offlinePage
         .getByText(/Carnet synchronisé/)
         .waitFor({ timeout: 15000 });
@@ -1461,7 +1485,10 @@ try {
       await offlinePage.close();
       await page.context().setOffline(false);
     }
+    // Headless Chromium does not focus the original tab when its sibling closes.
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await navigate("Paniers");
+    await page.getByText("3 pers.", { exact: true }).waitFor();
     await click("Retirer");
     await page
       .getByText("Galettes", { exact: true })

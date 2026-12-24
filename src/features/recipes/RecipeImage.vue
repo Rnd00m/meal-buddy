@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from "vue";
+import { ImageOff } from "@lucide/vue";
 import { offline } from "@/pwa/pwa";
 import { downloadPhoto, isStored } from "@/services/photos";
 const props = defineProps<{ image: string | Blob }>();
@@ -29,8 +30,13 @@ onMounted(() => {
   observer.observe(element.value);
 });
 onUnmounted(() => observer?.disconnect());
+// Keep loaded object URLs alive during an outage. Only retry missing photos.
+const retry = ref(0);
+watch(offline, (lost) => {
+  if (!lost && !src.value) retry.value++;
+});
 watch(
-  [() => props.image, visible, offline],
+  [() => props.image, visible, retry],
   async ([image, ready], _, cleanup) => {
     src.value = "";
     if (image instanceof Blob) {
@@ -65,7 +71,16 @@ watch(
 );
 </script>
 <template>
+  <span
+    v-if="offline && visible && !src"
+    class="photo-placeholder"
+    role="img"
+    aria-label="Photo indisponible hors connexion"
+  >
+    <ImageOff aria-hidden="true" />
+  </span>
   <img
+    v-else
     ref="element"
     :style="{ visibility: src ? undefined : 'hidden' }"
     :src="src || undefined"
@@ -75,3 +90,15 @@ watch(
     @error="src = ''"
   />
 </template>
+<style scoped>
+.photo-placeholder {
+  display: grid;
+  place-items: center;
+  background: light-dark(#eef0e4, #26352e);
+  color: #8aa08e;
+}
+.photo-placeholder svg {
+  width: min(52px, 60%);
+  height: auto;
+}
+</style>

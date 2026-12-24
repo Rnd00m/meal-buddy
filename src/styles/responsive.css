@@ -26,6 +26,9 @@
   }
 }
 @media (max-width: 760px) {
+  body .p-toast {
+    width: calc(100vw - 48px);
+  }
   .bar {
     height: auto;
     flex-wrap: wrap;

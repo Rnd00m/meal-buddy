@@ -7,7 +7,6 @@ import { useNotifications } from "@/composables/useNotifications";
 import { offline } from "./pwa";
 import { pendingEdits, state } from "@/stores/cookbook";
 import { storageWarning, syncing, saving } from "@/stores/basketQueue";
-import { reconnect } from "@/stores/session";
 
 const group = "connection";
 const toast = useToast();
@@ -86,15 +85,6 @@ onMounted(() => {
           <div>
             <strong>{{ message.summary }}</strong><br />{{ offlineDetail }}
           </div>
-          <PButton
-            type="button"
-            variant="text"
-            rounded
-            aria-label="Réessayer la connexion"
-            @click="reconnect"
-          >
-            <template #icon><RefreshCw /></template>
-          </PButton>
         </template>
         <template v-else>
           <CloudCheck
@@ -126,12 +116,8 @@ onMounted(() => {
   font-size: 14px;
   line-height: 1.25;
 }
-.connection svg,
-.connection button {
+.connection svg {
   flex-shrink: 0;
-}
-.connection button {
-  margin-left: auto;
 }
 @media (max-width: 380px) {
   .connection > svg {
