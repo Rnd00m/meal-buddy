@@ -1,4 +1,5 @@
 import type { Browser } from "playwright";
+import sharp from "sharp";
 import assert from "node:assert/strict";
 
 export async function testSystemBars(browser: Browser, origin: string) {
@@ -6,6 +7,11 @@ export async function testSystemBars(browser: Browser, origin: string) {
   page.setDefaultTimeout(5000);
   try {
     await page.addInitScript(() => {
+      const fullscreen = Element.prototype.requestFullscreen;
+      Element.prototype.requestFullscreen = function (options) {
+        document.documentElement.dataset.navigation = options?.navigationUI;
+        return fullscreen.call(this, options);
+      };
       const match = window.matchMedia.bind(window);
       window.matchMedia = (query) =>
         match(query === "(display-mode: standalone)" ? "all" : query);
@@ -38,29 +44,40 @@ export async function testSystemBars(browser: Browser, origin: string) {
     await color("rgb(255, 255, 255)");
     await insets(40, 0);
     await color("rgb(250, 249, 245)");
-    await page.addStyleTag({
-      content: ".p-dialog-mask {animation-duration: 250ms !important;}",
-    });
     const transitions = await page.evaluateHandle(() => {
-      const values: string[] = [];
+      const values: { theme: string; canvas: string }[] = [];
       const meta = document.querySelector<HTMLMetaElement>(
         'meta[name="theme-color"]',
       )!;
-      new MutationObserver(() => values.push(meta.content)).observe(meta, {
+      new MutationObserver(() =>
+        values.push({
+          theme: meta.content,
+          canvas: getComputedStyle(document.documentElement).backgroundColor,
+        }),
+      ).observe(meta, {
         attributes: true,
       });
       return values;
     });
     await page.getByRole("button", { name: "Connexion", exact: true }).click();
     await color("rgb(150, 149, 147)");
+    const edge = await sharp(await page.screenshot())
+      .extract({ left: 0, top: 719, width: 1, height: 1 })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+    assert.deepEqual([...edge], [150, 149, 147]);
     await page.keyboard.press("Escape");
     await color("rgb(250, 249, 245)");
-    const frames = await transitions.jsonValue();
+    const steps = await transitions.jsonValue();
+    for (const { theme, canvas } of steps) assert.equal(theme, canvas);
+    const frames = steps.map((s) => s.theme);
     const darkest = frames.indexOf("rgb(150, 149, 147)");
     assert.ok(
       darkest > 0 && darkest < frames.length - 2,
       "Intermediate colors on both opening and closing",
     );
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
     await insets(40, 24);
     await color("transparent");
     assert.deepEqual(
@@ -77,6 +94,25 @@ export async function testSystemBars(browser: Browser, origin: string) {
     await page.getByRole("button", { name: "Connexion", exact: true }).click();
     const dialog = await page.getByRole("dialog").boundingBox();
     assert.ok(dialog && dialog.y >= 40 && dialog.y + dialog.height <= 720 - 24);
+    const enter = page.getByRole("button", { name: "Activer le plein écran" });
+    const leave = page.getByRole("button", { name: "Quitter le plein écran" });
+    await enter.click();
+    await leave.waitFor();
+    assert.equal(
+      await page.evaluate(() => document.documentElement.dataset.navigation),
+      "show",
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.fullscreenElement === document.documentElement,
+      ),
+    );
+    await leave.click();
+    await enter.waitFor();
+    await enter.click();
+    await leave.waitFor();
+    await page.evaluate(() => document.exitFullscreen());
+    await enter.waitFor();
   } finally {
     await page.close();
   }

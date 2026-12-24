@@ -49,19 +49,26 @@ export function useSystemBars(
       // Android can reserve the navigation bar independently of the status bar.
       // With only one theme color available, match both edges to the page.
       root.classList.toggle("shared-bar-color", !coversBottom);
-      if (coversTop && coversBottom) {
+      if (coversTop && coversBottom && !document.fullscreenElement) {
+        root.style.removeProperty("background-color");
         if (meta.content !== "transparent") meta.content = "transparent";
         return;
       }
       const showHeader = detail.value || bar.getBoundingClientRect().bottom > 0;
-      const surface = showHeader && coversBottom ? bar : root;
+      const surface =
+        showHeader && coversBottom && !document.fullscreenElement
+          ? bar
+          : document.body;
       const color = maskedColor(
         getComputedStyle(surface).backgroundColor,
         schedule,
       );
       if (meta.content !== color) meta.content = color;
+      // Some mobile surfaces sample the document canvas rather than theme-color.
+      if (root.style.backgroundColor !== color)
+        root.style.backgroundColor = color;
     };
-    const animationStarted = (event: AnimationEvent) => {
+    const animationStarted = (event: Event) => {
       if (
         event.target instanceof Element &&
         event.target.matches(".p-dialog-mask")
@@ -69,6 +76,8 @@ export function useSystemBars(
         schedule();
     };
     document.addEventListener("animationstart", animationStarted);
+    document.addEventListener("transitionrun", animationStarted);
+    document.addEventListener("fullscreenchange", schedule);
     const observer = new IntersectionObserver(update);
     observer.observe(bar);
     const dialogs = new MutationObserver(schedule);
@@ -82,8 +91,11 @@ export function useSystemBars(
       window.removeEventListener("resize", update);
       stop();
       document.removeEventListener("animationstart", animationStarted);
+      document.removeEventListener("transitionrun", animationStarted);
+      document.removeEventListener("fullscreenchange", schedule);
       cancelAnimationFrame(frame);
       root.classList.remove("standalone", "shared-bar-color");
+      root.style.removeProperty("background-color");
       meta.content = original;
     };
   });

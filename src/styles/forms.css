@@ -77,6 +77,26 @@ body:has(.p-dialog-mask) {
   height: auto;
   padding-block: var(--safe-top) var(--safe-bottom);
 }
+/* Let an early close reverse the current fade instead of restarting at 40%. */
+@supports (transition-behavior: allow-discrete) {
+  :root.standalone .p-dialog-mask.p-overlay-mask {
+    animation: none;
+    transition: background-color 260ms ease-in-out;
+  }
+  :root.standalone .p-dialog-mask.p-overlay-mask-leave-active {
+    background-color: transparent;
+  }
+  @starting-style {
+    :root.standalone .p-dialog-mask.p-overlay-mask {
+      background-color: transparent;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root.standalone .p-dialog-mask.p-overlay-mask {
+      transition: none;
+    }
+  }
+}
 body .p-toast-bottom-center {
   margin-bottom: var(--safe-bottom);
 }

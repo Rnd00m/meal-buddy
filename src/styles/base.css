@@ -22,6 +22,10 @@ h3,
 p {
   margin: 0;
 }
+:root.standalone body {
+  background: var(--page-background);
+  min-height: 100dvh;
+}
 :root.shared-bar-color {
   --header-background: var(--page-background);
 }

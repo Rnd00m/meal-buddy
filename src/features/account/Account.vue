@@ -2,7 +2,8 @@
 import { signupToken, familyInvite } from "./invitations";
 import FamilyPanel from "./FamilyPanel.vue";
 import SignupInvitations from "./SignupInvitations.vue";
-import { offline } from "@/pwa/pwa";
+import { installed, offline } from "@/pwa/pwa";
+import FullscreenSetting from "@/pwa/FullscreenSetting.vue";
 import ScreenWakeSetting from "@/pwa/ScreenWakeSetting.vue";
 import InstallApp from "@/pwa/InstallApp.vue";
 import { useNotifications } from "@/composables/useNotifications";
@@ -168,6 +169,7 @@ function reset() {
     >
   </div>
   <ScreenWakeSetting v-if="!registering" />
+  <FullscreenSetting v-if="installed && !registering" />
   <InstallApp v-if="!registering" />
 </template>
 
