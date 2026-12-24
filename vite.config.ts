@@ -36,7 +36,25 @@ const clientConfig = defineConfig({
         ],
       },
       workbox: {
+        clientsClaim: true,
         globPatterns: ["**/*.{html,js,css,woff2,svg,png,webmanifest}"],
+        // Download the local OCR engine only for people who scan a recipe.
+        globIgnores: ["**/worker.min-*.js", "**/tesseract-core-*.js"],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin &&
+              /^\/assets\/(?:worker\.min-|tesseract-core-|ocr-)/.test(
+                url.pathname,
+              ),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "meal-buddy-ocr",
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 6 },
+            },
+          },
+        ],
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
       },
@@ -46,6 +64,11 @@ const clientConfig = defineConfig({
     rolldownOptions: {
       input: ["index.html", "repair.html"],
       output: {
+        // Tesseract appends the language filename to langPath.
+        assetFileNames: ({ names }) =>
+          names.includes("fra.traineddata.gz")
+            ? "assets/ocr-[hash]/fra.traineddata.gz"
+            : "assets/[name]-[hash][extname]",
         codeSplitting: {
           groups: [{ name: "theme", test: /@primeuix[\\/]themes[\\/]/ }],
         },

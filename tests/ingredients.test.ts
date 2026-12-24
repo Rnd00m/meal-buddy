@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ingredient } from "../server/ingredient.ts";
+import { ingredient } from "../shared/ingredient.ts";
 import { ingredientNames, suggestUnits } from "../shared/ingredients.ts";
 import { shopping, type Card } from "../shared/model.ts";
 

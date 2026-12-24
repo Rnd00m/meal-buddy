@@ -78,7 +78,7 @@ watch(
   },
 );
 function add() {
-  if (authorized()) {
+  if (authorized(true)) {
     recipeId.value = "";
     open("Ajouter une recette");
   }
@@ -101,7 +101,7 @@ function add() {
         </p>
       </div>
       <PButton
-        v-if="!offline"
+        v-if="!offline || state.email"
         class="page-add"
         aria-label="Ajouter une recette"
         @click="add"

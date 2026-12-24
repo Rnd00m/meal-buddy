@@ -561,6 +561,70 @@ try {
           .evaluate((el) => el.hasAttribute("inert")),
       );
     };
+    const bookPage = Buffer.from(
+      await page.evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1050;
+        canvas.height = 650;
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, 1050, 650);
+        ctx.fillStyle = "black";
+        ctx.font = "40px Arial";
+        [
+          "Pain maison",
+          "Pour 4 personnes",
+          "Ingrédients",
+          "250 g de farine",
+          "10 g de sel",
+          "Préparation",
+          "Mélanger la farine et le sel.",
+        ].forEach((line, i) => ctx.fillText(line, 75, 70 + i * 73));
+        return canvas.toDataURL().split(",")[1];
+      }),
+      "base64",
+    );
+    const scanBook = async (target: typeof page, first: boolean) => {
+      const scan = target.getByRole("region", {
+        name: "Importer depuis un livre",
+      });
+      await scan
+        .locator(first ? "input[capture=environment]" : "input[multiple]")
+        .setInputFiles({
+          name: "page.png",
+          mimeType: "image/png",
+          buffer: bookPage,
+        });
+      await scan.getByText("Page 1").waitFor();
+      if (first) {
+        await scan
+          .locator("input[multiple]")
+          .setInputFiles([
+            { name: "page2.jpg", mimeType: "image/jpeg", buffer: source },
+          ]);
+        await click("Retirer la page 2");
+        await click("Recadrer la page 1");
+        await scan.getByRole("slider").first().press("ArrowRight");
+        await click("Terminer le recadrage");
+      }
+      await scan.getByRole("button", { name: "Analyser les photos" }).click();
+      const title = target.getByLabel("Nom de la recette");
+      await title.waitFor({ timeout: 20000 });
+      assert.equal(await title.inputValue(), "Pain maison");
+      assert.equal(await target.locator("img.preview").count(), 0);
+      assert.equal(
+        await target
+          .getByLabel("Ingrédient", { exact: true })
+          .first()
+          .inputValue(),
+        "farine",
+      );
+    };
+    await scanBook(page, true);
+    await imports.click();
+    await page
+      .getByRole("region", { name: "Importer depuis un livre" })
+      .waitFor();
     await page.route(remotePhoto, (route) =>
       route.fulfill({ contentType: "image/jpeg", body: source }),
     );
@@ -1173,7 +1237,7 @@ try {
       ctx.fillRect(0, 0, 1920, 1080);
       return canvas.toDataURL().split(",")[1];
     });
-    await page.locator("input[type=file]").setInputFiles(
+    await page.locator("form input[type=file]").setInputFiles(
       ["meal.png", "plate.png", "dish.png"].map((name) => ({
         name,
         mimeType: "image/png",
@@ -1371,6 +1435,12 @@ try {
       const offlineSalt = offlinePage.getByRole("checkbox", { name: "sel" });
       await offlinePage.getByText(/Paniers et courses disponibles/).waitFor();
       await offlinePage.getByText("Galettes", { exact: true }).waitFor();
+      await offlinePage
+        .getByRole("button", { name: "Ajouter une recette", exact: true })
+        .click();
+      await offlinePage.getByRole("tab", { name: "Imports" }).click();
+      await scanBook(offlinePage, false);
+      await offlinePage.keyboard.press("Escape");
       await offlineTab("Paniers");
       await offlinePage
         .locator(".meal-title")

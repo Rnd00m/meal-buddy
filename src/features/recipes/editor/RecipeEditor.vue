@@ -22,6 +22,8 @@ import { state, current, busy, open } from "@/stores/cookbook";
 import { send } from "@/stores/actions";
 import { recipePhotos, type Recipe } from "@shared/model";
 import TagPicker from "@/features/tags/TagPicker.vue";
+import { offline } from "@/pwa/pwa";
+import BookScan from "./BookScan.vue";
 import PhotoField from "./PhotoField.vue";
 const draftVersion = ref(0);
 
@@ -71,6 +73,14 @@ function editableSteps(text: string) {
 const tagIds = ref([...(current.value?.tagIds ?? [])]);
 const photos = ref<(string | Blob)[]>(recipePhotos(draft.value));
 const steps = ref(editableSteps(draft.value.steps));
+function applyImport(r: Recipe) {
+  if (!r.ingredients.length) r.ingredients.push(blank());
+  tab.value = "create";
+  draftVersion.value++;
+  photos.value = recipePhotos(r);
+  draft.value = r;
+  steps.value = editableSteps(r.steps);
+}
 function load() {
   send<Recipe>("import", { url: url.value }, (r) => {
     if (current.value) {
@@ -84,16 +94,11 @@ function load() {
       );
       return;
     }
-    tab.value = "create";
-    draftVersion.value++;
-    photos.value = recipePhotos(r);
-    draft.value = r;
-    steps.value = editableSteps(r.steps);
+    applyImport(r);
     if (!r.steps)
       notify.warn(
         "Aucune étape trouvée sur cette page. Vous pouvez les saisir dans Préparation.",
       );
-    if (!r.ingredients.length) r.ingredients.push(blank());
   });
 }
 function save() {
@@ -125,7 +130,7 @@ function save() {
 <template>
   <RecipeEditorLayout v-model="tab" :editing="!!current" :importing="busy">
     <template #import>
-      <form @submit.prevent="load">
+      <form v-if="!offline" @submit.prevent="load">
         <InputText
           v-model="url"
           type="url"
@@ -142,6 +147,11 @@ function save() {
           }}</PButton
         >
       </form>
+      <BookScan
+        v-if="!current"
+        :disabled="busy || processing"
+        @import="applyImport"
+      />
     </template>
     <form @submit.prevent="save">
       <label
@@ -243,7 +253,11 @@ function save() {
         <Plus /> Ajouter un ingrédient
       </PButton>
       <StepEditor v-model="steps" />
-      <PButton type="submit" :disabled="busy || processing"
+      <small v-if="offline"
+        >Gardez cette fenêtre ouverte et revenez dans l’application avec une
+        connexion pour enregistrer la recette.</small
+      >
+      <PButton type="submit" :disabled="busy || processing || offline"
         >Enregistrer la recette</PButton
       >
     </form>

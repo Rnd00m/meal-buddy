@@ -142,6 +142,12 @@ Choose **Ajouter un tag** on the recipe page, select or deselect tags and press 
 
 Use **Tags** next to the search field to create, rename, recolor or delete tags across the cookbook. Drag the handle next to a tag or focus it and use the up and down arrows to change the shared filter order. When searching, hidden tags keep their positions. Use the trash icon next to a tag and confirm to remove it from all recipes. The recipes are kept. To filter, toggle individual tags in the same row as **Toutes** and **Favoris**. Results must match every selected tag, the text search and the current category or favorites filter.
 
+### Import a printed recipe
+
+Open **Ajouter une recette → Imports** and choose **Prendre une photo** or **Galerie**. Add JPEG, PNG or WebP pages (20 MiB per file) in reading order. Crop the page or select the ingredients and preparation separately for a book with columns. Check the portions, units, times and steps before saving. Missing portions default to one with a warning.
+
+Tesseract.js runs in a browser worker. The first scan downloads the OCR engine and French language data from this app. The installed PWA caches these assets for offline scans. Pages stay in memory on the device and never become cover photos. Keep the editor open until you are online to save a recipe. Clearing site data removes the OCR cache.
+
 ### How imports and quantities work
 
 - **Recipe import** reads Recipe JSON-LD, including nested sections and HTML lists. When instructions are missing or flattened, the importer also checks Jow page data and HTML patterns used by Marmiton, Jow, 750g, CuisineAZ, Cuisine Actuelle, Le Journal des Femmes and Ptitchef. Other sites using Schema.org recipe markup or WordPress Recipe Maker may also work. Review each numbered step, edit its text or use the arrow buttons to reorder steps before saving. When editing a saved recipe, importing a link updates only the preparation steps in the draft. Save to apply the change. Pages that block requests or generate their data with JavaScript may require manual entry.

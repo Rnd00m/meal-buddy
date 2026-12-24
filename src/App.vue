@@ -41,6 +41,7 @@ const Planner = defineAsyncComponent(
 );
 const notify = useNotifications();
 const recipeProgress = computed(() => {
+  if (pendingAction.value === "scan") return "Analyse des photos en cours…";
   if (pendingAction.value === "import")
     return current.value
       ? "Import des étapes en cours…"

@@ -4,7 +4,7 @@ import { load, type CheerioAPI } from "cheerio/slim";
 import type { Recipe } from "../shared/model.ts";
 import { searchText } from "../shared/text.ts";
 import { joinSteps } from "../shared/steps.ts";
-import { ingredient } from "./ingredient.ts";
+import { ingredient } from "../shared/ingredient.ts";
 
 type Entry = Record<string, unknown>;
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : [x]);

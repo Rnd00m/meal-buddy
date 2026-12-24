@@ -1,4 +1,4 @@
-import { normalizeIngredient } from "../shared/ingredients.ts";
+import { normalizeIngredient } from "./ingredients.ts";
 export function ingredient(raw: string) {
   const line = raw
     .trim()
