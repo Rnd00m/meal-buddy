@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemePicker from "@/components/ThemePicker.vue";
 import { formatDuration } from "@shared/durations";
 import ScreenWakeSetting from "@/pwa/ScreenWakeSetting.vue";
 import { offline } from "@/pwa/pwa";
@@ -58,6 +59,7 @@ function confirmRecipeDeletion(recipe: Card) {
         <div class="row">
           <RecipeDuration :minutes="recipe.minutes" />
           <ScreenWakeSetting compact />
+          <div class="mobile-theme"><ThemePicker /></div>
         </div>
       </div>
     </header>
@@ -155,6 +157,22 @@ function confirmRecipeDeletion(recipe: Card) {
   </main>
 </template>
 <style scoped>
+.mobile-theme {
+  display: none;
+}
+@media (width <= 760px) {
+  .mobile-theme {
+    display: flex;
+  }
+  .recipe-page header .row {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .recipe-page header .duration {
+    margin-inline-end: 6px;
+    white-space: nowrap;
+  }
+}
 .recipe-page {
   --gutter: clamp(16px, 4.5vw, 24px);
   overflow-wrap: anywhere;
@@ -191,7 +209,7 @@ header > .row > .p-button {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #67736a;
+  color: var(--p-text-muted-color);
   font-size: 14px;
 }
 .timings dd {

@@ -21,7 +21,7 @@ createApp(App)
         hidePassword: "Masquer le mot de passe",
       },
     },
-    theme: { preset: mealBuddyTheme, options: { darkModeSelector: false } },
+    theme: { preset: mealBuddyTheme, options: { darkModeSelector: ".dark" } },
   })
   .use(ToastService)
   .use(ConfirmationService)

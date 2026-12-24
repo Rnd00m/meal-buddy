@@ -104,7 +104,7 @@ li {
   cursor: grabbing;
 }
 .moving {
-  background: var(--p-primary-50);
+  background: var(--orange-soft);
   opacity: 0.55;
 }
 </style>

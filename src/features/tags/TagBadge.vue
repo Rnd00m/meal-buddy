@@ -30,8 +30,12 @@ defineProps<{ tag: RecipeTag; compact?: boolean; selected?: boolean }>();
 }
 .tag-badge.compact,
 .tag-badge.selected {
-  background: color-mix(in srgb, var(--tag-color) 15%, white);
-  color: #172f30;
+  background: color-mix(
+    in srgb,
+    var(--tag-color) 15%,
+    var(--p-content-background)
+  );
+  color: light-dark(#172f30, #f3f8f6);
   border: 1px solid color-mix(in srgb, var(--tag-color) 55%, var(--line));
 }
 .tag-dot {

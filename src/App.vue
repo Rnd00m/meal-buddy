@@ -156,7 +156,7 @@ window.addEventListener("hashchange", handleInvite);
   flex-wrap: wrap;
   gap: 0 12px;
   padding: 6px 12px;
-  background: var(--p-primary-50);
+  background: var(--orange-soft);
   font-size: 14px;
 }
 </style>

@@ -32,7 +32,7 @@ const count = defineModel<number>({ required: true });
 .portions {
   display: inline-flex;
   align-items: center;
-  background: #f5f6f2;
+  background: var(--subtle-background);
   border-radius: 22px;
   color: var(--green);
   font-size: 14px;
@@ -45,7 +45,7 @@ button {
   border-radius: 50%;
 }
 button:enabled:hover {
-  background: #e8f1e9;
+  background: var(--accent-soft);
 }
 button svg {
   width: 16px;

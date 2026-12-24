@@ -29,6 +29,43 @@ export async function testSystemBars(browser: Browser, origin: string) {
         "",
       /viewport-fit=cover/,
     );
+    const picker = page.getByRole("button", { name: /^Thème ·/ });
+    const choose = async (name: string) => {
+      await picker.click();
+      await page.getByRole("menuitemradio", { name, exact: true }).click();
+      await page.getByRole("menu").waitFor({ state: "hidden" });
+    };
+    const surface = () =>
+      page
+        .locator("article")
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await color("rgb(18, 26, 24)");
+    assert.equal(await surface(), "rgb(28, 41, 37)");
+    await choose("Clair");
+    await color("rgb(250, 249, 245)");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Thème · Clair" }).waitFor();
+    assert.equal(await surface(), "rgb(255, 255, 255)");
+    await page.setViewportSize({ width: 320, height: 680 });
+    await page.locator("article .picture").first().click();
+    await page.locator(".recipe-page").waitFor();
+    assert.equal(await picker.count(), 1);
+    await choose("Sombre");
+    await page.emulateMedia({ colorScheme: "light" });
+    await color("rgb(18, 26, 24)");
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      320,
+    );
+    await choose("Système");
+    await color("rgb(250, 249, 245)");
+    await page.setViewportSize({ width: 1120, height: 900 });
+    assert.equal(await picker.count(), 1);
+    await page.getByRole("button", { name: "Retour", exact: true }).click();
+    await page.locator(".recipe-page").waitFor({ state: "hidden" });
+    await page.setViewportSize({ width: 360, height: 720 });
     const session = await page.context().newCDPSession(page);
     const insets = async (top: number, bottom: number) => {
       await session.send("Emulation.setSafeAreaInsetsOverride", {

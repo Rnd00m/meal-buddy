@@ -16,20 +16,27 @@ export const mealBuddyTheme = definePreset(Aura, {
       900: "#6d2919",
       950: "#3d120a",
     },
+    surface: {
+      600: "light-dark({slate.600}, #526760)",
+      700: "light-dark({slate.700}, #3b5049)",
+      800: "light-dark({slate.800}, #2a3b35)",
+      900: "light-dark({slate.900}, #1c2925)",
+      950: "light-dark({slate.950}, #121a18)",
+    },
     text: {
-      color: "#203e34",
-      hoverColor: "#204d3d",
-      mutedColor: "#67736a",
+      color: "light-dark(#203e34, #e9f2ed)",
+      hoverColor: "light-dark(#204d3d, #abdfc8)",
+      mutedColor: "light-dark(#67736a, #afc2b9)",
     },
     formField: {
       color: "{text.color}",
       placeholderColor: "{text.muted.color}",
-      borderColor: "#dcded8",
+      borderColor: "light-dark(#dcded8, #476057)",
       borderRadius: "12px",
       hoverBorderColor: "{primary.400}",
     },
     list: {
-      option: { focusBackground: "#faf9f5" },
+      option: { focusBackground: "light-dark(#faf9f5, #2a3b35)" },
     },
   },
   components: {
@@ -37,16 +44,16 @@ export const mealBuddyTheme = definePreset(Aura, {
       root: { width: "min(22rem, calc(100vw - 24px))", borderRadius: "14px" },
       success: {
         color: "{text.hover.color}",
-        background: "#eef6ef",
-        borderColor: "#c5dfca",
+        background: "light-dark(#eef6ef, #1b362b)",
+        borderColor: "light-dark(#c5dfca, #3c6853)",
       },
     },
     button: {
       text: {
         primary: {
           color: "{text.hover.color}",
-          hoverBackground: "#e8f1e9",
-          activeBackground: "#d9e8dd",
+          hoverBackground: "light-dark(#e8f1e9, #2c463d)",
+          activeBackground: "light-dark(#d9e8dd, #385649)",
         },
       },
     },

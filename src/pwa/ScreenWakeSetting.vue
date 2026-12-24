@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Sun, SunDim } from "@lucide/vue";
+import { Lightbulb, LightbulbOff } from "@lucide/vue";
 import ToggleSwitch from "primevue/toggleswitch";
 import { active, enabled, supported } from "./screenWakeLock";
 defineProps<{ compact?: boolean }>();
@@ -19,7 +19,9 @@ const label = "Garder l’écran allumé";
       :title="enabled ? 'Autoriser la mise en veille' : label"
       @click="enabled = !enabled"
     >
-      <template #icon><Sun v-if="active" /><SunDim v-else /></template>
+      <template #icon
+        ><Lightbulb v-if="active" /><LightbulbOff v-else
+      /></template>
     </PButton>
   </template>
   <div v-else class="wake-setting">

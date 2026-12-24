@@ -12,6 +12,10 @@
   }
 }
 @media (max-width: 960px) {
+  .header-actions {
+    max-width: none;
+    flex: none;
+  }
   .account {
     width: 44px;
     height: var(--control-height);

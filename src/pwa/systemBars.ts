@@ -1,3 +1,4 @@
+import { dark } from "@/styles/appearance";
 import { onMounted, onUnmounted, watch, type Ref } from "vue";
 
 // Composite the actual PrimeVue backdrop colors, including nested dialogs.
@@ -82,7 +83,7 @@ export function useSystemBars(
     const dialogs = new MutationObserver(schedule);
     dialogs.observe(document.body, { childList: true });
     window.addEventListener("resize", update);
-    const stop = watch(detail, update, { flush: "post" });
+    const stop = watch([detail, dark], update, { flush: "post" });
     update();
     cleanup = () => {
       observer.disconnect();

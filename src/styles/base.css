@@ -4,14 +4,15 @@
     sans-serif;
   color: var(--p-text-color);
   --control-height: 44px;
-  --header-background: #fff;
-  --page-background: #faf9f5;
+  --header-background: var(--p-content-background);
+  --accent-soft: light-dark(#e8f1e9, #2c463d);
+  --orange-soft: light-dark(var(--p-primary-50), #4a2a20);
+  --subtle-background: light-dark(#f5f6f2, #283a34);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  background: var(--page-background);
   --green: var(--p-text-hover-color);
   --orange: var(--p-primary-color);
-  --line: #e4e6df;
+  --line: light-dark(#e4e6df, #354941);
 }
 * {
   box-sizing: border-box;

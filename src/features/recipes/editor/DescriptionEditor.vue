@@ -100,6 +100,6 @@ function update({ instance }: { instance: Quill }) {
   border-radius: 8px;
 }
 .description-editor :deep(.ql-toolbar button.ql-active) {
-  background: var(--p-primary-50);
+  background: var(--orange-soft);
 }
 </style>

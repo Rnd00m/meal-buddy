@@ -285,6 +285,10 @@ For phone access, deploy the production server behind HTTPS. A phone's localhost
 - **iPhone or iPad** — In Safari, use **Share** → **Add to Home Screen**. Choose **Open as Web App** if prompted.
 - **Updates** — The app checks for updates on launch and when it returns to the foreground. Finish your edits, then select **Mettre à jour** when prompted. On older builds, close every Meal Buddy tab and installed window, then reopen the app online.
 
+#### Appearance
+
+Use the sun and moon button in the header or on a mobile recipe page to choose **Clair**, **Sombre** or **Système**. The default **Système** setting follows changes to the device theme immediately. A manual selection is saved in this browser and works offline. The light bulb on a recipe controls screen wake independently.
+
 #### Android gesture navigation
 
 Meal Buddy uses standalone display mode with `viewport-fit=cover`. When Chrome exposes the gesture area, the page scrolls behind the navigation handle and safe-area padding keeps the last item reachable. Chrome controls whether that area is available. See [Chromium’s Android web app architecture](https://chromium.googlesource.com/chromium/src/+/main/components/webapps/docs/android_architecture.md) for platform support.

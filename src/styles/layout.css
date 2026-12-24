@@ -63,14 +63,27 @@ header {
   width: 28px;
   height: 28px;
 }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 32%;
+}
 .account {
+  min-width: 0;
   padding: 11px 17px;
   border-radius: 40px;
   font-size: 15px;
-  background: white;
+  background: var(--p-content-background);
   border: 1px solid var(--line);
-  max-width: 28%;
+
   overflow: hidden;
+}
+.account span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .page-nav.p-tablist,
 .page-nav .p-tablist-content {
@@ -80,7 +93,7 @@ header {
   gap: 8px;
 }
 .page-nav .p-tab {
-  color: #69736c;
+  color: var(--p-text-muted-color);
   border: none;
   margin: 0;
   border-radius: 40px;
@@ -92,7 +105,7 @@ header {
 }
 .page-nav .p-tab[aria-selected="true"],
 .meta > button {
-  background: #e8f1e9;
+  background: var(--accent-soft);
   color: var(--green);
 }
 .spread {
@@ -104,7 +117,7 @@ h1 {
   letter-spacing: -2px;
 }
 p {
-  color: #707870;
+  color: var(--p-text-muted-color);
   line-height: 1.55;
   margin-top: 6px;
 }

@@ -8,7 +8,7 @@
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="theme-color" content="#faf9f5" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
@@ -18,7 +18,28 @@
     <meta name="apple-mobile-web-app-title" content="Meal Buddy" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Meal Buddy · Carnet de recettes</title>
+    <script>
+      // Set the initial scheme before loading Vue, including an offline launch.
+      try {
+        const saved = localStorage.getItem("meal-buddy:theme");
+        if (saved === "light" || saved === "dark")
+          document.documentElement.dataset.theme = saved;
+      } catch {
+        // Storage can be disabled.
+      }
+    </script>
     <style>
+      :root {
+        color-scheme: light dark;
+        --page-background: light-dark(#faf9f5, #121a18);
+        background: var(--page-background);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
       #startup {
         margin: 20vh auto 0;
         padding: 1.5rem;
@@ -26,13 +47,13 @@
         font:
           1rem/1.5 system-ui,
           sans-serif;
-        color: #203e34;
+        color: light-dark(#203e34, #e9f2ed);
       }
       #startup strong {
         font-size: 1.75rem;
       }
       #startup a {
-        color: #b2401e;
+        color: light-dark(#b2401e, #ffa47d);
         font-weight: 600;
       }
       #app[data-v-app] + #startup {

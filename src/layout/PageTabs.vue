@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemePicker from "@/components/ThemePicker.vue";
 import {
   BookOpen,
   ChefHat,
@@ -170,14 +171,17 @@ function endSwipe(event: TouchEvent) {
             <component :is="icon" />{{ title }}
           </Tab>
         </TabList>
-        <PButton
-          unstyled
-          class="account"
-          :aria-label="accountLabel"
-          @click="$emit('account')"
-        >
-          <UserRound /><span>{{ accountLabel }}</span>
-        </PButton>
+        <div class="header-actions">
+          <ThemePicker />
+          <PButton
+            unstyled
+            class="account"
+            :aria-label="accountLabel"
+            @click="$emit('account')"
+          >
+            <UserRound /><span>{{ accountLabel }}</span>
+          </PButton>
+        </div>
       </div>
     </header>
     <slot name="detail" />
