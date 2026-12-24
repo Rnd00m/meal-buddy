@@ -1,5 +1,6 @@
-const maxScanSide = 2200;
 import type { Region } from "./scanText";
+
+const maxScanSide = 2400;
 
 export type ScanPage = {
   region: Region;
@@ -66,4 +67,62 @@ export function cropPage({
       (-source.height * top) / 100,
     );
   return cropped;
+}
+
+// A local mean preserves faint print in shadows. The summed-area table makes
+// the cost per pixel independent of the size of the surrounding window.
+export function enhancePrint(image: HTMLCanvasElement) {
+  const ctx = image.getContext("2d")!;
+  const { width, height } = image;
+  const pixels = ctx.getImageData(0, 0, width, height);
+  const { data } = pixels;
+  const stride = width + 1;
+  const sums = new Uint32Array(stride * (height + 1));
+  for (let y = 0; y < height; y++) {
+    let sum = 0;
+    for (let x = 0; x < width; x++) {
+      const i = 4 * (y * width + x);
+      data[i] = (data[i] + data[i + 1] * 2 + data[i + 2]) / 4;
+      sum += data[i];
+      sums[(y + 1) * stride + x + 1] = sums[y * stride + x + 1] + sum;
+    }
+  }
+  const radius = Math.max(9, Math.round(Math.max(width, height) / 115));
+  for (let y = 0; y < height; y++) {
+    const top = Math.max(0, y - radius),
+      bottom = Math.min(height, y + radius + 1);
+    for (let x = 0; x < width; x++) {
+      const left = Math.max(0, x - radius),
+        right = Math.min(width, x + radius + 1);
+      const mean =
+        (sums[bottom * stride + right] -
+          sums[bottom * stride + left] -
+          sums[top * stride + right] +
+          sums[top * stride + left]) /
+        ((right - left) * (bottom - top));
+      const i = 4 * (y * width + x);
+      data[i] = data[i + 1] = data[i + 2] = 255 - (mean - data[i] - 5) * 4;
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+}
+
+// A thin display font benefits from slightly thicker strokes on a separate pass.
+export function titleImage(
+  image: HTMLCanvasElement,
+  box: { x0: number; y0: number; x1: number; y1: number },
+  angle: number,
+) {
+  const { x0, y0, x1, y1 } = box;
+  const title = canvas(x1 - x0 + 50, y1 - y0 + 140);
+  const ctx = title.getContext("2d")!;
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, title.width, title.height);
+  ctx.globalCompositeOperation = "darken";
+  ctx.translate(image.width / 2 - x0 + 25, image.height / 2 - y0 + 70);
+  ctx.rotate(angle);
+  for (let x = 0; x < 3; x++)
+    for (let y = 0; y < 3; y++)
+      ctx.drawImage(image, x - image.width / 2, y - image.height / 2);
+  return title;
 }

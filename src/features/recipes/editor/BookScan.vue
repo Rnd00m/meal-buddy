@@ -1,6 +1,15 @@
 <script setup lang="ts">
+import { moveItem } from "@/utils/moveItem";
 import { computed, ref } from "vue";
-import { Camera, Images, Crop, Trash2, ScanText } from "@lucide/vue";
+import {
+  ArrowDown,
+  ArrowUp,
+  Camera,
+  Images,
+  Crop,
+  Trash2,
+  ScanText,
+} from "@lucide/vue";
 import Divider from "primevue/divider";
 import Slider from "primevue/slider";
 import Select from "primevue/select";
@@ -33,9 +42,13 @@ async function add(event: Event) {
   if (locked.value || !files.length) return;
   preparing.value = true;
   try {
-    for (const file of files) pages.value.push(await preparePage(file));
-  } catch (error) {
-    report(error);
+    for (const file of files) {
+      try {
+        pages.value.push(await preparePage(file));
+      } catch (error) {
+        report(error);
+      }
+    }
   } finally {
     preparing.value = false;
   }
@@ -46,11 +59,13 @@ function remove(index: number) {
 }
 function split(page: ScanPage, index: number) {
   page.region = "ingredients";
-  page.horizontal = [0, 50];
+  const [left, right] = page.horizontal;
+  const middle = Math.round((left + right) / 2);
+  page.horizontal = [left, middle];
   pages.value.splice(index + 1, 0, {
     ...page,
     region: "steps",
-    horizontal: [50, 100],
+    horizontal: [middle, right],
     vertical: [...page.vertical],
   });
   editing.value = page;
@@ -76,7 +91,10 @@ async function analyze() {
   <Divider v-if="!offline" align="center">ou</Divider>
   <section class="stack scan" aria-label="Importer depuis un livre">
     <strong>Recette en photo</strong>
-    <small>Ajoutez les pages d’une même recette dans l’ordre de lecture.</small>
+    <small
+      >Photographiez chaque page ou sélectionnez plusieurs images dans la
+      galerie. Elles seront réunies en une seule recette.</small
+    >
     <input
       ref="camera"
       hidden
@@ -99,7 +117,9 @@ async function analyze() {
         variant="outlined"
         :disabled="locked"
         @click="camera?.click()"
-        ><Camera />Prendre une photo</PButton
+        ><Camera />{{
+          pages.length ? "Ajouter une photo" : "Prendre une photo"
+        }}</PButton
       >
       <PButton
         type="button"
@@ -132,13 +152,33 @@ async function analyze() {
           ><Trash2
         /></PButton>
       </div>
-      <Select
-        v-model="page.region"
-        :options="regions"
-        option-label="label"
-        option-value="value"
-        :aria-label="'Contenu de la page ' + (index + 1)"
-      />
+      <div class="page-options">
+        <Select
+          v-model="page.region"
+          :options="regions"
+          option-label="label"
+          option-value="value"
+          :aria-label="'Contenu de la page ' + (index + 1)"
+        />
+        <template v-if="pages.length > 1">
+          <PButton
+            type="button"
+            variant="text"
+            :disabled="locked || index === 0"
+            :aria-label="'Monter la page ' + (index + 1)"
+            @click="pages = moveItem(pages, index, index - 1)"
+            ><ArrowUp
+          /></PButton>
+          <PButton
+            type="button"
+            variant="text"
+            :disabled="locked || index === pages.length - 1"
+            :aria-label="'Descendre la page ' + (index + 1)"
+            @click="pages = moveItem(pages, index, index + 1)"
+            ><ArrowDown
+          /></PButton>
+        </template>
+      </div>
       <div v-if="editing === page" class="crop">
         <PButton
           v-if="page.region === 'auto'"
@@ -206,6 +246,14 @@ async function analyze() {
 }
 .row strong {
   margin-right: auto;
+}
+.page-options {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.page-options .p-button {
+  padding: 8px;
 }
 .page {
   display: grid;

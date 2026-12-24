@@ -144,7 +144,7 @@ Use **Tags** next to the search field to create, rename, recolor or delete tags 
 
 ### Import a printed recipe
 
-Open **Ajouter une recette → Imports** and choose **Prendre une photo** or **Galerie**. Add JPEG, PNG or WebP pages (20 MiB per file) in reading order. Crop the page or select the ingredients and preparation separately for a book with columns. Check the portions, units, times and steps before saving. Missing portions default to one with a warning.
+Open **Ajouter une recette → Imports** and choose **Prendre une photo** or **Galerie**. Add JPEG, PNG or WebP pages (20 MiB per file) from the camera, the gallery or both. Use the arrows to arrange pages in reading order. Photos are processed sequentially into a single draft. Crop the page or select the ingredients and preparation separately for a book with columns. Check the portions, units, times and steps before saving. Missing portions default to one with a warning.
 
 Tesseract.js runs in a browser worker. The first scan downloads the OCR engine and French language data from this app. The installed PWA caches these assets for offline scans. Pages stay in memory on the device and never become cover photos. Keep the editor open until you are online to save a recipe. Clearing site data removes the OCR cache.
 

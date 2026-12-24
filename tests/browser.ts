@@ -561,29 +561,34 @@ try {
           .evaluate((el) => el.hasAttribute("inert")),
       );
     };
-    const bookPage = Buffer.from(
-      await page.evaluate(() => {
-        const canvas = document.createElement("canvas");
-        canvas.width = 1050;
-        canvas.height = 650;
-        const ctx = canvas.getContext("2d")!;
-        ctx.fillStyle = "white";
-        ctx.fillRect(0, 0, 1050, 650);
-        ctx.fillStyle = "black";
-        ctx.font = "40px Arial";
-        [
-          "Pain maison",
-          "Pour 4 personnes",
-          "Ingrédients",
-          "250 g de farine",
-          "10 g de sel",
-          "Préparation",
-          "Mélanger la farine et le sel.",
-        ].forEach((line, i) => ctx.fillText(line, 75, 70 + i * 73));
-        return canvas.toDataURL().split(",")[1];
-      }),
-      "base64",
-    );
+    const bookPage = async (lines: string[]) =>
+      Buffer.from(
+        await page.evaluate((lines) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 1050;
+          canvas.height = 650;
+          const ctx = canvas.getContext("2d")!;
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, 1050, 650);
+          ctx.fillStyle = "black";
+          ctx.font = "40px Arial";
+          lines.forEach((line, i) => ctx.fillText(line, 75, 70 + i * 73));
+          return canvas.toDataURL().split(",")[1];
+        }, lines),
+        "base64",
+      );
+    const cover = await bookPage([
+      "Pain maison",
+      "Pour 4 personnes",
+      "Ingrédients",
+      "250 g de farine",
+      "10 g de sel",
+    ]);
+    const instructions = await bookPage([
+      "Préparation",
+      "Mélanger la farine et le sel.",
+      "Pétrir la pâte pendant dix minutes.",
+    ]);
     const scanBook = async (target: typeof page, first: boolean) => {
       const scan = target.getByRole("region", {
         name: "Importer depuis un livre",
@@ -593,24 +598,40 @@ try {
         .setInputFiles({
           name: "page.png",
           mimeType: "image/png",
-          buffer: bookPage,
+          buffer: cover,
         });
       await scan.getByText("Page 1").waitFor();
+      const secondPage = {
+        name: "suite.png",
+        mimeType: "image/png",
+        buffer: instructions,
+      };
       if (first) {
         await scan
           .locator("input[multiple]")
           .setInputFiles([
-            { name: "page2.jpg", mimeType: "image/jpeg", buffer: source },
+            { name: "test.jpg", mimeType: "image/jpeg", buffer: source },
+            secondPage,
           ]);
-        await click("Retirer la page 2");
+        await click("Monter la page 3");
+        await click("Retirer la page 3");
         await click("Recadrer la page 1");
         await scan.getByRole("slider").first().press("ArrowRight");
         await click("Terminer le recadrage");
+      } else {
+        await scan
+          .locator("input[capture=environment]")
+          .setInputFiles(secondPage);
+        await scan.getByText("Page 2").waitFor();
       }
       await scan.getByRole("button", { name: "Analyser les photos" }).click();
       const title = target.getByLabel("Nom de la recette");
       await title.waitFor({ timeout: 20000 });
       assert.equal(await title.inputValue(), "Pain maison");
+      assert.match(
+        await target.locator("#step-0").inputValue(),
+        /farine et le sel/,
+      );
       assert.equal(await target.locator("img.preview").count(), 0);
       assert.equal(
         await target
