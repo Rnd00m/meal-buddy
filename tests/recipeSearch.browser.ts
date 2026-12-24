@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import type { Browser } from "playwright";
+import { examples } from "../server/seed.ts";
+
+export async function testRecipeSearch(browser: Browser, origin: string) {
+  const page = await browser.newPage({ viewport: { width: 375, height: 720 } });
+  page.setDefaultTimeout(5000);
+  try {
+    const recipes = Array.from({ length: 55 }, (_, i) => ({
+      ...examples[0],
+      id: String(i),
+      title: "Recette " + i,
+      image: "",
+      category: i >= 53 ? "Dessert" : "Plat",
+      ingredients: [{ qty: 1, unit: "", name: i === 54 ? "pêche" : "riz" }],
+    }));
+    await page.route("**/api/examples", (route) =>
+      route.fulfill({ json: recipes }),
+    );
+    await page.goto(origin);
+    const cards = page.locator("article");
+    await cards.first().waitFor();
+    assert.equal(await cards.count(), 24);
+    const search = page.getByRole("searchbox");
+    await page.getByRole("button", { name: "Desserts", exact: true }).click();
+    assert.equal(await cards.count(), 2);
+    await search.fill("peche");
+    assert.deepEqual(await cards.locator(".title").allTextContents(), [
+      "Recette 54",
+    ]);
+    await search.clear();
+    await page.getByRole("button", { name: "Toutes", exact: true }).click();
+    for (const count of [48, 55]) {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await cards.nth(count - 1).waitFor();
+      assert.equal(await cards.count(), count);
+    }
+    await cards.last().locator(".title").click();
+    await page.locator(".recipe-page").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".recipe-page").waitFor({ state: "hidden" });
+    assert.equal(await cards.count(), 55);
+    await search.fill("Recette 54");
+    assert.equal(await cards.count(), 1);
+    await search.clear();
+    assert.equal(await cards.count(), 24);
+  } finally {
+    await page.close();
+  }
+}

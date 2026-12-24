@@ -130,7 +130,7 @@ Express runs Vite in development mode and serves the API under `/api`. Leave the
 1. **Create an account.** Open a registration link or scan a registration QR code while signed out. Enter a nickname, email address and password, then confirm your email before signing in. The live checklist requires at least 12 characters, an uppercase letter, a lowercase letter, a digit and a special character.
 2. **Save a recipe.** Select **Ajouter une recette**. Use **Création** to enter a recipe manually or open **Imports**, paste a recipe URL and select **Importer**. The prefilled recipe opens in **Création**. Review the quantities and units before saving.
 3. **Create a menu.** Open **Paniers** → **Nouveau panier**. The suggested title uses the current ISO week number. Choose an optional default serving count. If you skip this step, adding your first meal creates a basket automatically.
-4. **Choose meals.** Search by recipe or ingredient, filter by category or favorites, then adjust servings with **−** and **+**. Use the separate add button on the card. A basket icon indicates that the recipe is already in the selected basket.
+4. **Choose meals.** Cards appear in batches of 24 as you scroll. Search the entire cookbook by recipe or ingredient, filter by category or favorites, then adjust servings with **−** and **+**. Use the separate add button on the card. A basket icon indicates that the recipe is already in the selected basket.
 5. **Adjust the plan.** Change servings directly in **Paniers**. **Remplacer** opens the recipe search and keeps the original meal until you choose a replacement. Each recipe can appear once per basket.
 6. **Shop.** Open **Courses** to check off items. Meal changes recalculate quantities and reset check marks. Use the device share menu when available, or copy the list into Google Keep. Interactive checkboxes stay in Meal Buddy.
 
@@ -299,7 +299,7 @@ Turn on **Garder l’écran allumé** in the account dialog or use the sun butto
 
 #### Offline access
 
-Open the production app online on the device you will take shopping. Sign in, let the cookbook load and open the basket you plan to use. The service worker caches the app shell on HTTPS or localhost. You can reopen it offline in the same browser or installed PWA.
+Open the production app online on the device you will take shopping. Sign in and let the cookbook sync. IndexedDB stores all baskets and their recipes even if their cards have never been displayed. Shopping lists are computed locally from saved ingredients, portions, item order and checked items. The service worker caches the app shell on HTTPS or localhost. You can reopen it offline in the same browser or installed PWA.
 
 - Browse cached recipes, open meals from a basket, add, replace or remove meals, adjust portions, reorder groceries and check items off. Creating or deleting baskets, editing recipes, downloading photos and signing out require a connection.
 - IndexedDB stores the last cookbook snapshot and a separate queue of changes per account and workspace. A temporary toast shows pending changes without moving the page. A second toast confirms when synchronization finishes after reconnecting. Once the network is available, switch back to Meal Buddy or reopen it. The app checks connectivity when it regains focus and refreshes family data before replaying pending edits. If the attempt fails, changes stay queued until the next return. Deleted baskets are never recreated automatically.

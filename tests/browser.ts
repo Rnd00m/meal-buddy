@@ -1,3 +1,4 @@
+import { testRecipeSearch } from "./recipeSearch.browser.ts";
 import { checkGestureArea, testSystemBars } from "./systemBars.browser.ts";
 import { testScreenWake } from "./screenWake.browser.ts";
 import { chromium, type Locator } from "playwright";
@@ -11,6 +12,7 @@ const { savedBasket, stop, remoteFavorite, releaseUpdate, confirmAddress } =
 try {
   const browser = await chromium.launch();
   try {
+    await testRecipeSearch(browser, "http://127.0.0.1:5197");
     await testSystemBars(browser, "http://127.0.0.1:5197");
     await testScreenWake(browser, "http://127.0.0.1:5197");
     const context = await browser.newContext({

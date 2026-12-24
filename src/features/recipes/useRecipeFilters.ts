@@ -66,9 +66,10 @@ export function useRecipeFilters(replacement: Ref<Meal | undefined>) {
         (!filter.value ||
           filter.value === r.category ||
           (filter.value === "Favoris" && favorite(r))) &&
-        searchText(
-          [r.title, ...r.ingredients.map((i) => i.name)].join(" "),
-        ).includes(query),
+        (!query ||
+          searchText(
+            [r.title, ...r.ingredients.map((i) => i.name)].join(" "),
+          ).includes(query)),
     );
   });
   watch(() => state.value.email, resetFilters);

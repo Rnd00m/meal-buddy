@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { offline } from "@/pwa/pwa";
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { BookOpen, Plus, Search } from "@lucide/vue";
 import InputText from "primevue/inputtext";
 import IconField from "primevue/iconfield";
@@ -32,25 +32,51 @@ const {
     resetFilters,
   },
 } = useRecipeBook();
+// Keep the full filtered cookbook available for basket and offline lookups.
+const batchSize = 24;
+const limit = ref(batchSize);
+const visibleRecipes = computed(() => list.value.slice(0, limit.value));
+const sentinel = ref<HTMLElement>();
+watch(sentinel, (target, _, cleanup) => {
+  if (!target) return;
+  if (!("IntersectionObserver" in window)) {
+    limit.value = Infinity;
+    return;
+  }
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (entry.isIntersecting && target === sentinel.value)
+        limit.value += batchSize;
+    },
+    { rootMargin: "0px 0px 600px" },
+  );
+  observer.observe(target);
+  cleanup(() => observer.disconnect());
+});
+
 const results = ref<HTMLElement>();
 const keepSearchPinned = ref(false);
 watch(results, () => {
   keepSearchPinned.value = false;
 });
-watch([search, filter, selectedTags], async () => {
-  const panel = results.value;
-  // Only restore an already pinned search. The list can shrink during patching.
-  if (!panel) return;
-  const offset = parseFloat(getComputedStyle(panel).scrollMarginTop);
-  keepSearchPinned.value = panel.getBoundingClientRect().top <= offset + 1;
-  if (!keepSearchPinned.value) return;
-  await nextTick();
-  if (results.value !== panel) return;
-  const top = Math.ceil(
-    window.scrollY + panel.getBoundingClientRect().top - offset,
-  );
-  window.scrollTo({ top, behavior: "instant" });
-});
+watch(
+  [search, filter, selectedTags, replacement, () => state.value.email],
+  async () => {
+    limit.value = batchSize;
+    const panel = results.value;
+    // Only restore an already pinned search. The list can shrink during patching.
+    if (!panel) return;
+    const offset = parseFloat(getComputedStyle(panel).scrollMarginTop);
+    keepSearchPinned.value = panel.getBoundingClientRect().top <= offset + 1;
+    if (!keepSearchPinned.value) return;
+    await nextTick();
+    if (results.value !== panel) return;
+    const top = Math.ceil(
+      window.scrollY + panel.getBoundingClientRect().top - offset,
+    );
+    window.scrollTo({ top, behavior: "instant" });
+  },
+);
 function add() {
   if (authorized()) {
     recipeId.value = "";
@@ -130,8 +156,18 @@ function add() {
         </div>
       </div>
       <div class="grid">
-        <RecipeCard v-for="recipe in list" :key="recipe.id" :recipe="recipe" />
+        <RecipeCard
+          v-for="recipe in visibleRecipes"
+          :key="recipe.id"
+          :recipe="recipe"
+        />
       </div>
+      <div
+        v-if="list.length > limit"
+        :key="limit"
+        ref="sentinel"
+        aria-hidden="true"
+      ></div>
       <div v-if="!list.length" class="empty">
         <BookOpen />
         <h3>

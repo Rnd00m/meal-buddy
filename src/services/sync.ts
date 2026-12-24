@@ -27,7 +27,7 @@ function merge<T extends { id: string }>(items: Ordered<T>[], rows: Row<T>[]) {
 }
 
 export function cookbookSync(
-  apply: (state: State) => void,
+  apply: (state: State) => Promise<void>,
   failed: (message: string) => void,
 ) {
   let user = "",
@@ -89,7 +89,7 @@ export function cookbookSync(
       space = next;
       revision = version;
       stamp = token;
-      apply({ ...profile, recipes, baskets, tags });
+      await apply({ ...profile, recipes, baskets, tags });
     });
     queue = task.catch(() => {});
     return task;

@@ -30,7 +30,7 @@ export const sync = cookbookSync(
       void loadQueue(sync.user, sync.space).then(() => flushQueue(sync));
     }
     snapshot.value = data;
-    void saveCookbook(sync.user, sync.space, data).catch(() => {
+    return saveCookbook(sync.user, sync.space, data).catch(() => {
       storageWarning.value = true;
     });
   },
