@@ -1,7 +1,26 @@
 import { onMounted, onUnmounted, watch, type Ref } from "vue";
 
-// Standalone browsers that reserve the status bar use theme-color instead
-// of rendering the underlying page. Update only at the header boundary.
+// Composite the actual PrimeVue backdrop colors, including nested dialogs.
+// Only sample frames for the duration of a mask animation.
+function maskedColor(background: string, schedule: () => void) {
+  const rgb = background
+    .match(/[\d.]+/g)!
+    .slice(0, 3)
+    .map(Number);
+  for (const mask of document.querySelectorAll(".p-dialog-mask")) {
+    const color = getComputedStyle(mask).backgroundColor;
+    const [r, g, b, alpha = 1] = color.match(/[\d.]+/g)!.map(Number);
+    [r, g, b].forEach((value, i) => (rgb[i] += (value - rgb[i]) * alpha));
+    if (
+      mask
+        .getAnimations()
+        .some((animation) => animation.playState === "running")
+    )
+      schedule();
+  }
+  return "rgb(" + rgb.map(Math.round).join(", ") + ")";
+}
+
 export function useSystemBars(
   header: Ref<HTMLElement | undefined>,
   detail: Ref<unknown>,
@@ -17,24 +36,42 @@ export function useSystemBars(
     const original = meta.content;
     const root = document.documentElement;
     root.classList.add("standalone");
+    let frame = 0;
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(update);
+    }
     const update = () => {
-      if (parseFloat(getComputedStyle(document.body).paddingTop) > 0) {
-        meta.content = "transparent";
+      cancelAnimationFrame(frame);
+      frame = 0;
+      const style = getComputedStyle(document.body);
+      const coversTop = parseFloat(style.paddingTop) > 0;
+      const coversBottom = parseFloat(style.paddingBottom) > 0;
+      // Android can reserve the navigation bar independently of the status bar.
+      // With only one theme color available, match both edges to the page.
+      root.classList.toggle("shared-bar-color", !coversBottom);
+      if (coversTop && coversBottom) {
+        if (meta.content !== "transparent") meta.content = "transparent";
         return;
       }
-      const top =
-        detail.value || bar.getBoundingClientRect().bottom > 0 ? bar : root;
-      const background = getComputedStyle(top).backgroundColor;
-      const layers = document.querySelectorAll(".p-dialog-mask").length;
-      // PrimeVue Aura's light mask is 40% black. Nested dialogs stack.
-      const color = background.replace(/\d+/g, (channel) =>
-        String(Math.round(Number(channel) * 0.6 ** layers)),
+      const showHeader = detail.value || bar.getBoundingClientRect().bottom > 0;
+      const surface = showHeader && coversBottom ? bar : root;
+      const color = maskedColor(
+        getComputedStyle(surface).backgroundColor,
+        schedule,
       );
       if (meta.content !== color) meta.content = color;
     };
+    const animationStarted = (event: AnimationEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.matches(".p-dialog-mask")
+      )
+        schedule();
+    };
+    document.addEventListener("animationstart", animationStarted);
     const observer = new IntersectionObserver(update);
     observer.observe(bar);
-    const dialogs = new MutationObserver(update);
+    const dialogs = new MutationObserver(schedule);
     dialogs.observe(document.body, { childList: true });
     window.addEventListener("resize", update);
     const stop = watch(detail, update, { flush: "post" });
@@ -44,7 +81,9 @@ export function useSystemBars(
       dialogs.disconnect();
       window.removeEventListener("resize", update);
       stop();
-      root.classList.remove("standalone");
+      document.removeEventListener("animationstart", animationStarted);
+      cancelAnimationFrame(frame);
+      root.classList.remove("standalone", "shared-bar-color");
       meta.content = original;
     };
   });

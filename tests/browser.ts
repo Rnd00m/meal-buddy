@@ -1335,7 +1335,7 @@ try {
       await page.request.get(new URL("/manifest.webmanifest", page.url()).href)
     ).json();
     assert.equal(manifest.display, "standalone");
-    assert.equal(manifest.theme_color, "#ffffff");
+    assert.equal(manifest.theme_color, "#faf9f5");
     assert.equal(manifest.background_color, "#faf9f5");
     for (const icon of manifest.icons) {
       const file = await page.request.get(new URL(icon.src, page.url()).href);

@@ -73,6 +73,8 @@ body:has(.p-dialog-mask) {
   overflow: clip !important;
 }
 .p-dialog-mask {
+  inset: 0;
+  height: auto;
   padding-block: var(--safe-top) var(--safe-bottom);
 }
 body .p-toast-bottom-center {

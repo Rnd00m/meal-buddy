@@ -16,26 +16,52 @@ export async function testSystemBars(browser: Browser, origin: string) {
         .locator('meta[name="theme-color"][content="' + value + '"]')
         .waitFor({ state: "attached" });
     await page.locator("article").first().waitFor();
-    await color("rgb(255, 255, 255)");
+    await color("rgb(250, 249, 245)");
     assert.equal(
       await page
         .locator('meta[name="apple-mobile-web-app-status-bar-style"]')
         .getAttribute("content"),
       "black-translucent",
     );
+    const session = await page.context().newCDPSession(page);
+    const insets = async (top: number, bottom: number) => {
+      await session.send("Emulation.setSafeAreaInsetsOverride", {
+        insets: { top, bottom },
+      });
+      await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    };
+    await insets(0, 24);
+    await color("rgb(255, 255, 255)");
     await page.evaluate(() => window.scrollTo(0, 350));
     await color("rgb(250, 249, 245)");
     await page.evaluate(() => window.scrollTo(0, 0));
     await color("rgb(255, 255, 255)");
-    await page.getByRole("button", { name: "Connexion", exact: true }).click();
-    await color("rgb(153, 153, 153)");
-    await page.keyboard.press("Escape");
-    await color("rgb(255, 255, 255)");
-    const session = await page.context().newCDPSession(page);
-    await session.send("Emulation.setSafeAreaInsetsOverride", {
-      insets: { top: 40, bottom: 24 },
+    await insets(40, 0);
+    await color("rgb(250, 249, 245)");
+    await page.addStyleTag({
+      content: ".p-dialog-mask {animation-duration: 250ms !important;}",
     });
-    await page.setViewportSize({ width: 365, height: 720 });
+    const transitions = await page.evaluateHandle(() => {
+      const values: string[] = [];
+      const meta = document.querySelector<HTMLMetaElement>(
+        'meta[name="theme-color"]',
+      )!;
+      new MutationObserver(() => values.push(meta.content)).observe(meta, {
+        attributes: true,
+      });
+      return values;
+    });
+    await page.getByRole("button", { name: "Connexion", exact: true }).click();
+    await color("rgb(150, 149, 147)");
+    await page.keyboard.press("Escape");
+    await color("rgb(250, 249, 245)");
+    const frames = await transitions.jsonValue();
+    const darkest = frames.indexOf("rgb(150, 149, 147)");
+    assert.ok(
+      darkest > 0 && darkest < frames.length - 2,
+      "Intermediate colors on both opening and closing",
+    );
+    await insets(40, 24);
     await color("transparent");
     assert.deepEqual(
       await page.evaluate(() =>

@@ -22,6 +22,14 @@ h3,
 p {
   margin: 0;
 }
+:root.shared-bar-color {
+  --header-background: var(--page-background);
+}
+.shared-bar-color .page-nav.p-tablist,
+.shared-bar-color .page-nav .p-tablist-content,
+.shared-bar-color .page-nav .p-tab:not([aria-selected="true"]) {
+  background: transparent;
+}
 body {
   padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom)
     env(safe-area-inset-left, 0px);
