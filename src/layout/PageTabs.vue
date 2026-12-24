@@ -6,6 +6,7 @@ import {
   ShoppingCart,
   UserRound,
 } from "@lucide/vue";
+import { useSystemBars } from "@/pwa/systemBars";
 import { ref, watch } from "vue";
 import Tabs from "primevue/tabs";
 import TabList from "primevue/tablist";
@@ -22,6 +23,8 @@ const pages = [
   ["Courses", ShoppingCart],
 ] as const;
 
+const header = ref<HTMLElement>();
+useSystemBars(header, current);
 const track = ref<HTMLElement>();
 const preview = ref("");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -149,7 +152,7 @@ function endSwipe(event: TouchEvent) {
     @touchend.passive="endSwipe"
     @touchcancel="resetSwipe"
   >
-    <header :class="{ 'detail-header': current }">
+    <header ref="header" :class="{ 'detail-header': current }">
       <div class="bar">
         <PButton unstyled class="logo" @click="navigate('Recettes')">
           <span><ChefHat /></span>Meal Buddy

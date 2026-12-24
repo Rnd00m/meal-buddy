@@ -1,3 +1,4 @@
+import { testSystemBars } from "./systemBars.browser.ts";
 import { testScreenWake } from "./screenWake.browser.ts";
 import { chromium, type Locator } from "playwright";
 import { compressPhoto } from "../server/photo.ts";
@@ -10,6 +11,7 @@ const { savedBasket, stop, remoteFavorite, releaseUpdate, confirmAddress } =
 try {
   const browser = await chromium.launch();
   try {
+    await testSystemBars(browser, "http://127.0.0.1:5197");
     await testScreenWake(browser, "http://127.0.0.1:5197");
     const context = await browser.newContext({
       viewport: { width: 1120, height: 900 },

@@ -26,23 +26,37 @@ body {
   padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom)
     env(safe-area-inset-left, 0px);
 }
-body::before,
-body::after {
+:root:not(.standalone) body::before,
+:root:not(.standalone) body::after {
   content: "";
   position: fixed;
   inset-inline: 0;
   z-index: 3;
   pointer-events: none;
 }
-body::before {
+:root:not(.standalone) body::before {
   top: 0;
   height: var(--safe-top);
   background: var(--header-background);
 }
-body::after {
+:root:not(.standalone) body::after {
   bottom: 0;
   height: var(--safe-bottom);
   background: var(--page-background);
+}
+/* iOS uses white status icons in overlay mode. Keep the content visible. */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      height: var(--safe-top);
+      background: linear-gradient(#0007, #0005 65%, transparent);
+      pointer-events: none;
+      z-index: 3;
+    }
+  }
 }
 button,
 input,
