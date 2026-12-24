@@ -49,16 +49,13 @@ export function useSystemBars(
       // Android can reserve the navigation bar independently of the status bar.
       // With only one theme color available, match both edges to the page.
       root.classList.toggle("shared-bar-color", !coversBottom);
-      if (coversTop && coversBottom && !document.fullscreenElement) {
+      if (coversTop && coversBottom) {
         root.style.removeProperty("background-color");
         if (meta.content !== "transparent") meta.content = "transparent";
         return;
       }
       const showHeader = detail.value || bar.getBoundingClientRect().bottom > 0;
-      const surface =
-        showHeader && coversBottom && !document.fullscreenElement
-          ? bar
-          : document.body;
+      const surface = showHeader && coversBottom ? bar : document.body;
       const color = maskedColor(
         getComputedStyle(surface).backgroundColor,
         schedule,
@@ -77,7 +74,9 @@ export function useSystemBars(
     };
     document.addEventListener("animationstart", animationStarted);
     document.addEventListener("transitionrun", animationStarted);
-    document.addEventListener("fullscreenchange", schedule);
+    // Android can change safe-area padding without resizing the window.
+    const insets = new ResizeObserver(schedule);
+    insets.observe(document.body);
     const observer = new IntersectionObserver(update);
     observer.observe(bar);
     const dialogs = new MutationObserver(schedule);
@@ -92,7 +91,7 @@ export function useSystemBars(
       stop();
       document.removeEventListener("animationstart", animationStarted);
       document.removeEventListener("transitionrun", animationStarted);
-      document.removeEventListener("fullscreenchange", schedule);
+      insets.disconnect();
       cancelAnimationFrame(frame);
       root.classList.remove("standalone", "shared-bar-color");
       root.style.removeProperty("background-color");

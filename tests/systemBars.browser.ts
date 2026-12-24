@@ -7,11 +7,6 @@ export async function testSystemBars(browser: Browser, origin: string) {
   page.setDefaultTimeout(5000);
   try {
     await page.addInitScript(() => {
-      const fullscreen = Element.prototype.requestFullscreen;
-      Element.prototype.requestFullscreen = function (options) {
-        document.documentElement.dataset.navigation = options?.navigationUI;
-        return fullscreen.call(this, options);
-      };
       const match = window.matchMedia.bind(window);
       window.matchMedia = (query) =>
         match(query === "(display-mode: standalone)" ? "all" : query);
@@ -28,6 +23,11 @@ export async function testSystemBars(browser: Browser, origin: string) {
         .locator('meta[name="apple-mobile-web-app-status-bar-style"]')
         .getAttribute("content"),
       "black-translucent",
+    );
+    assert.match(
+      (await page.locator('meta[name="viewport"]').getAttribute("content")) ??
+        "",
+      /viewport-fit=cover/,
     );
     const session = await page.context().newCDPSession(page);
     const insets = async (top: number, bottom: number) => {
@@ -90,29 +90,31 @@ export async function testSystemBars(browser: Browser, origin: string) {
     );
     await page.evaluate(() => window.scrollTo(0, 350));
     assert.equal((await page.locator(".tools").boundingBox())!.y, 40);
+    // A scrolling element must remain visible behind the gesture area.
+    await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.id = "edge-probe";
+      probe.style.cssText =
+        "position:absolute;left:2px;width:8px;height:8px;background:#d85020;top:" +
+        (scrollY + innerHeight - 8) +
+        "px";
+      document.body.append(probe);
+    });
+    const pixel = await sharp(await page.screenshot())
+      .extract({ left: 5, top: 718, width: 1, height: 1 })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+    assert.deepEqual([...pixel], [216, 80, 32]);
+    await page.locator("#edge-probe").evaluate((el) => el.remove());
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByRole("button", { name: "Connexion", exact: true }).click();
     const dialog = await page.getByRole("dialog").boundingBox();
     assert.ok(dialog && dialog.y >= 40 && dialog.y + dialog.height <= 720 - 24);
-    const enter = page.getByRole("button", { name: "Activer le plein écran" });
-    const leave = page.getByRole("button", { name: "Quitter le plein écran" });
-    await enter.click();
-    await leave.waitFor();
     assert.equal(
-      await page.evaluate(() => document.documentElement.dataset.navigation),
-      "show",
+      await page.getByRole("button", { name: /plein écran/i }).count(),
+      0,
     );
-    assert.ok(
-      await page.evaluate(
-        () => document.fullscreenElement === document.documentElement,
-      ),
-    );
-    await leave.click();
-    await enter.waitFor();
-    await enter.click();
-    await leave.waitFor();
-    await page.evaluate(() => document.exitFullscreen());
-    await enter.waitFor();
   } finally {
     await page.close();
   }

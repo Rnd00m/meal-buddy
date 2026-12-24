@@ -1595,6 +1595,8 @@ try {
       ),
       0,
     );
+    // Hash-only navigation can reopen the same dialog during its exit transition.
+    await page.locator(".p-dialog-mask").waitFor({ state: "detached" });
     await page.goto(memberLink, { waitUntil: "domcontentloaded" });
     await page.getByRole("dialog", { name: "Connexion" }).waitFor();
     assert.equal(
