@@ -4,8 +4,10 @@
   min-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
 }
 @media (width > 760px) {
-  .pages {
+  :root {
     --menu-height: 83px;
+  }
+  .pages {
     --menu-offset: calc(var(--safe-top) + var(--menu-height));
   }
   .pages > header {

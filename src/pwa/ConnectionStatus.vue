@@ -1,71 +1,144 @@
 <script setup lang="ts">
-import { watch, ref, onUnmounted } from "vue";
+import { computed, onMounted, watch } from "vue";
 import { WifiOff, RefreshCw, CloudCheck } from "@lucide/vue";
-import Message from "primevue/message";
+import Toast from "primevue/toast";
+import { useToast } from "primevue/usetoast";
+import { useNotifications } from "@/composables/useNotifications";
 import { offline } from "./pwa";
 import { pendingEdits, state } from "@/stores/cookbook";
 import { storageWarning, syncing, saving } from "@/stores/basketQueue";
 import { reconnect } from "@/stores/session";
 
-const returning = ref(false);
-let timer: number | undefined;
-watch(offline, (lost, wasOffline) => {
-  clearTimeout(timer);
-  returning.value = wasOffline && !lost;
+const group = "connection";
+const toast = useToast();
+const notify = useNotifications();
+const waiting = computed(
+  () => !!(saving.value || syncing.value || pendingEdits.value.length),
+);
+const offlineDetail = computed(() => {
+  if (!state.value.email)
+    return "Connectez-vous une première fois pour charger votre carnet.";
+  if (saving.value) return "Enregistrement sur cet appareil…";
+  const count = pendingEdits.value.length;
+  if (!count) return "Paniers et courses disponibles";
+  return (
+    count + (count > 1 ? " modifications" : " modification") + " en attente"
+  );
 });
-watch([returning, syncing, pendingEdits], () => {
-  if (returning.value && !syncing.value && !pendingEdits.value.length) {
-    clearTimeout(timer);
-    timer = window.setTimeout(() => (returning.value = false), 3500);
-  }
+
+function show(severity: "warn" | "info" | "success", summary: string) {
+  toast.removeGroup(group);
+  toast.add({
+    group,
+    severity,
+    summary,
+    life: severity === "success" ? 3500 : 6500,
+  });
+}
+
+// The Toast host must be mounted before reporting an offline startup.
+onMounted(() => {
+  let returning = false;
+  watch(
+    [offline, waiting],
+    ([lost, pending], [wasOffline]) => {
+      if (lost) {
+        returning = false;
+        if (!wasOffline) show("warn", "Hors connexion");
+      } else if (wasOffline || returning) {
+        returning = pending;
+        if (pending) show("info", "Connexion rétablie · Synchronisation…");
+        else
+          show(
+            "success",
+            state.value.email
+              ? "Connexion rétablie · Carnet synchronisé"
+              : "Connexion rétablie",
+          );
+      }
+    },
+    { immediate: true },
+  );
+  watch(
+    storageWarning,
+    (unavailable) => {
+      if (unavailable)
+        notify.warn(
+          "Stockage local indisponible. Gardez cette page ouverte jusqu’à la synchronisation.",
+        );
+    },
+    { immediate: true },
+  );
 });
-onUnmounted(() => clearTimeout(timer));
 </script>
+
 <template>
-  <Message v-if="storageWarning" severity="warn" :closable="false">
-    Stockage local indisponible. Gardez cette page ouverte jusqu’à la
-    synchronisation.
-  </Message>
-  <Message v-if="offline" severity="warn" :closable="false">
-    <span class="connection"
-      ><WifiOff /> Hors connexion ·
-      <template v-if="!state.email"
-        >Connectez-vous une première fois pour charger votre carnet.</template
-      >
-      <template v-else-if="saving">Enregistrement sur cet appareil…</template>
-      <template v-else-if="pendingEdits.length"
-        >{{ pendingEdits.length }} modification{{
-          pendingEdits.length > 1 ? "s" : ""
-        }}
-        en attente</template
-      >
-      <template v-else>Paniers et courses disponibles</template>
-      <PButton unstyled aria-label="Réessayer la connexion" @click="reconnect"
-        ><RefreshCw
-      /></PButton>
-    </span>
-  </Message>
-  <Message
-    v-else-if="returning"
-    :severity="syncing || pendingEdits.length ? 'info' : 'success'"
-    :closable="false"
+  <Toast
+    :group="group"
+    position="top-center"
+    :base-z-index="2000"
+    class="connection-toast"
   >
-    <span class="connection" v-if="syncing || pendingEdits.length"
-      ><RefreshCw />Connexion rétablie · Synchronisation…</span
-    >
-    <span class="connection" v-else
-      ><CloudCheck />Connexion rétablie · Carnet synchronisé</span
-    >
-  </Message>
+    <template #message="{ message }">
+      <div class="connection">
+        <template v-if="message.severity === 'warn'">
+          <WifiOff aria-hidden="true" />
+          <div>
+            <strong>{{ message.summary }}</strong><br />{{ offlineDetail }}
+          </div>
+          <PButton
+            type="button"
+            variant="text"
+            rounded
+            aria-label="Réessayer la connexion"
+            @click="reconnect"
+          >
+            <template #icon><RefreshCw /></template>
+          </PButton>
+        </template>
+        <template v-else>
+          <CloudCheck
+            v-if="message.severity === 'success'"
+            aria-hidden="true"
+          />
+          <RefreshCw v-else aria-hidden="true" />
+          {{ message.summary }}
+        </template>
+      </div>
+    </template>
+  </Toast>
 </template>
 <style scoped>
+:global(.connection-toast.p-toast-top-center) {
+  /* PrimeVue sets the toast offset inline. */
+  top: calc(var(--safe-top) + var(--menu-height, 0px) + 6px) !important;
+}
+:global(.connection-toast .p-toast-message-content) {
+  padding: 6px 10px;
+  align-items: center;
+  gap: 4px;
+}
 .connection {
   display: flex;
   align-items: center;
+  flex: 1;
   gap: 8px;
   font-size: 14px;
+  line-height: 1.25;
+}
+.connection svg,
+.connection button {
+  flex-shrink: 0;
 }
 .connection button {
-  padding: 4px;
+  margin-left: auto;
+}
+@media (max-width: 380px) {
+  .connection > svg {
+    display: none;
+  }
+  .connection {
+    font-size: 13px;
+  }
 }
 </style>

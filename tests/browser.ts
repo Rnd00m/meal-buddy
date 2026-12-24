@@ -1320,10 +1320,18 @@ try {
         route.fulfill({ status: 503, json: { message: "Unavailable" } }),
       { times: 1 },
     );
+    const connectionToast = page.locator(".connection-toast");
+    const list = page.locator(".shopping-list");
+    const listBeforeOffline = await list.boundingBox();
     await flour.click();
-    await page.getByText(/1 modification en attente/).waitFor();
+    await connectionToast.getByText(/1 modification en attente/).waitFor();
+    assert.deepEqual(await list.boundingBox(), listBeforeOffline);
+    assert.equal(
+      await connectionToast.evaluate((el) => getComputedStyle(el).position),
+      "fixed",
+    );
     await page.getByRole("button", { name: "Réessayer la connexion" }).click();
-    await page.getByText(/Carnet synchronisé/).waitFor();
+    await connectionToast.getByText(/Carnet synchronisé/).waitFor();
     assert.equal((await savedBasket("Weekend")).checked.length, 2);
     const unchecked = page.waitForResponse(changeUrl);
     await flour.click();
@@ -1391,9 +1399,23 @@ try {
       await offlineRows.first().locator(".drag-handle").press("ArrowDown");
       assert.equal(await offlineRows.first().innerText(), "sel");
       await offlinePage.getByText("150 g farine", { exact: true }).click();
-      await offlinePage.getByText(/4 modifications en attente/).waitFor();
+      await offlinePage
+        .locator(".connection-toast")
+        .getByText(/4 modifications en attente/)
+        .waitFor();
+      assert.equal(
+        await offlinePage.locator(".connection-toast .p-toast-message").count(),
+        1,
+      );
       await offlinePage.reload({ waitUntil: "domcontentloaded" });
-      await offlinePage.getByText(/4 modifications en attente/).waitFor();
+      await offlinePage
+        .locator(".connection-toast")
+        .getByText(/4 modifications en attente/)
+        .waitFor();
+      assert.equal(
+        await offlinePage.locator(".connection-toast .p-toast-message").count(),
+        1,
+      );
       await offlineTab("Courses");
       await offlinePage.getByText("1 / 2 articles cochés").waitFor();
       assert(
