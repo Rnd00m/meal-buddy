@@ -2,6 +2,7 @@ import { computed, ref, watch, type Ref } from "vue";
 import {
   LayoutGrid,
   Heart,
+  Martini,
   Salad,
   Utensils,
   CakeSlice,
@@ -11,6 +12,7 @@ import { state } from "@/stores/cookbook";
 import { searchText } from "@shared/text";
 import type { Card, Meal } from "@shared/model";
 const categoryFilters = [
+  ["Apéritif", Martini],
   ["Entrée", Salad],
   ["Plat", Utensils],
   ["Dessert", CakeSlice],

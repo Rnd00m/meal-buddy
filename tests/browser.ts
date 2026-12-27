@@ -788,6 +788,7 @@ try {
     };
     await choose("Catégorie", "Dessert");
     await page.setViewportSize({ width: 320, height: 640 });
+    await choose("Catégorie", "Apéritif");
     await choose("Catégorie", "Petit-déjeuner");
     assert(
       await page

@@ -135,7 +135,9 @@ function add() {
               @click="toggleFilter(name)"
             >
               <component :is="icon" />{{
-                ["Entrée", "Plat", "Dessert", "Boisson"].includes(name)
+                ["Apéritif", "Entrée", "Plat", "Dessert", "Boisson"].includes(
+                  name,
+                )
                   ? name + "s"
                   : name
               }}
