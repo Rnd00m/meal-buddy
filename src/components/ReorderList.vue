@@ -12,7 +12,7 @@ const props = defineProps<{
   disabled?: boolean;
   allowOffline?: boolean;
 }>();
-defineSlots<{ default(props: { item: T }): unknown }>();
+defineSlots<{ default(props: { item: T; index: number }): unknown }>();
 const emit = defineEmits<{ move: [from: number, to: number] }>();
 const list = ref<HTMLUListElement>();
 let sortable: Sortable | undefined;
@@ -62,7 +62,7 @@ onBeforeUnmount(() => sortable?.destroy());
       :key="itemKey(item)"
       :data-group="group?.(item)"
     >
-      <slot :item="item" />
+      <slot :item="item" :index="index" />
       <PButton
         unstyled
         type="button"

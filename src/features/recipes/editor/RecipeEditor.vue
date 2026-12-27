@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { formatDuration, recipeDurations } from "@shared/durations";
 import IngredientField from "./IngredientField.vue";
+import ReorderList from "@/components/ReorderList.vue";
+import { moveItem } from "@/utils/moveItem";
 import {
   ingredientNames,
   suggestUnits,
@@ -59,6 +61,19 @@ const draft = ref<Recipe>(
         ingredients: [blank()],
       },
 );
+const ingredientKeys = new WeakMap<object, string>();
+let nextKey = 0;
+function ingredientKey(item: Recipe["ingredients"][number]) {
+  let key = ingredientKeys.get(item);
+  if (!key) {
+    key = String(++nextKey);
+    ingredientKeys.set(item, key);
+  }
+  return key;
+}
+function moveIngredient(from: number, to: number) {
+  draft.value.ingredients = moveItem(draft.value.ingredients, from, to);
+}
 const times = computed(() =>
   recipeDurations(
     draft.value.prepMinutes,
@@ -210,41 +225,47 @@ function save() {
       >
       <TagPicker v-model="tagIds" />
       <strong>Ingrédients</strong>
-      <div
-        class="ingredient"
-        v-for="(i, index) in draft.ingredients"
-        :key="index"
+      <ReorderList
+        v-slot="{ item: i, index }"
+        class="ingredients-editor"
+        :items="draft.ingredients"
+        :item-key="ingredientKey"
+        :item-label="(item) => item.name || 'l’ingrédient'"
+        allow-offline
+        @move="moveIngredient"
       >
-        <InputNumber
-          v-model="i.qty"
-          aria-label="Quantité"
-          locale="fr-FR"
-          :min="0.001"
-          :max-fraction-digits="6"
-          :use-grouping="false"
-          placeholder="Qté"
-        />
-        <IngredientField
-          v-model="i.unit"
-          label="Unité"
-          :suggest="(query) => suggestUnits(query, customUnits)"
-        />
-        <IngredientField
-          v-model="i.name"
-          label="Ingrédient"
-          required
-          :suggest="suggestIngredients"
-        />
-        <PButton
-          variant="text"
-          type="button"
-          :disabled="draft.ingredients.length === 1"
-          aria-label="Retirer"
-          @click="draft.ingredients.splice(index, 1)"
-        >
-          <Trash2 />
-        </PButton>
-      </div>
+        <div class="ingredient">
+          <InputNumber
+            v-model="i.qty"
+            aria-label="Quantité"
+            locale="fr-FR"
+            :min="0.001"
+            :max-fraction-digits="6"
+            :use-grouping="false"
+            placeholder="Qté"
+          />
+          <IngredientField
+            v-model="i.unit"
+            label="Unité"
+            :suggest="(query) => suggestUnits(query, customUnits)"
+          />
+          <IngredientField
+            v-model="i.name"
+            label="Ingrédient"
+            required
+            :suggest="suggestIngredients"
+          />
+          <PButton
+            variant="text"
+            type="button"
+            :disabled="draft.ingredients.length === 1"
+            aria-label="Retirer"
+            @click="draft.ingredients.splice(index, 1)"
+          >
+            <Trash2 />
+          </PButton>
+        </div>
+      </ReorderList>
       <PButton
         variant="text"
         type="button"

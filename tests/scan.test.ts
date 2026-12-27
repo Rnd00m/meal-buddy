@@ -97,3 +97,61 @@ test("Repair broken French elisions after rejoining lines", () => {
   ]);
   assert.equal(recipe.steps, "Cuire jusqu’à ce que le mélange épaississe.");
 });
+test("Parallel lists are read down each column before unnumbered steps", () => {
+  const { recipe } = parseScan([
+    {
+      region: "auto",
+      text: `Ballotine de volaille sur crackers
+Pour 12 pièces
+Crackers Ballotine de volaille
+-12g de parmesan -120g de dinde
+-12g de moutarde à l'ancienne -Sel, poivre, thym
+-50g de farine de blé
+-30g de beurre -Confit d'oignons
+Commencer par réaliser les crackers
+Préparer la pâte
+Placer au congélateur 15 minutes .Puis, découper.
+Pour le montage, placer une rondelle
+et terminer avec le confit.`,
+    },
+  ]);
+  assert.equal(recipe.servings, 12);
+  assert.deepEqual(
+    recipe.ingredients.map((i) => [i.qty, i.name]),
+    [
+      [12, "parmesan"],
+      [12, "moutarde à l'ancienne"],
+      [50, "farine de blé"],
+      [30, "beurre"],
+      [120, "dinde"],
+      [null, "sel, poivre, thym"],
+      [null, "confit d'oignons"],
+    ],
+  );
+  assert.equal(recipe.steps.split("\n\n").length, 4);
+  assert.match(recipe.steps, /rondelle et terminer/);
+});
+test("Kitchen sheet with units before or after quantities", () => {
+  const { recipe } = parseScan([
+    {
+      region: "auto",
+      text: "Crêpes\n6 couverts\nIngrédients Unité Quantité\nFarine g 250\nLait : 0,5 l\nBeurre 20 g\nProgression\nMélanger.",
+    },
+  ]);
+  assert.equal(recipe.servings, 6);
+  assert.deepEqual(
+    recipe.ingredients.map((i) => i.qty),
+    [250, 0.5, 20],
+  );
+  assert.equal(recipe.steps, "Mélanger.");
+});
+test("Bullets can introduce instructions after ingredient groups", () => {
+  const { recipe } = parseScan([
+    {
+      region: "auto",
+      text: "Tarte\nIngrédients\nPour la pâte\n- 150 g de farine\nPour la garniture\n- 2 pommes\n- Mélanger la pâte\n- Cuire au four",
+    },
+  ]);
+  assert.equal(recipe.ingredients.length, 2);
+  assert.equal(recipe.steps, "Mélanger la pâte\n\nCuire au four");
+});

@@ -624,10 +624,24 @@ try {
           .setInputFiles(secondPage);
         await scan.getByText("Page 2").waitFor();
       }
+      if (first)
+        await scan.getByRole("checkbox", { name: /Relire le texte/ }).check();
       await scan.getByRole("button", { name: "Analyser les photos" }).click();
+      if (first) {
+        const text = scan.getByLabel("Texte de la page 1");
+        await text.waitFor({ timeout: 20000 });
+        assert.match(await text.inputValue(), /Pain maison/);
+        await text.fill(
+          (await text.inputValue()).replace("Pain maison", "Pain corrigé"),
+        );
+        await click("Importer le texte corrigé");
+      }
       const title = target.getByLabel("Nom de la recette");
       await title.waitFor({ timeout: 20000 });
-      assert.equal(await title.inputValue(), "Pain maison");
+      assert.equal(
+        await title.inputValue(),
+        first ? "Pain corrigé" : "Pain maison",
+      );
       assert.match(
         await target.locator("#step-0").inputValue(),
         /farine et le sel/,
@@ -1303,6 +1317,15 @@ try {
     await page.getByRole("option", { name: "farine", exact: true }).click();
     await click("Ajouter un ingrédient");
     await page.getByLabel("Ingrédient", { exact: true }).last().fill("Sel");
+    const saltHandle = page.getByRole("button", {
+      name: "Déplacer Sel",
+      exact: true,
+    });
+    const ingredients = page.getByLabel("Ingrédient", { exact: true });
+    await saltHandle.press("ArrowUp");
+    assert.equal(await ingredients.first().inputValue(), "Sel");
+    await saltHandle.press("ArrowDown");
+    assert.equal(await ingredients.first().inputValue(), "farine");
     await click("Enregistrer la recette");
     await page.getByRole("searchbox").fill("galette");
     await page.locator("article img").waitFor();

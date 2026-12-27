@@ -5,7 +5,7 @@ import { searchText } from "../../shared/text.ts";
 import type { Recipe } from "../../shared/model.ts";
 export type Region = "auto" | "ingredients" | "steps";
 
-type Block = { region: Region; text: string };
+export type Block = { region: Region; text: string };
 
 function duration(text: string, label: string) {
   const match = text.match(
@@ -23,11 +23,11 @@ function duration(text: string, label: string) {
 const quantity = /^(?:\d|[½¼¾])/;
 const stepNumber = /^(?:étape\s*)?\d{1,2}\s*[.)°:-](?!\d)\s*/i;
 const instruction =
-  /^(?:ajout|batt|beurr|chauff|coup|cuir|dress|épluch|étal|faire|faites|fouett|incorpor|laiss|lav|mélang|mett|mix|pel|pétr|port|préchauff|prépar|répart|serv|vers|enfourn|dans un[e]? )\p{L}*/iu;
+  /^(?:commenc|réalis|plac(?:er|ez)|roul(?:er|ez)|découp|ajout|batt|beurr(?:er|ez)|chauff|coup|cuir|dress|épluch|étal|faire|faites|fouett|incorpor|laiss|lav|mélang|mett|mix|pel|pétr|port|préchauff|prépar|répart|serv|vers|enfourn|dans un[e]? )\p{L}*/iu;
 const heading =
-  /^(?:la )?(?:preparation|realisation|instructions?|etapes?|methode|deroule|recette)\s*[:：-]?$/;
+  /^(?:la )?(?:preparation|realisation|instructions?|etapes?|methode|deroule|progression|marche a suivre|mode operatoire|recette)\s*[:：-]?$/;
 const portions =
-  /\b(\d{1,3})\s*(?:pers(?:onnes?)?|parts?|portions?|convives?)\b/;
+  /\b(\d{1,3})\s*(?:pers(?:onnes?)?|parts?|portions?|convives?|pieces?|couverts?)\b/;
 const ready = /^prete? en\s+\d/;
 const subheading = /^pour (?:(?:la|le|les)\s+|l['’])/;
 
@@ -48,6 +48,44 @@ function recipeLines(text: string) {
       hasRecipe = true;
   }
   return lines;
+}
+
+// A technical sheet may put the product before the unit and quantity.
+function productFirst(line: string) {
+  const match = line.match(
+    /^(\p{L}[\p{L} '’-]*?)\s*[:|]?\s+(?:(kg|mg|g|ml|cl|dl|l)\s+(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*(kg|mg|g|ml|cl|dl|l))$/iu,
+  );
+  return (
+    match && [match[3] ?? match[4], match[2] ?? match[5], match[1]].join(" ")
+  );
+}
+
+// OCR sometimes interleaves parallel bulleted lists row by row.
+function columns(lines: string[]) {
+  const result: string[] = [];
+  for (let i = 0; i < lines.length;) {
+    const left: string[] = [],
+      right: string[] = [];
+    while (i < lines.length && /^\s*[-–—•▪●]/.test(lines[i])) {
+      const row = lines[i++].trim().split(/\s+(?=[-–—•▪●]\s*[\p{L}\d])/u);
+      left.push(row[0]);
+      right.push(...row.slice(1));
+    }
+    if (!left.length) result.push(lines[i++]);
+    else if (right.length >= 2) {
+      if (
+        result.length > 1 &&
+        !quantity.test(result.at(-1)!.trim()) &&
+        !portions.test(searchText(result.at(-1)!)) &&
+        !searchText(result.at(-1)!).startsWith("ingredients") &&
+        left.some((row) => /^[-–—•▪●]\s*\d/.test(row)) &&
+        portions.test(searchText(result.at(-2)!))
+      )
+        result.pop();
+      result.push(...left, ...right);
+    } else result.push(...lines.slice(i - left.length, i));
+  }
+  return result;
 }
 
 function readIngredient(line: string) {
@@ -85,7 +123,10 @@ export function parseScan(blocks: Block[]) {
   let previousPage: string[] = [];
   for (const block of blocks) {
     if (block.region !== "auto") section = block.region;
-    const lines = recipeLines(block.text);
+    const lines =
+      block.region === "steps"
+        ? recipeLines(block.text)
+        : columns(recipeLines(block.text));
     const fresh = withoutOverlap(previousPage, lines);
     previousPage = lines;
     for (const raw of fresh) {
@@ -96,6 +137,7 @@ export function parseScan(blocks: Block[]) {
         section = "ingredients";
         metadata.push(clean);
         line = line.replace(/^ingr[ée]dients?\s*[:：]?\s*/i, "");
+        if (/^unit[eé].*quantit[eé]/i.test(line)) continue;
         if (!line || /^(pour|\()/i.test(line)) continue;
       } else if (heading.test(clean)) {
         section = "steps";
@@ -116,10 +158,18 @@ export function parseScan(blocks: Block[]) {
         continue;
       }
       if (section === "ingredients" && subheading.test(clean)) continue;
+      const reversed = section === "steps" ? null : productFirst(line);
+      if (reversed) line = reversed;
       const numbered = stepNumber.test(line);
       if (
         block.region === "auto" &&
-        (numbered || (items.length && instruction.test(line)))
+        (numbered ||
+          (items.length &&
+            (!bullet ||
+              /^(?:mélanger|ajouter|faire|verser|étaler|cuire|préparer|préchauffer)\b/i.test(
+                line,
+              )) &&
+            instruction.test(line)))
       )
         section = "steps";
       if (section === "auto" && (quantity.test(line) || bullet))
@@ -143,9 +193,20 @@ export function parseScan(blocks: Block[]) {
         if (wrapped) items[items.length - 1] += " " + line;
         else items.push(...line.split(/\s*[•▪●]\s*/).filter(Boolean));
       } else if (section === "steps") {
-        const step = line.replace(stepNumber, "");
+        const step = line
+          .replace(stepNumber, "")
+          .replace(/\s+\.(?=\p{Lu})/gu, ". ");
         if (!step) continue;
-        if (!numbered && steps.length && !/[.!?…:]$/.test(steps.at(-1)!))
+        if (
+          !numbered &&
+          !bullet &&
+          !instruction.test(step) &&
+          !/^(?:pendant ce temps|pour (?:cela|le montage)|[àa] déguster)/i.test(
+            step,
+          ) &&
+          steps.length &&
+          !/[.!?…:]$/.test(steps.at(-1)!)
+        )
           steps[steps.length - 1] += " " + step;
         else steps.push(step);
       } else if (!title) title = line;
@@ -159,7 +220,7 @@ export function parseScan(blocks: Block[]) {
     );
   const info = metadata.join(" ");
   const servings = info.match(portions)?.[1];
-  const prep = duration(info, "preparation");
+  const prep = duration(info, "prep(?:aration|\\.)?");
   const cook = duration(info, "cuisson");
   const total = duration(info, "(?:total|prete? en)");
   const category = searchText([title, info].join(" "));

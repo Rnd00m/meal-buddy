@@ -117,9 +117,16 @@ body .p-toast-bottom-center {
 .p-dialog form + form {
   margin-top: 24px;
 }
+.ingredients-editor {
+  --reorder-gap: 0px;
+  --reorder-padding: 6px;
+  min-width: 0;
+}
 .ingredient {
+  flex: 1;
+  min-width: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr 2fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) auto;
   gap: 6px;
 }
 .cover {

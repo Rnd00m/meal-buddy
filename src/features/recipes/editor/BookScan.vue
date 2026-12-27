@@ -10,6 +10,8 @@ import {
   Trash2,
   ScanText,
 } from "@lucide/vue";
+import Textarea from "primevue/textarea";
+import { parseScan, type Block } from "@/services/scanText";
 import Divider from "primevue/divider";
 import Slider from "primevue/slider";
 import Select from "primevue/select";
@@ -33,6 +35,8 @@ const regions = [
 ];
 const pages = ref<ScanPage[]>([]);
 const editing = ref<ScanPage>();
+const review = ref(false);
+const transcription = ref<Block[]>([]);
 const preparing = ref(false);
 const locked = computed(() => props.disabled || preparing.value);
 async function add(event: Event) {
@@ -75,7 +79,16 @@ async function analyze() {
   pendingAction.value = "scan";
   try {
     const { scanPages } = await import("@/services/scan");
-    const { recipe, warning } = await scanPages(pages.value);
+    let blocks = transcription.value;
+    if (!blocks.length) {
+      blocks = await scanPages(pages.value, review.value);
+      if (review.value) {
+        transcription.value = blocks;
+        return;
+      }
+    }
+    const { recipe, warning } = parseScan(blocks);
+    transcription.value = [];
     pages.value = [];
     editing.value = undefined;
     emit("import", recipe);
@@ -111,120 +124,158 @@ async function analyze() {
       multiple
       @change="add"
     />
-    <div class="choices">
-      <PButton
-        type="button"
-        variant="outlined"
-        :disabled="locked"
-        @click="camera?.click()"
-        ><Camera />{{
-          pages.length ? "Ajouter une photo" : "Prendre une photo"
-        }}</PButton
-      >
-      <PButton
-        type="button"
-        variant="outlined"
-        :disabled="locked"
-        @click="gallery?.click()"
-        ><Images />Galerie</PButton
-      >
-    </div>
-    <small v-if="preparing" role="status">Préparation des photos…</small>
-    <div v-for="(page, index) in pages" :key="index" class="page">
-      <div class="row">
-        <img :src="page.preview" alt="" />
-        <strong>Page {{ index + 1 }}</strong>
-        <PButton
-          type="button"
-          variant="text"
-          :disabled="locked"
-          :aria-pressed="editing === page"
-          :aria-label="'Recadrer la page ' + (index + 1)"
-          @click="editing = editing === page ? undefined : page"
-          ><Crop
-        /></PButton>
-        <PButton
-          type="button"
-          variant="text"
-          :disabled="locked"
-          :aria-label="'Retirer la page ' + (index + 1)"
-          @click="remove(index)"
-          ><Trash2
-        /></PButton>
-      </div>
-      <div class="page-options">
-        <Select
-          v-model="page.region"
-          :options="regions"
-          option-label="label"
-          option-value="value"
-          :aria-label="'Contenu de la page ' + (index + 1)"
-        />
-        <template v-if="pages.length > 1">
-          <PButton
-            type="button"
-            variant="text"
-            :disabled="locked || index === 0"
-            :aria-label="'Monter la page ' + (index + 1)"
-            @click="pages = moveItem(pages, index, index - 1)"
-            ><ArrowUp
-          /></PButton>
-          <PButton
-            type="button"
-            variant="text"
-            :disabled="locked || index === pages.length - 1"
-            :aria-label="'Descendre la page ' + (index + 1)"
-            @click="pages = moveItem(pages, index, index + 1)"
-            ><ArrowDown
-          /></PButton>
-        </template>
-      </div>
-      <div v-if="editing === page" class="crop">
-        <PButton
-          v-if="page.region === 'auto'"
-          type="button"
-          variant="text"
-          @click="split(page, index)"
-          >Séparer en deux colonnes</PButton
-        >
-        <div class="preview-page">
-          <img :src="page.preview" alt="Zone de lecture" />
-          <span
-            :style="{
-              inset:
-                page.vertical[0] +
-                '% ' +
-                (100 - page.horizontal[1]) +
-                '% ' +
-                (100 - page.vertical[1]) +
-                '% ' +
-                page.horizontal[0] +
-                '%',
-            }"
-          />
-        </div>
-        <small>Gauche et droite</small>
-        <Slider
-          v-model="page.horizontal"
-          range
-          aria-label="Limites horizontales"
-        />
-        <small>Haut et bas</small>
-        <Slider v-model="page.vertical" range aria-label="Limites verticales" />
-        <PButton type="button" variant="text" @click="editing = undefined"
-          >Terminer le recadrage</PButton
-        >
-      </div>
-    </div>
-    <template v-if="pages.length">
+    <template v-if="transcription.length">
       <small
-        >Lecture en français sur cet appareil. Les photos restent privées. La
-        première analyse nécessite une connexion pour télécharger le moteur de
-        lecture.</small
+        >Corrigez le texte en conservant un ingrédient par ligne. Ajoutez les
+        titres « Ingrédients » et « Préparation » si nécessaire.</small
       >
+      <div v-for="(block, index) in transcription" :key="index" class="stack">
+        <img
+          :src="pages[index].preview"
+          style="width: 100%"
+          :alt="'Page ' + (index + 1)"
+        />
+        <Textarea
+          v-model="block.text"
+          rows="10"
+          :aria-label="'Texte de la page ' + (index + 1)"
+        />
+      </div>
       <PButton type="button" :disabled="locked" @click="analyze"
-        ><ScanText />Analyser les photos</PButton
+        >Importer le texte corrigé</PButton
       >
+      <PButton type="button" variant="text" @click="transcription = []"
+        >Revenir aux photos</PButton
+      >
+    </template>
+    <template v-else>
+      <div class="choices">
+        <PButton
+          type="button"
+          variant="outlined"
+          :disabled="locked"
+          @click="camera?.click()"
+          ><Camera />{{
+            pages.length ? "Ajouter une photo" : "Prendre une photo"
+          }}</PButton
+        >
+        <PButton
+          type="button"
+          variant="outlined"
+          :disabled="locked"
+          @click="gallery?.click()"
+          ><Images />Galerie</PButton
+        >
+      </div>
+      <small v-if="preparing" role="status">Préparation des photos…</small>
+      <div v-for="(page, index) in pages" :key="index" class="page">
+        <div class="row">
+          <img :src="page.preview" alt="" />
+          <strong>Page {{ index + 1 }}</strong>
+          <PButton
+            type="button"
+            variant="text"
+            :disabled="locked"
+            :aria-pressed="editing === page"
+            :aria-label="'Recadrer la page ' + (index + 1)"
+            @click="editing = editing === page ? undefined : page"
+            ><Crop
+          /></PButton>
+          <PButton
+            type="button"
+            variant="text"
+            :disabled="locked"
+            :aria-label="'Retirer la page ' + (index + 1)"
+            @click="remove(index)"
+            ><Trash2
+          /></PButton>
+        </div>
+        <div class="page-options">
+          <Select
+            v-model="page.region"
+            :options="regions"
+            option-label="label"
+            option-value="value"
+            :aria-label="'Contenu de la page ' + (index + 1)"
+          />
+          <template v-if="pages.length > 1">
+            <PButton
+              type="button"
+              variant="text"
+              :disabled="locked || index === 0"
+              :aria-label="'Monter la page ' + (index + 1)"
+              @click="pages = moveItem(pages, index, index - 1)"
+              ><ArrowUp
+            /></PButton>
+            <PButton
+              type="button"
+              variant="text"
+              :disabled="locked || index === pages.length - 1"
+              :aria-label="'Descendre la page ' + (index + 1)"
+              @click="pages = moveItem(pages, index, index + 1)"
+              ><ArrowDown
+            /></PButton>
+          </template>
+        </div>
+        <div v-if="editing === page" class="crop">
+          <PButton
+            v-if="page.region === 'auto'"
+            type="button"
+            variant="text"
+            @click="split(page, index)"
+            >Séparer en deux colonnes</PButton
+          >
+          <div class="preview-page">
+            <img :src="page.preview" alt="Zone de lecture" />
+            <span
+              :style="{
+                inset:
+                  page.vertical[0] +
+                  '% ' +
+                  (100 - page.horizontal[1]) +
+                  '% ' +
+                  (100 - page.vertical[1]) +
+                  '% ' +
+                  page.horizontal[0] +
+                  '%',
+              }"
+            />
+          </div>
+          <small>Gauche et droite</small>
+          <Slider
+            v-model="page.horizontal"
+            range
+            aria-label="Limites horizontales"
+          />
+          <small>Haut et bas</small>
+          <Slider
+            v-model="page.vertical"
+            range
+            aria-label="Limites verticales"
+          />
+          <PButton type="button" variant="text" @click="editing = undefined"
+            >Terminer le recadrage</PButton
+          >
+        </div>
+      </div>
+      <template v-if="pages.length">
+        <small
+          >Lecture en français sur cet appareil. Les photos restent privées. La
+          première analyse nécessite une connexion pour télécharger le moteur de
+          lecture.</small
+        >
+        <label
+          ><input v-model="review" type="checkbox" :disabled="locked" /> Relire
+          le texte avant l’import</label
+        >
+        <small
+          >Conseillé pour les recettes manuscrites. L’écriture cursive peut
+          nécessiter une transcription manuelle.</small
+        >
+        <PButton type="button" :disabled="locked" @click="analyze"
+          ><ScanText />Analyser les photos</PButton
+        >
+      </template>
     </template>
   </section>
 </template>

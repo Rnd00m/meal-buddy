@@ -126,3 +126,11 @@ export function titleImage(
       ctx.drawImage(image, x - image.width / 2, y - image.height / 2);
   return title;
 }
+export function rotatePage(source: HTMLCanvasElement, clockwise: boolean) {
+  const result = canvas(source.height, source.width);
+  const ctx = result.getContext("2d")!;
+  ctx.translate(result.width / 2, result.height / 2);
+  ctx.rotate(((clockwise ? 1 : -1) * Math.PI) / 2);
+  ctx.drawImage(source, -source.width / 2, -source.height / 2);
+  return result;
+}
