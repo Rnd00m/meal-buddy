@@ -81,13 +81,19 @@ const times = computed(() =>
     draft.value.minutes,
   ),
 );
+function createStep(text = "") {
+  return { id: String(++nextKey), text };
+}
 function editableSteps(text: string) {
   const steps = splitSteps(text);
-  return steps.length ? steps : [""];
+  return (steps.length ? steps : [""]).map(createStep);
 }
 const tagIds = ref([...(current.value?.tagIds ?? [])]);
 const photos = ref<(string | Blob)[]>(recipePhotos(draft.value));
 const steps = ref(editableSteps(draft.value.steps));
+const preparation = computed(() =>
+  joinSteps(steps.value.map((step) => step.text)),
+);
 function applyImport(r: Recipe) {
   if (!r.ingredients.length) r.ingredients.push(blank());
   tab.value = "create";
@@ -128,7 +134,7 @@ function save() {
         ...times.value,
         description: draft.value.description ?? "",
         tagIds: tagIds.value,
-        steps: joinSteps(steps.value),
+        steps: preparation.value,
         ingredients: draft.value.ingredients.map((i) => ({
           ...i,
           qty: i.qty || null,
@@ -155,7 +161,7 @@ function save() {
         /><PButton type="submit" :disabled="busy || processing"
           ><Link2 />{{
             current
-              ? joinSteps(steps)
+              ? preparation
                 ? "Remplacer les étapes"
                 : "Importer les étapes"
               : "Importer"
@@ -227,13 +233,14 @@ function save() {
       <strong>Ingrédients</strong>
       <ReorderList
         v-slot="{ item: i, index }"
-        class="ingredients-editor"
+        class="recipe-reorder"
         :items="draft.ingredients"
         :item-key="ingredientKey"
         :item-label="(item) => item.name || 'l’ingrédient'"
         allow-offline
         @move="moveIngredient"
       >
+        <span class="ingredient-number">Ingrédient {{ index + 1 }}</span>
         <div class="ingredient">
           <InputNumber
             v-model="i.qty"
@@ -255,16 +262,17 @@ function save() {
             required
             :suggest="suggestIngredients"
           />
-          <PButton
-            variant="text"
-            type="button"
-            :disabled="draft.ingredients.length === 1"
-            aria-label="Retirer"
-            @click="draft.ingredients.splice(index, 1)"
-          >
-            <Trash2 />
-          </PButton>
         </div>
+        <PButton
+          variant="text"
+          type="button"
+          severity="danger"
+          :disabled="draft.ingredients.length === 1"
+          aria-label="Retirer"
+          @click="draft.ingredients.splice(index, 1)"
+        >
+          <Trash2 />
+        </PButton>
       </ReorderList>
       <PButton
         variant="text"
@@ -273,7 +281,7 @@ function save() {
       >
         <Plus /> Ajouter un ingrédient
       </PButton>
-      <StepEditor v-model="steps" />
+      <StepEditor v-model="steps" @add="steps.push(createStep())" />
       <small v-if="offline"
         >Gardez cette fenêtre ouverte et revenez dans l’application avec une
         connexion pour enregistrer la recette.</small

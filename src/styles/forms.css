@@ -59,7 +59,7 @@ body .p-select-option {
 body .p-button-text:not(.p-button-icon-only, .p-button-danger) {
   white-space: normal;
 }
-body .ingredient .p-button-text,
+body .recipe-reorder > li > .p-button-text,
 body .line .p-button-text {
   padding: 8px;
 }
@@ -117,17 +117,28 @@ body .p-toast-bottom-center {
 .p-dialog form + form {
   margin-top: 24px;
 }
-.ingredients-editor {
+.recipe-reorder {
   --reorder-gap: 0px;
-  --reorder-padding: 6px;
+  --reorder-padding: 2px;
   min-width: 0;
+}
+.recipe-reorder.reorder-list > li {
+  border-bottom: 0;
+}
+.ingredient-number {
+  display: none;
 }
 .ingredient {
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) auto;
+  grid-template-columns: calc(4ch + 18px) minmax(0, 1fr) minmax(0, 2fr);
+  margin-right: 6px;
   gap: 6px;
+}
+.ingredient .p-inputnumber .p-inputtext {
+  padding-inline: 6px;
+  font-variant-numeric: tabular-nums;
 }
 .cover {
   border-radius: 16px;

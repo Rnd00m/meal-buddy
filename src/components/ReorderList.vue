@@ -7,7 +7,7 @@ import { offline } from "@/pwa/pwa";
 const props = defineProps<{
   items: T[];
   itemKey: (item: T) => string;
-  itemLabel: (item: T) => string;
+  itemLabel: (item: T, index: number) => string;
   group?: (item: T) => boolean;
   disabled?: boolean;
   allowOffline?: boolean;
@@ -68,7 +68,7 @@ onBeforeUnmount(() => sortable?.destroy());
         type="button"
         class="drag-handle"
         :disabled="(offline && !allowOffline) || disabled || items.length < 2"
-        :aria-label="'Déplacer ' + itemLabel(item)"
+        :aria-label="'Déplacer ' + itemLabel(item, index)"
         aria-keyshortcuts="ArrowUp ArrowDown"
         title="Glisser ou utiliser les flèches haut et bas"
         @keydown.up.prevent="move(index, index - 1)"

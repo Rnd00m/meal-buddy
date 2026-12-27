@@ -1,70 +1,68 @@
 <script setup lang="ts">
+import ReorderList from "@/components/ReorderList.vue";
 import { moveItem } from "@/utils/moveItem";
 import Textarea from "primevue/textarea";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "@lucide/vue";
-const steps = defineModel<string[]>({ required: true });
+import { Plus, Trash2 } from "@lucide/vue";
 
-function move(index: number, offset: number) {
-  steps.value = moveItem(steps.value, index, index + offset);
+const steps = defineModel<{ id: string; text: string }[]>({ required: true });
+defineEmits<{ add: [] }>();
+
+function move(from: number, to: number) {
+  steps.value = moveItem(steps.value, from, to);
 }
 </script>
 
 <template>
   <strong>Préparation</strong>
-  <div v-for="(_, index) in steps" :key="index" class="step">
-    <div class="row spread">
+  <ReorderList
+    v-slot="{ item, index }"
+    class="recipe-reorder"
+    :items="steps"
+    :item-key="(step) => step.id"
+    :item-label="(_, index) => 'l’étape ' + (index + 1)"
+    allow-offline
+    @move="move"
+  >
+    <div class="step">
       <label :for="'step-' + index">Étape {{ index + 1 }}</label>
-      <div class="controls">
-        <PButton
-          v-if="steps.length > 1"
-          type="button"
-          variant="text"
-          :aria-label="'Monter l’étape ' + (index + 1)"
-          :disabled="!index"
-          @click="move(index, -1)"
-          ><ArrowUp
-        /></PButton>
-        <PButton
-          v-if="steps.length > 1"
-          type="button"
-          variant="text"
-          :aria-label="'Descendre l’étape ' + (index + 1)"
-          :disabled="index === steps.length - 1"
-          @click="move(index, 1)"
-          ><ArrowDown
-        /></PButton>
-        <PButton
-          type="button"
-          variant="text"
-          severity="danger"
-          :aria-label="'Supprimer l’étape ' + (index + 1)"
-          @click="steps.splice(index, 1)"
-          ><Trash2
-        /></PButton>
-      </div>
+      <Textarea
+        :id="'step-' + index"
+        v-model="item.text"
+        auto-resize
+        rows="2"
+        placeholder="Décrivez cette étape…"
+      />
     </div>
-    <Textarea
-      :id="'step-' + index"
-      v-model="steps[index]"
-      auto-resize
-      rows="2"
-      placeholder="Décrivez cette étape…"
-    />
-  </div>
-  <PButton type="button" variant="text" @click="steps.push('')"
+    <PButton
+      type="button"
+      variant="text"
+      severity="danger"
+      :aria-label="'Supprimer l’étape ' + (index + 1)"
+      @click="steps.splice(index, 1)"
+      ><Trash2
+    /></PButton>
+  </ReorderList>
+  <PButton type="button" variant="text" @click="$emit('add')"
     ><Plus /> Ajouter une étape</PButton
   >
 </template>
 
 <style scoped>
-.controls {
-  display: flex;
-}
-.controls .p-button {
-  padding: 8px;
-}
 .step {
+  flex: 1;
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
+}
+@media (max-width: 760px) {
+  .step {
+    display: contents;
+  }
+  .step textarea {
+    grid-area: 2 / 1 / 3 / -1;
+    width: 100%;
+    min-width: 0;
+  }
 }
 </style>
