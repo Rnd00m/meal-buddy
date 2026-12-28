@@ -47,9 +47,9 @@ function add() {
       :show-empty-message="false"
       @complete="suggest($event.query)"
     />
-    <PButton type="submit" :disabled="!name || duplicate"
-      ><Plus />Ajouter</PButton
-    >
+    <PButton type="submit" aria-label="Ajouter" :disabled="!name || duplicate">
+      <Plus /><span>Ajouter</span>
+    </PButton>
   </form>
   <small v-if="duplicate" role="status"
     >Cet article est déjà dans la liste.</small
@@ -60,5 +60,14 @@ form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
+}
+@media (max-width: 760px) {
+  form .p-button {
+    width: 44px;
+    padding-inline: 0;
+  }
+  form .p-button span {
+    display: none;
+  }
 }
 </style>
