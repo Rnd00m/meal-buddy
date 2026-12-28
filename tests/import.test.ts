@@ -43,6 +43,42 @@ test("Sections, listes et entités HTML sans doublon de numérotation", () => {
   assert.throws(() => extract("<h1>Aucune recette</h1>"));
 });
 
+test("Yummix : une fiche complète avant les commentaires reste importable à la limite de lecture", () => {
+  const html = schema([{ text: "Pétrir." }, { text: "Cuire." }]).replace(
+    '"name":"Pain"',
+    '"name":"Brioche","recipeYield":["2","2 brioches"]',
+  );
+  const result = extract(html + '<div id="comments"><p>Suite', undefined, true);
+  assert.equal(result.servings, 2);
+  assert.equal(result.title, "Brioche");
+  assert.equal(result.ingredients.length, 1);
+  assert.deepEqual(splitSteps(result.steps), ["Pétrir.", "Cuire."]);
+  assert.throws(() => extract(html.slice(0, -12), undefined, true));
+  assert.throws(() =>
+    extract(
+      schema() + '<p itemprop="recipeInstructions">Pétrir',
+      undefined,
+      true,
+    ),
+  );
+});
+
+test("Site inconnu : rubriques voisines, titres imbriqués et paragraphes", () => {
+  const html = `<main><h1>Soupe</h1>
+    <section><div><h2>Les ingrédients (pour 4 personnes)</h2></div>
+    <p>2 poireaux<br>500 ml de bouillon</p></section>
+    <section><header><h2>Marche à suivre</h2></header><p>Couper.</p><p>Cuire.</p></section>
+    <aside><h3>Autres recettes</h3><ul><li>Salade</li></ul></aside></main>`;
+  const result = extract(html);
+  assert.equal(result.servings, 4);
+  assert.deepEqual(
+    result.ingredients.map((i) => i.qty),
+    [2, 500],
+  );
+  assert.deepEqual(splitSteps(result.steps), ["Couper.", "Cuire."]);
+  assert.throws(() => extract(html.replaceAll("section", "article")));
+});
+
 test("Jow : données de page sans JSON-LD et quantités par personne", () => {
   const recipe = {
     title: "Pain",

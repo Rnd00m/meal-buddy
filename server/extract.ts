@@ -7,6 +7,7 @@ import { joinSteps } from "../shared/steps.ts";
 import { ingredient } from "../shared/ingredient.ts";
 
 type Entry = Record<string, unknown>;
+export const pageLimit = 4_000_000;
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : [x]);
 const object = (x: unknown): Entry =>
   x && typeof x === "object" ? (x as Entry) : {};
@@ -157,6 +158,67 @@ function descriptionRecipe($: CheerioAPI) {
   }
 }
 
+// Plain HTML recipes can use sibling headings or separate section wrappers.
+// Pair adjacent sections only within the same article or parent container.
+function headingRecipe($: CheerioAPI) {
+  const headings = "h2,h3,h4,h5,h6";
+  const sections = $(headings)
+    .toArray()
+    .flatMap((element) => {
+      const heading = $(element);
+      if (heading.closest("aside,nav,footer,header nav,form").length) return [];
+      const text = searchText(heading.text()).replace(/\s*[:：]$/, "");
+      const ingredients =
+        /^(?:les )?ingredients?(?:\s*\(?pour\s+\d+[^)]*\)?)?$/.test(text);
+      if (
+        !ingredients &&
+        !/^(?:la )?(?:preparation|etapes(?: de preparation)?|realisation|instructions?|directions|method|methode|deroule|marche a suivre)$/.test(
+          text,
+        )
+      )
+        return [];
+      const anchor =
+        heading.parent().is("div,header") &&
+        !heading.siblings("p,ul,ol,div,section").length
+          ? heading.parent()
+          : heading;
+      const parent = anchor.parent();
+      const content = anchor.nextUntil(headings + ",footer,aside,nav");
+      const lists = content
+        .filter("ul,ol")
+        .add(content.filter("div").children("ul,ol"));
+      const items = lists.children("li");
+      const nodes = items.length
+        ? items
+        : content.filter("p").add(content.filter("div").children("p"));
+      const values = nodes
+        .toArray()
+        .flatMap((node) => {
+          const parts = lines($(node).html());
+          return items.length ? [parts.join(ingredients ? " " : "\n")] : parts;
+        })
+        .filter(Boolean);
+      return [{ ingredients, parent, values, text }];
+    });
+  for (let i = 1; i < sections.length; i++) {
+    const a = sections[i - 1],
+      b = sections[i];
+    if (!a.ingredients || b.ingredients || !a.values.length || !b.values.length)
+      continue;
+    if (
+      a.parent[0] !== b.parent[0] &&
+      !(a.parent.is("section,div") && a.parent.next()[0] === b.parent[0])
+    )
+      continue;
+    return {
+      title: "",
+      ingredients: a.values.map(ingredient),
+      steps: b.values,
+      servings: a.text.match(/pour\s+(\d+)/)?.[1],
+    };
+  }
+}
+
 function jowIngredients(recipe: Entry, servings: number) {
   return list(recipe.constituents)
     .map(object)
@@ -200,7 +262,17 @@ function firstDuration(...values: unknown[]) {
   }
 }
 
-export function extract(html: string, pageUrl?: URL): Recipe {
+export function extract(
+  html: string,
+  pageUrl?: URL,
+  truncated = false,
+): Recipe {
+  // Never import a partial HTML list when the download hit its size limit.
+  if (truncated) {
+    const end = html.toLowerCase().lastIndexOf("</script>");
+    if (end < 0) throw Error("Fiche recette incomplète");
+    html = html.slice(0, end + 9);
+  }
   const $ = load(html);
   const r = structuredRecipe($);
   const props = object(json($("#__NEXT_DATA__").text())).props;
@@ -210,34 +282,37 @@ export function extract(html: string, pageUrl?: URL): Recipe {
     const node = $('[itemprop="' + key + '"]').first();
     return node.attr("content") ?? node.attr("datetime") ?? node.text();
   };
-  const servings = Number(
-    String(
-      r.recipeYield ||
-        jow.coversCount ||
-        prop("recipeYield") ||
-        $(".recipe-ingredients__servings-input").attr("value") ||
-        $(
-          ".recipe_ingredients_number_people, .ingredient-variator-label, .servings-form .sf-val, .bu_cuisine_title_3--subtitle",
-        )
-          .first()
-          .text(),
-    ).match(/\d+/)?.[0] || 2,
-  );
+  const yieldText = String(
+    r.recipeYield ||
+      jow.coversCount ||
+      prop("recipeYield") ||
+      $(".recipe-ingredients__servings-input").attr("value") ||
+      $(
+        ".recipe_ingredients_number_people, .ingredient-variator-label, .servings-form .sf-val, .bu_cuisine_title_3--subtitle",
+      )
+        .first()
+        .text(),
+  ).match(/\d+/)?.[0];
+  const servings = Number(yieldText || 2);
   let ingredients = list(r.recipeIngredient ?? r.ingredients)
     .flatMap(lines)
     .map(ingredient);
+  const structuredSteps = instructions(r.recipeInstructions ?? r.instructions);
+  if (truncated && (!ingredients.length || !structuredSteps.length))
+    throw Error("Fiche recette incomplète");
   if (!ingredients.length) ingredients = jowIngredients(jow, servings);
   if (!ingredients.length) ingredients = pageIngredients($);
   // Prefer the publisher's step boundaries. Some pages flatten the entire list.
-  let steps = instructions(jow.directions);
-  if (!steps.length)
-    steps = instructions(r.recipeInstructions ?? r.instructions);
-  if (steps.length < 2) {
+  let steps = truncated ? structuredSteps : instructions(jow.directions);
+  if (!steps.length) steps = structuredSteps;
+  if (!truncated && steps.length < 2) {
     const visible = pageSteps($);
     if (visible.length > steps.length) steps = visible;
   }
   const description =
-    !steps.length || !ingredients.length ? descriptionRecipe($) : undefined;
+    !steps.length || !ingredients.length
+      ? (descriptionRecipe($) ?? headingRecipe($))
+      : undefined;
   if (description) {
     if (!ingredients.length) ingredients = description.ingredients;
     if (!steps.length) steps = description.steps;
@@ -279,7 +354,10 @@ export function extract(html: string, pageUrl?: URL): Recipe {
     ).join(" "),
     category: "Plat",
     image,
-    servings,
+    servings:
+      !yieldText && description && "servings" in description
+        ? Number(description.servings) || servings
+        : servings,
     ...recipeDurations(
       firstDuration(
         r.prepTime,

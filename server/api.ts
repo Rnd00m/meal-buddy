@@ -4,6 +4,7 @@ import { rateLimit } from "express-rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import { importPhoto } from "./photo.ts";
 import { importRecipe } from "./import.ts";
+import { PublisherRateLimit } from "./download.ts";
 import { examples } from "./seed.ts";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -77,10 +78,12 @@ app.post(
   async (req, res) => {
     try {
       res.json(await importRecipe(req.body.url));
-    } catch {
+    } catch (error) {
       res.status(400).json({
         message:
-          "Import impossible. Vérifiez le lien HTTPS ou saisissez la recette manuellement.",
+          error instanceof PublisherRateLimit
+            ? "Le site limite les requêtes. Réessayez plus tard ou importez la page enregistrée au format HTML."
+            : "Import impossible. Vérifiez le lien HTTPS ou importez la page enregistrée au format HTML.",
       });
     }
   },

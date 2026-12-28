@@ -536,6 +536,16 @@ try {
     assert.equal(importBox.height, linkBox.height);
     assert(importBox.y >= linkBox.y + linkBox.height);
     assert(await page.getByLabel("Nom de la recette").isHidden());
+    await page.locator('input[accept*=".html"]').setInputFiles({
+      name: "recette.html",
+      mimeType: "text/html",
+      buffer: Buffer.from(`<h1>Pain de campagne</h1>
+      <section><h2>Ingrédients pour 4</h2><ul><li>250 g de farine</li></ul></section>
+      <section><h2>Préparation</h2><p>Pétrir.</p><p>Cuire.</p></section>`),
+    });
+    await page.locator("#step-1").waitFor();
+    assert.equal(await page.locator("#step-1").inputValue(), "Cuire.");
+    await imports.click();
     const remotePhoto = "https://example.org/crepes.jpg";
     const source = await sharp({
       create: { width: 1400, height: 800, channels: 3, background: "orange" },

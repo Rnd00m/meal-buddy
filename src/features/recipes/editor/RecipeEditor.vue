@@ -103,24 +103,45 @@ function applyImport(r: Recipe) {
   steps.value = editableSteps(r.steps);
 }
 function load() {
-  send<Recipe>("import", { url: url.value }, (r) => {
-    if (current.value) {
-      if (!r.steps.trim()) {
-        notify.warn("Aucune étape trouvée. Votre préparation reste inchangée.");
-        return;
-      }
-      steps.value = editableSteps(r.steps);
-      notify.success(
-        "Étapes importées. Vérifiez la préparation avant d’enregistrer.",
-      );
+  send<Recipe>("import", { url: url.value }, acceptRecipe);
+}
+function acceptRecipe(r: Recipe) {
+  if (current.value) {
+    if (!r.steps.trim()) {
+      notify.warn("Aucune étape trouvée. Votre préparation reste inchangée.");
       return;
     }
-    applyImport(r);
-    if (!r.steps)
-      notify.warn(
-        "Aucune étape trouvée sur cette page. Vous pouvez les saisir dans Préparation.",
-      );
-  });
+    steps.value = editableSteps(r.steps);
+    notify.success(
+      "Étapes importées. Vérifiez la préparation avant d’enregistrer.",
+    );
+    return;
+  }
+  applyImport(r);
+  if (!r.steps)
+    notify.warn(
+      "Aucune étape trouvée sur cette page. Vous pouvez les saisir dans Préparation.",
+    );
+}
+const htmlInput = ref<HTMLInputElement>();
+async function loadHtml(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file || busy.value || processing.value) return;
+  processing.value = true;
+  try {
+    const { extract, pageLimit } = await import("../../../../server/extract");
+    const html = await file.slice(0, pageLimit).text();
+    const base = URL.canParse(url.value) ? new URL(url.value) : undefined;
+    acceptRecipe(extract(html, base, file.size > pageLimit));
+  } catch {
+    notify.warn(
+      "Recette introuvable dans ce fichier HTML. Essayez une photo de la recette.",
+    );
+  } finally {
+    processing.value = false;
+  }
 }
 function save() {
   if (processing.value) return;
@@ -156,7 +177,7 @@ function save() {
           v-model="url"
           type="url"
           required
-          placeholder="Lien Marmiton, Jow…"
+          placeholder="Lien vers une recette"
           aria-label="Lien de recette"
         /><PButton type="submit" :disabled="busy || processing"
           ><Link2 />{{
@@ -168,6 +189,25 @@ function save() {
           }}</PButton
         >
       </form>
+      <input
+        ref="htmlInput"
+        hidden
+        type="file"
+        accept=".html,.htm,text/html"
+        @change="loadHtml"
+      />
+      <PButton
+        variant="text"
+        type="button"
+        :disabled="busy || processing"
+        @click="htmlInput?.click()"
+      >
+        {{
+          current
+            ? "Remplacer les étapes depuis un fichier HTML"
+            : "Importer une page HTML enregistrée"
+        }}
+      </PButton>
       <BookScan
         v-if="!current"
         :disabled="busy || processing"

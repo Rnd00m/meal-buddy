@@ -1,14 +1,16 @@
 import { get } from "node:https";
 import { lookup } from "node:dns/promises";
 import ip from "ipaddr.js";
+import { pageLimit } from "./extract.ts";
 type Resource = "page" | "photo" | "photo-head";
+export class PublisherRateLimit extends Error {}
 export async function download(
   url: URL,
   kind: Resource,
   remaining = 3,
   signal = AbortSignal.timeout(10000),
-): Promise<{ bytes: Buffer; url: URL }> {
-  const limit = kind === "page" ? 4000000 : 15 * 1024 * 1024;
+): Promise<{ bytes: Buffer; url: URL; truncated?: boolean }> {
+  const limit = kind === "page" ? pageLimit : 15 * 1024 * 1024;
   if (
     remaining < 0 ||
     url.protocol !== "https:" ||
@@ -60,20 +62,26 @@ export async function download(
         }
         if (
           res.statusCode !== 200 ||
-          Number(res.headers["content-length"]) > limit
+          (kind !== "page" && Number(res.headers["content-length"]) > limit)
         ) {
           res.destroy();
-          reject(Error());
+          reject(res.statusCode === 429 ? new PublisherRateLimit() : Error());
           return;
         }
         const chunks: Buffer[] = [];
         let size = 0;
         res.on("data", (chunk: Buffer) => {
+          if (size + chunk.length > limit) {
+            if (kind === "page") {
+              // A long comment thread can follow a complete JSON-LD recipe.
+              chunks.push(chunk.subarray(0, limit - size));
+              resolve({ bytes: Buffer.concat(chunks), url, truncated: true });
+            } else reject(Error());
+            res.destroy();
+            return;
+          }
           size += chunk.length;
-          if (size > limit) {
-            reject(Error());
-            request.destroy();
-          } else chunks.push(chunk);
+          chunks.push(chunk);
         });
         res.on("end", () => resolve({ bytes: Buffer.concat(chunks), url }));
       },
