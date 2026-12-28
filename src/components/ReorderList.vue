@@ -62,7 +62,6 @@ onBeforeUnmount(() => sortable?.destroy());
       :key="itemKey(item)"
       :data-group="group?.(item)"
     >
-      <slot :item="item" :index="index" />
       <PButton
         unstyled
         type="button"
@@ -76,6 +75,7 @@ onBeforeUnmount(() => sortable?.destroy());
       >
         <GripVertical />
       </PButton>
+      <slot :item="item" :index="index" />
     </li>
   </ul>
 </template>

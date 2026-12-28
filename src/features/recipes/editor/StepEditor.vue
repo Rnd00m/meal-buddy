@@ -2,7 +2,7 @@
 import ReorderList from "@/components/ReorderList.vue";
 import { moveItem } from "@/utils/moveItem";
 import Textarea from "primevue/textarea";
-import { Plus, Trash2 } from "@lucide/vue";
+import { Plus, X } from "@lucide/vue";
 
 const steps = defineModel<{ id: string; text: string }[]>({ required: true });
 defineEmits<{ add: [] }>();
@@ -23,23 +23,24 @@ function move(from: number, to: number) {
     allow-offline
     @move="move"
   >
-    <div class="step">
-      <label :for="'step-' + index">Étape {{ index + 1 }}</label>
-      <Textarea
-        :id="'step-' + index"
-        v-model="item.text"
-        auto-resize
-        rows="2"
-        placeholder="Décrivez cette étape…"
-      />
-    </div>
+    <label class="step-label" :for="'step-' + index"
+      >Étape {{ index + 1 }}</label
+    >
+    <Textarea
+      class="step-input"
+      :id="'step-' + index"
+      v-model="item.text"
+      auto-resize
+      rows="2"
+      placeholder="Décrivez cette étape…"
+    />
     <PButton
       type="button"
       variant="text"
       severity="danger"
       :aria-label="'Supprimer l’étape ' + (index + 1)"
       @click="steps.splice(index, 1)"
-      ><Trash2
+      ><X
     /></PButton>
   </ReorderList>
   <PButton type="button" variant="text" @click="$emit('add')"
@@ -48,21 +49,10 @@ function move(from: number, to: number) {
 </template>
 
 <style scoped>
-.step {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
+.step-label {
+  grid-area: 1 / 2;
 }
-@media (max-width: 760px) {
-  .step {
-    display: contents;
-  }
-  .step textarea {
-    grid-area: 2 / 1 / 3 / -1;
-    width: 100%;
-    min-width: 0;
-  }
+.step-input {
+  grid-area: 2 / 2;
 }
 </style>

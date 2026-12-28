@@ -769,21 +769,31 @@ try {
       "Mélanger.",
     );
     const stepViewport = page.viewportSize()!;
-    for (const width of [320, 390]) {
-      await page.setViewportSize({ width, height: 740 });
-      const input = page.locator("#step-0");
+    async function checkEditorRow(
+      input: Locator,
+      handle: Locator,
+      remove: Locator,
+    ) {
       const box = (await input.boundingBox())!;
-      const row = (await input.locator("xpath=ancestor::li[1]").boundingBox())!;
-      assert(Math.abs(box.width - row.width) < 1);
-      assert(box.x >= 0 && box.x + box.width <= width);
-      for (const control of [
-        stepHandle(1),
-        page.getByRole("button", { name: "Supprimer l’étape 1", exact: true }),
-      ]) {
-        const button = (await control.boundingBox())!;
-        assert(button.y + button.height <= box.y);
+      const left = (await handle.boundingBox())!;
+      const right = (await remove.boundingBox())!;
+      assert(left.x >= 0 && left.x + left.width <= box.x + 1);
+      assert(right.x >= box.x + box.width - 1);
+      assert(right.x + right.width <= page.viewportSize()!.width);
+      for (const button of [left, right]) {
+        assert(
+          Math.abs(button.y + button.height / 2 - box.y - box.height / 2) < 1,
+        );
         assert(button.width >= 44 && button.height >= 44);
       }
+    }
+    for (const width of [320, 390, 600, 1120]) {
+      await page.setViewportSize({ width, height: 740 });
+      await checkEditorRow(
+        page.locator("#step-0"),
+        stepHandle(1),
+        page.getByRole("button", { name: "Supprimer l’étape 1", exact: true }),
+      );
     }
     await page.setViewportSize(stepViewport);
     await field("Étape 2", "Faire cuire.");
@@ -1374,17 +1384,13 @@ try {
     const ingredients = page.getByLabel("Ingrédient", { exact: true });
     const ingredientViewport = page.viewportSize()!;
     const saltRow = saltHandle.locator("..");
-    for (const width of [320, 390]) {
+    for (const width of [320, 390, 600, 1120]) {
       await page.setViewportSize({ width, height: 740 });
-      const row = (await saltRow.boundingBox())!;
-      const fields = (await saltRow.locator(".ingredient").boundingBox())!;
-      assert(Math.abs(fields.width - row.width) < 1);
-      assert(fields.x >= 0 && fields.x + fields.width <= width);
-      for (const control of [saltHandle, saltRow.getByLabel("Retirer")]) {
-        const button = (await control.boundingBox())!;
-        assert(button.y + button.height <= fields.y);
-        assert(button.width >= 44 && button.height >= 44);
-      }
+      await checkEditorRow(
+        ingredients.last(),
+        saltHandle,
+        saltRow.getByLabel("Retirer"),
+      );
     }
     await page.setViewportSize(ingredientViewport);
     await saltHandle.press("ArrowUp");

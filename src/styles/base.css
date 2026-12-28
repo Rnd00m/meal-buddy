@@ -88,3 +88,6 @@ svg {
   flex-shrink: 0;
   stroke-width: 1.9;
 }
+button .lucide-x {
+  color: var(--p-text-muted-color);
+}

@@ -3,7 +3,7 @@ import { moveItem } from "@/utils/moveItem";
 import { computed, ref, watch } from "vue";
 import InputText from "primevue/inputtext";
 import { useDeleteConfirmation } from "@/composables/useDeleteConfirmation";
-import { Check, Pencil, Plus, Tags, Trash2, X } from "@lucide/vue";
+import { Check, Pencil, Plus, Tags, X } from "@lucide/vue";
 import { busy, state } from "@/stores/cookbook";
 import { send } from "@/stores/actions";
 import { useNotifications } from "@/composables/useNotifications";
@@ -258,7 +258,7 @@ function remove(tag: RecipeTag) {
                 :aria-label="'Supprimer le tag ' + tag.name"
                 :disabled="busy"
                 @click="remove(tag)"
-                ><Trash2
+                ><X
               /></PButton>
             </div>
           </ReorderList>

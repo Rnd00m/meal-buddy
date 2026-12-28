@@ -5,7 +5,7 @@ import ScreenWakeSetting from "@/pwa/ScreenWakeSetting.vue";
 import { offline } from "@/pwa/pwa";
 import { ref, onMounted } from "vue";
 import { backToCookbook } from "./useRecipePage";
-import { ArrowLeft, Pencil, Trash2, ChefHat, CookingPot } from "@lucide/vue";
+import { ArrowLeft, Pencil, X, ChefHat, CookingPot } from "@lucide/vue";
 import { useDeleteConfirmation } from "@/composables/useDeleteConfirmation";
 import { splitSteps } from "@shared/steps";
 import { displayUnit } from "@shared/ingredients";
@@ -148,7 +148,7 @@ function confirmRecipeDeletion(recipe: Card) {
         :disabled="busy"
         @click="confirmRecipeDeletion(recipe)"
       >
-        <Trash2 />Supprimer la recette
+        <X />Supprimer la recette
       </PButton>
     </div>
   </main>

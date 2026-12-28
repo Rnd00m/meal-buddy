@@ -7,7 +7,7 @@ import {
   Camera,
   Images,
   Crop,
-  Trash2,
+  X,
   ScanText,
 } from "@lucide/vue";
 import Textarea from "primevue/textarea";
@@ -187,7 +187,7 @@ async function analyze() {
             :disabled="locked"
             :aria-label="'Retirer la page ' + (index + 1)"
             @click="remove(index)"
-            ><Trash2
+            ><X
           /></PButton>
         </div>
         <div class="page-options">

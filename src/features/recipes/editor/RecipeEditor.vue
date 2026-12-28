@@ -19,7 +19,7 @@ import RecipeEditorLayout from "./RecipeEditorLayout.vue";
 import StepEditor from "./StepEditor.vue";
 import { splitSteps, joinSteps } from "@shared/steps";
 import { computed, ref } from "vue";
-import { Trash2, Plus, Link2 } from "@lucide/vue";
+import { X, Plus, Link2 } from "@lucide/vue";
 import { useNotifications } from "@/composables/useNotifications";
 import { state, current, busy, open } from "@/stores/cookbook";
 import { send } from "@/stores/actions";
@@ -312,7 +312,7 @@ function save() {
           aria-label="Retirer"
           @click="draft.ingredients.splice(index, 1)"
         >
-          <Trash2 />
+          <X />
         </PButton>
       </ReorderList>
       <PButton

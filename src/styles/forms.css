@@ -123,17 +123,31 @@ body .p-toast-bottom-center {
   min-width: 0;
 }
 .recipe-reorder.reorder-list > li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  row-gap: 4px;
   border-bottom: 0;
+}
+.recipe-reorder > li > button {
+  grid-row: 2;
+  width: 44px;
+  height: 44px;
+}
+.recipe-reorder > li > .drag-handle {
+  grid-column: 1;
+}
+.recipe-reorder > li > .p-button {
+  grid-column: 3;
 }
 .ingredient-number {
   display: none;
+  grid-column: 2;
 }
 .ingredient {
-  flex: 1;
+  grid-area: 2 / 2;
   min-width: 0;
   display: grid;
   grid-template-columns: calc(4ch + 18px) minmax(0, 1fr) minmax(0, 2fr);
-  margin-right: 6px;
   gap: 6px;
 }
 .ingredient .p-inputnumber .p-inputtext {

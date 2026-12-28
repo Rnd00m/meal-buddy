@@ -4,7 +4,7 @@ import FileUpload, { type FileUploadSelectEvent } from "primevue/fileupload";
 import SelectButton from "primevue/selectbutton";
 import InputText from "primevue/inputtext";
 import ProgressSpinner from "primevue/progressspinner";
-import { Pencil, Star, Trash2, Plus } from "@lucide/vue";
+import { Pencil, Star, X, Plus } from "@lucide/vue";
 import { computed, ref, onBeforeUnmount } from "vue";
 import RecipeImage from "@/features/recipes/RecipeImage.vue";
 import { useNotifications } from "@/composables/useNotifications";
@@ -167,7 +167,7 @@ async function select(event: FileUploadSelectEvent) {
           :disabled="processing"
           :aria-label="'Retirer la photo ' + (index + 1)"
           @click="remove(index)"
-          ><Trash2
+          ><X
         /></PButton>
       </div>
     </div>

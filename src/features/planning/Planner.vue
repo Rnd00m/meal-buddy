@@ -9,7 +9,7 @@ import Select from "primevue/select";
 import { computed, ref } from "vue";
 import {
   Plus,
-  Trash2,
+  X,
   ShoppingBasket,
   ShoppingCart,
   ArrowLeftRight,
@@ -170,7 +170,7 @@ function date(d: string) {
               :disabled="busy"
               @click="send('remove', { basket: basket.id, id: m.id })"
             >
-              <Trash2 />
+              <X />
             </PButton>
           </div>
         </div>
@@ -184,7 +184,7 @@ function date(d: string) {
           :disabled="busy || offline"
           @click="confirmDeletion(basket)"
         >
-          <Trash2 />Supprimer le panier
+          <X />Supprimer le panier
         </PButton>
       </template>
       <ShoppingPanel v-else :key="basket.id" />
