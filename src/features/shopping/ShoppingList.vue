@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import Checkbox from "primevue/checkbox";
+import { X } from "@lucide/vue";
+import { queueEdit } from "@/stores/basketQueue";
+import { manualKey } from "@shared/model";
 import { setChecked } from "@/stores/shopping";
 import ReorderList from "@/components/ReorderList.vue";
 
@@ -26,6 +29,13 @@ const emit = defineEmits<{ move: [from: number, to: number] }>();
       />
       <span :class="{ checked: item.checked }">{{ item.text }}</span>
     </label>
+    <PButton
+      v-if="item.key === manualKey(item.text)"
+      variant="text"
+      :aria-label="'Retirer ' + item.text"
+      @click="queueEdit({ kind: 'manualItem', name: item.text, add: false })"
+      ><X
+    /></PButton>
   </ReorderList>
 </template>
 <style scoped>

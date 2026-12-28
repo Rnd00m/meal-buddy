@@ -1,8 +1,10 @@
-import { shopping, type Basket, type Card } from "@shared/model";
+import { manualKey, shopping, type Basket, type Card } from "@shared/model";
+import { clean } from "@shared/text";
 
 // A recipe can occur only once in a basket. Its ID stays stable when Supabase
 // assigns the definitive meal ID after an offline addition.
 export type Edit =
+  | { kind: "manualItem"; name: string; add: boolean }
   | { kind: "check"; key: string; checked: boolean }
   | { kind: "reorder"; keys: string[]; checked: boolean }
   | { kind: "meal"; previous?: string; recipeId: string; count: number }
@@ -16,6 +18,21 @@ function checkedOrder(checked: string[], order: string[]) {
 
 export function applyEdit(basket: Basket, edit: BasketEdit): Basket {
   switch (edit.kind) {
+    case "manualItem": {
+      const items = basket.manualItems ?? [];
+      if (edit.add) {
+        if (items.some((name) => clean(name) === clean(edit.name)))
+          return basket;
+        return { ...basket, manualItems: [...items, edit.name] };
+      }
+      const key = manualKey(edit.name);
+      return {
+        ...basket,
+        manualItems: items.filter((name) => name !== edit.name),
+        checked: basket.checked.filter((k) => k !== key),
+        shoppingOrder: basket.shoppingOrder?.filter((k) => k !== key),
+      };
+    }
     case "check": {
       const checked = basket.checked.filter((key) => key !== edit.key);
       if (edit.checked) checked.push(edit.key);
@@ -72,6 +89,14 @@ export function resolveEdit(
   const basket = b.id;
   const act = edit.kind;
   switch (edit.kind) {
+    case "manualItem":
+      if (
+        edit.add
+          ? b.manualItems?.some((name) => clean(name) === clean(edit.name))
+          : !b.manualItems?.includes(edit.name)
+      )
+        return;
+      return { act, args: { basket, name: edit.name, add: edit.add } };
     case "check":
       if (b.checked.includes(edit.key) === edit.checked) return;
       if (edit.checked && !shopping(b, recipes).some((i) => i.key === edit.key))

@@ -132,7 +132,7 @@ Express runs Vite in development mode and serves the API under `/api`. Leave the
 3. **Create a menu.** Open **Paniers** → **Nouveau panier**. The suggested title uses the current ISO week number. Choose an optional default serving count. If you skip this step, adding your first meal creates a basket automatically.
 4. **Choose meals.** Cards appear in batches of 24 as you scroll. Search the entire cookbook by recipe or ingredient, filter by category or favorites, then adjust servings with **−** and **+**. Use the separate add button on the card. A basket icon indicates that the recipe is already in the selected basket.
 5. **Adjust the plan.** Change servings directly in **Paniers**. **Remplacer** opens the recipe search and keeps the original meal until you choose a replacement. Each recipe can appear once per basket.
-6. **Shop.** Open **Courses** to check off items. Meal changes recalculate quantities and reset check marks. Use the device share menu when available, or copy the list into Google Keep. Interactive checkboxes stay in Meal Buddy.
+6. **Shop.** Open **Courses** to check off items. Type an extra item such as coffee or shampoo and press **Ajouter** or Enter. Use **×** to remove a manual item. Suggestions come from the household’s 500 most recent distinct manual entries, even after a basket is deleted. Meal changes recalculate quantities and reset check marks. Use the device share menu when available, or copy the list into Google Keep. Interactive checkboxes stay in Meal Buddy.
 
 ### Organize your recipes with tags
 

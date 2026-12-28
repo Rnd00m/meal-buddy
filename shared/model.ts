@@ -66,6 +66,7 @@ export type Basket = {
   meals: Meal[];
   checked: string[];
   shoppingOrder?: string[];
+  manualItems?: string[];
 };
 export type RecipeTag = {
   position?: number;
@@ -74,6 +75,7 @@ export type RecipeTag = {
   color: string;
 };
 export type State = {
+  shoppingHistory?: string[];
   tags: RecipeTag[];
   owner?: boolean;
   canInvite?: boolean;
@@ -126,10 +128,16 @@ export function shopping(b: Basket, recipes: Card[]) {
       }
     }
   }
-  return [...items.values()].map((i) => ({
+  const ingredients = [...items.values()].map((i) => ({
     key: i.key,
     text: [amount(i.qty), displayUnit(i.unit, i.qty), i.name]
       .filter(Boolean)
       .join(" "),
   }));
+  return ingredients.concat(
+    (b.manualItems ?? []).map((text) => ({ key: manualKey(text), text })),
+  );
+}
+export function manualKey(name: string) {
+  return "manual:" + name;
 }

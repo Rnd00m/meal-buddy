@@ -9,6 +9,7 @@ import { useNotifications } from "@/composables/useNotifications";
 import { state, basket, tab } from "@/stores/cookbook";
 import { shoppingOrder, reorderShopping } from "@/stores/shopping";
 import ShoppingList from "./ShoppingList.vue";
+import ShoppingInput from "./ShoppingInput.vue";
 const notify = useNotifications();
 const ingredients = computed(() =>
   basket.value ? shopping(basket.value, state.value.recipes) : [],
@@ -67,6 +68,7 @@ async function share(keep = false) {
 }
 </script>
 <template>
+  <ShoppingInput />
   <template v-if="items.length">
     <strong>{{ checkedCount }} / {{ items.length }} articles cochés</strong>
     <ProgressBar

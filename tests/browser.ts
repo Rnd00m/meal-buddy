@@ -1405,6 +1405,18 @@ try {
     await page.getByText("2 pers.", { exact: true }).waitFor();
     await click("Voir la liste de courses");
     await checkMobileBasketButton();
+    const article = page.getByRole("combobox", { name: "Article à ajouter" });
+    await article.fill("Café");
+    const added = orderSaved("manualItem");
+    await article.press("Enter");
+    assert((await added).ok());
+    const articleRemoved = orderSaved("manualItem");
+    await click("Retirer Café");
+    assert((await articleRemoved).ok());
+    await article.fill("cafe");
+    await page.getByRole("option", { name: "Café" }).click();
+    assert.equal(await article.inputValue(), "Café");
+    await article.clear();
     const rows = page.locator(".shopping-list li");
     const handles = rows.locator(".drag-handle");
     await dragFirstToLast(handles, "reorder");

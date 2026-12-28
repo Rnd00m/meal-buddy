@@ -9,6 +9,39 @@ import { shopping } from "../shared/model.ts";
 
 const examples = samples.map((r) => ({ ...r, image: "" }));
 
+test("Manual shopping items and history stay within the family", async (t) => {
+  const { db, register, client } = await database();
+  t.after(() => db.close());
+  const a = client(await register("a@example.org", "A"));
+  const b = client(await register("b@example.org", "B"));
+  await a.write("family", { title: "Test" });
+  const { basketId: basket } = await a.write("basket", {
+    title: "Courses",
+    defaultServings: 2,
+  });
+  const add = { basket, name: "Café", add: true };
+  await a.write("manualItem", add);
+  await assert.rejects(b.write("manualItem", add));
+  assert.deepEqual((await b.sync()).shoppingHistory, []);
+  const { code } = await a.write("invite", { email: "b@example.org" });
+  await b.write("join", { code });
+  await b.read();
+  await b.write("manualItem", { ...add, name: " café " });
+  await assert.rejects(a.write("manualItem", { ...add, name: " " }));
+  const items = shopping((await b.read()).baskets[0], []);
+  assert.deepEqual(items, [{ key: "manual:Café", text: "Café" }]);
+  const key = items[0].key;
+  await a.write("check", { basket, key, checked: true });
+  await a.write("reorder", { basket, keys: [key], checked: false });
+  await b.write("manualItem", { ...add, add: false });
+  const empty = (await a.read()).baskets[0];
+  assert.deepEqual(empty.checked, []);
+  assert.deepEqual(empty.shoppingOrder, []);
+  assert.deepEqual(shopping(empty, []), []);
+  await a.write("deleteBasket", { basket });
+  assert.deepEqual((await b.sync()).shoppingHistory, ["Café"]);
+});
+
 test("Postgres migrations, family isolation, increments and shopping", async (t) => {
   const { db, register, client } = await database();
   t.after(() => db.close());
