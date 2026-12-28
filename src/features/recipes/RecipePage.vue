@@ -99,9 +99,6 @@ function confirmRecipeDeletion(recipe: Card) {
         :preview="recipe"
       />
       <RecipeTags v-if="offline" :ids="recipe.tagIds" />
-      <small v-if="recipe.fans.length"
-        >En favori chez {{ recipe.fans.join(", ") }}</small
-      >
       <div
         v-if="recipe.description && recipe.descriptionHtml"
         class="recipe-description"
