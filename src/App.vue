@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, watch } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 import Toast from "primevue/toast";
 import { useScreenWakeLock } from "@/pwa/screenWakeLock";
 import ConnectionStatus from "@/pwa/ConnectionStatus.vue";
@@ -95,10 +95,18 @@ async function handleInvite() {
     if (location.hash === hash) notify.error((e as Error).message);
   }
 }
-initialize().then(() => {
-  readLocation();
-  handleInvite();
-});
+const ready = ref(false);
+async function start() {
+  try {
+    await initialize();
+    readLocation();
+    void handleInvite();
+  } finally {
+    ready.value = true;
+    document.getElementById("startup")?.remove();
+  }
+}
+void start();
 window.addEventListener("hashchange", handleInvite);
 </script>
 <template>
@@ -106,7 +114,7 @@ window.addEventListener("hashchange", handleInvite);
   <ConfirmDialog dismissable-mask :draggable="false" />
   <ConnectionStatus />
   <div
-    v-if="updateReady && !offline && !dialog"
+    v-if="ready && updateReady && !offline && !dialog"
     class="update-notice"
     role="status"
   >
@@ -116,6 +124,7 @@ window.addEventListener("hashchange", handleInvite);
     >
   </div>
   <PageTabs
+    v-if="ready"
     :account-label="state.email ? state.family || state.name : 'Connexion'"
     @account="account"
   >

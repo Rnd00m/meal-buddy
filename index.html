@@ -41,7 +41,14 @@
         color-scheme: dark;
       }
       #startup {
-        margin: 20vh auto 0;
+        position: fixed;
+        inset: 0;
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 12px;
+        overflow: auto;
+        background: var(--page-background);
         padding: 1.5rem;
         text-align: center;
         font:
@@ -52,14 +59,42 @@
       #startup strong {
         font-size: 1.75rem;
       }
+      #startup p {
+        margin: 0;
+      }
+      #startup::before {
+        content: "";
+        width: 76px;
+        height: 76px;
+        background: url("/favicon.svg") center / 48px no-repeat;
+        grid-area: 1 / 1;
+      }
+      #startup::after {
+        content: "";
+        grid-area: 1 / 1;
+        box-sizing: border-box;
+        width: 76px;
+        height: 76px;
+        border: 3px solid light-dark(#f4ded4, #52382e);
+        border-top-color: light-dark(#df582e, #ffa47d);
+        border-radius: 50%;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #startup::after {
+          animation: startup-spin 1s linear infinite;
+        }
+      }
+      @keyframes startup-spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
       #startup a {
         color: light-dark(#b2401e, #ffa47d);
         font-weight: 600;
       }
-      #app[data-v-app] + #startup {
-        display: none;
-      }
       #startup div {
+        margin-top: 12px;
         animation: show-retry 0s 6s backwards;
       }
       @keyframes show-retry {

@@ -14,12 +14,24 @@ export async function testRecipeSearch(browser: Browser, origin: string) {
       category: i >= 53 ? "Dessert" : "Plat",
       ingredients: [{ qty: 1, unit: "", name: i === 54 ? "pêche" : "riz" }],
     }));
-    await page.route("**/api/examples", (route) =>
-      route.fulfill({ json: recipes }),
-    );
+    const request = page.waitForRequest("**/api/examples");
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/examples", async (route) => {
+      await pending;
+      await route.fulfill({ json: recipes });
+    });
     await page.goto(origin);
+    await request;
+    const startup = page.locator("#startup");
+    assert(await startup.isVisible());
+    assert(await page.getByRole("searchbox").isHidden());
+    release();
     const cards = page.locator("article");
     await cards.first().waitFor();
+    assert(await startup.isHidden());
     assert.equal(await cards.count(), 24);
     const search = page.getByRole("searchbox");
     await page.getByRole("button", { name: "Desserts", exact: true }).click();
