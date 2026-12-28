@@ -64,12 +64,45 @@ test("Les variantes d’unité compatibles se cumulent, les variétés restent d
       "500 g tomates",
       "3 tomates",
       "200 g tomates cerises",
-      "tomates",
+      "Tomates",
       "1 250 ml lait",
       "10 g lait",
       "3 œufs",
     ],
   );
+});
+
+test("La liste accorde les pièces après cumul et capitalise seulement en tête", () => {
+  const { basket, recipes } = menu(
+    "1 œuf",
+    "1 œuf",
+    "1 pomme de terre",
+    "2 poireau",
+    "2 noix",
+    "2 oignon rouge",
+    "2 filet de poulet",
+    "500 g de farine",
+    "épices",
+  );
+  basket.meals[2].count = 4;
+  const rows = shopping({ ...basket, manualItems: ["café moulu"] }, recipes);
+  assert.deepEqual(
+    rows.map((row) => row.text),
+    [
+      "2 œufs",
+      "2 pommes de terre",
+      "2 poireaux",
+      "2 noix",
+      "2 oignons rouges",
+      "2 filets de poulet",
+      "500 g farine",
+      "Épices",
+      "Café moulu",
+    ],
+  );
+  assert.equal(rows.at(-1)?.key, "manual:café moulu");
+  basket.meals[2].count = 2;
+  assert.equal(shopping(basket, recipes)[1].text, "1 pomme de terre");
 });
 
 test("Une ligne déjà cochée conserve son identifiant après normalisation", () => {

@@ -281,7 +281,6 @@ function save() {
         allow-offline
         @move="moveIngredient"
       >
-        <span class="ingredient-number">Ingrédient {{ index + 1 }}</span>
         <div class="ingredient">
           <InputNumber
             v-model="i.qty"

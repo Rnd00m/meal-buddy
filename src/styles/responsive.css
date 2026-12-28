@@ -108,9 +108,6 @@
   .recipe-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .ingredient-number {
-    display: block;
-  }
   .ingredient .p-inputtext {
     padding-inline: 6px;
   }
@@ -125,15 +122,15 @@
   }
 }
 @media (max-width: 480px) {
+  .recipe-reorder > li {
+    margin-inline: -12px;
+  }
   .ingredient {
-    grid-row: 2 / 4;
-    grid-template-rows: subgrid;
-    grid-template-columns: calc(5ch + 18px) minmax(0, 1fr);
+    grid-template-columns: calc(4ch + 14px) minmax(0, 1fr) minmax(0, 2fr);
+    gap: 4px;
   }
-  .ingredient > :last-child {
-    grid-column: 1 / -1;
-  }
-  .recipe-reorder > li:has(> .ingredient) > button {
-    grid-row: 3;
+  .ingredient .p-inputtext,
+  .recipe-reorder .step-input {
+    padding-inline: 4px;
   }
 }

@@ -43,7 +43,7 @@ test("Import JSON-LD et mise à l’échelle", () => {
   );
   assert.deepEqual(
     items.map((i) => i.text),
-    ["450 g farine", "sel"],
+    ["450 g farine", "Sel"],
   );
 });
 test("Import limité aux adresses publiques HTTPS", async () => {

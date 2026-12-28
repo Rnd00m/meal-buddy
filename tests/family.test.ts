@@ -29,7 +29,9 @@ test("Manual shopping items and history stay within the family", async (t) => {
   await b.write("manualItem", { ...add, name: " café " });
   await assert.rejects(a.write("manualItem", { ...add, name: " " }));
   const items = shopping((await b.read()).baskets[0], []);
-  assert.deepEqual(items, [{ key: "manual:Café", text: "Café" }]);
+  assert.deepEqual(items, [
+    { key: "manual:Café", manualName: "Café", text: "Café" },
+  ]);
   const key = items[0].key;
   await a.write("check", { basket, key, checked: true });
   await a.write("reorder", { basket, keys: [key], checked: false });

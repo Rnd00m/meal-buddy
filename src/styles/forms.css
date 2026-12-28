@@ -139,10 +139,6 @@ body .p-toast-bottom-center {
 .recipe-reorder > li > .p-button {
   grid-column: 3;
 }
-.ingredient-number {
-  display: none;
-  grid-column: 2;
-}
 .ingredient {
   grid-area: 2 / 2;
   min-width: 0;

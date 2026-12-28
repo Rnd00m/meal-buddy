@@ -173,6 +173,40 @@ export function displayUnit(unit: string, qty: number | null) {
   return measures.get(unitKey(plural))?.label === unit ? plural : unit;
 }
 
+export function capitalizeItem(text: string) {
+  return text.replace(/^\p{Ll}/u, (letter) => letter.toLocaleUpperCase("fr"));
+}
+
+const qualifiers = new Set(
+  `
+  vert verte rouge jaune blanc blanche noir noire rose violet violette bleu bleue brun brune
+  doux douce petit petite grand grande moyen moyenne gros grosse entier entière frais fraîche
+  mûr mûre dur dure sec sèche nouveau nouvelle cru crue cuit cuite râpé râpée fumé fumée
+  haché hachée surgelé surgelée cerise long longue rond ronde plat plate blond blonde
+  confit confite séché séchée émincé émincée pelé pelée grillé grillée
+`
+    .trim()
+    .split(/\s+/),
+);
+
+// Only inflect the counted product, leaving complements and notes untouched.
+export function pluralProduct(name: string) {
+  const [noun, ...rest] = name.split(" ");
+  function plural(word: string) {
+    if (word === "chou-fleur") return "choux-fleurs";
+    if (!/^\p{Ll}+$/u.test(word) || /[sxz]$/.test(word)) return word;
+    if (
+      word === "chou" ||
+      (/(?:au|eu)$/.test(word) && !/^(?:bleu|pneu)$/.test(word))
+    )
+      return word + "x";
+    return word + "s";
+  }
+  for (let i = 0; i < rest.length && qualifiers.has(rest[i]); i++)
+    rest[i] = plural(rest[i]);
+  return [plural(noun), ...rest].join(" ");
+}
+
 export function shoppingMeasure(unit: string, qty: number | null) {
   const measure = measures.get(unitKey(unit));
   if (!measure || qty === null) return { unit: clean(unit), qty };

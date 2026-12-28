@@ -1,4 +1,6 @@
 import {
+  capitalizeItem,
+  pluralProduct,
   displayUnit,
   savedShoppingKeys,
   shoppingKey,
@@ -98,7 +100,8 @@ export function scale(r: Recipe, count: number) {
     qty: i.qty === null ? null : (i.qty * count) / r.servings,
   }));
 }
-export function shopping(b: Basket, recipes: Card[]) {
+export type ShoppingItem = { key: string; text: string; manualName?: string };
+export function shopping(b: Basket, recipes: Card[]): ShoppingItem[] {
   const items = new Map<
     string,
     Recipe["ingredients"][number] & { key: string }
@@ -120,23 +123,31 @@ export function shopping(b: Basket, recipes: Card[]) {
         });
       } else if (prev.qty !== null && qty !== null) {
         prev.qty += qty;
-        if (
-          prev.qty > 1 &&
-          i.name.toLowerCase() === prev.name.toLowerCase() + "s"
-        )
-          prev.name = i.name;
       }
     }
   }
   const ingredients = [...items.values()].map((i) => ({
     key: i.key,
-    text: [amount(i.qty), displayUnit(i.unit, i.qty), i.name]
-      .filter(Boolean)
-      .join(" "),
+    text: capitalizeItem(
+      [
+        amount(i.qty),
+        displayUnit(i.unit, i.qty),
+        !i.unit && i.qty !== null && i.qty >= 2
+          ? pluralProduct(i.name)
+          : i.name,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    ),
   }));
-  return ingredients.concat(
-    (b.manualItems ?? []).map((text) => ({ key: manualKey(text), text })),
-  );
+  return [
+    ...ingredients,
+    ...(b.manualItems ?? []).map((manualName) => ({
+      key: manualKey(manualName),
+      manualName,
+      text: capitalizeItem(manualName),
+    })),
+  ];
 }
 export function manualKey(name: string) {
   return "manual:" + name;
