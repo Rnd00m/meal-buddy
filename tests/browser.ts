@@ -20,6 +20,18 @@ try {
       hasTouch: true,
     });
     const page = await context.newPage();
+    async function checkDisabledLabel(button: Locator) {
+      assert(await button.isDisabled());
+      await button.hover();
+      await button.evaluate(async (element) => {
+        await Promise.all(element.getAnimations().map((a) => a.finished));
+      });
+      const { color, background } = await button.evaluate((element) => ({
+        color: getComputedStyle(element).color,
+        background: getComputedStyle(element).backgroundColor,
+      }));
+      assert.notEqual(color, background);
+    }
     page.setDefaultTimeout(6000);
     let signal: ((stamp: string) => void) | undefined;
     await page.routeWebSocket("**/realtime/v1/websocket**", (socket) => {
@@ -1156,11 +1168,10 @@ try {
       "Mélanger.",
       "Faire cuire.",
     ]);
-    assert(
-      await page
+    await checkDisabledLabel(
+      page
         .getByRole("main")
-        .getByRole("button", { name: "Déjà dans le panier" })
-        .isDisabled(),
+        .getByRole("button", { name: "Déjà dans le panier" }),
     );
     await click("Modifier la recette");
     await page
@@ -1410,6 +1421,9 @@ try {
     const added = orderSaved("manualItem");
     await article.press("Enter");
     assert((await added).ok());
+    await checkDisabledLabel(
+      page.getByRole("button", { name: "Ajouter", exact: true }),
+    );
     const articleRemoved = orderSaved("manualItem");
     await click("Retirer Café");
     assert((await articleRemoved).ok());
