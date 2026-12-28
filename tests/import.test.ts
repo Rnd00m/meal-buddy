@@ -1,7 +1,40 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extract } from "../server/import.ts";
+import { extract, importRecipe } from "../server/import.ts";
+import { importPhoto } from "../server/photo.ts";
+import { parseHeaders } from "../server/download.ts";
+import { recipe as recipeSchema } from "../shared/model.ts";
 import { splitSteps, joinSteps } from "../shared/steps.ts";
+
+test("La limite de 16 Kio concerne uniquement les en-têtes HTTP", () => {
+  const MAX_HEADER_BYTES = 16 * 1024;
+  const head = "HTTP/2 200\r\nX-Test: ".padEnd(MAX_HEADER_BYTES, "x");
+  assert.equal(parseHeaders(Buffer.from(head)), undefined);
+  const body = "a".repeat(MAX_HEADER_BYTES + 1);
+  const response = parseHeaders(Buffer.from(head + "\r\n\r\n" + body));
+  assert.equal(response?.status, 200);
+  assert.equal(response?.rest.toString(), body);
+  for (const suffix of ["x", "x\r\n\r\n"]) {
+    assert.throws(
+      () => parseHeaders(Buffer.from(head + suffix)),
+      /trop volumineux/,
+    );
+  }
+});
+
+test(
+  "Import en ligne : extraire la recette et convertir sa couverture",
+  { skip: !process.env.TEST_RECIPE_URL, timeout: 30000 },
+  async () => {
+    const recipe = recipeSchema.parse(
+      await importRecipe(process.env.TEST_RECIPE_URL!),
+    );
+    assert(recipe.ingredients.length > 0);
+    assert(splitSteps(recipe.steps).length > 0);
+    const cover = await importPhoto(recipe.image);
+    assert.equal(cover.toString("ascii", 8, 12), "WEBP");
+  },
+);
 
 function schema(recipeInstructions?: unknown) {
   return (
@@ -43,7 +76,7 @@ test("Sections, listes et entités HTML sans doublon de numérotation", () => {
   assert.throws(() => extract("<h1>Aucune recette</h1>"));
 });
 
-test("Yummix : une fiche complète avant les commentaires reste importable à la limite de lecture", () => {
+test("Une fiche complète avant les commentaires reste importable à la limite de lecture", () => {
   const html = schema([{ text: "Pétrir." }, { text: "Cuire." }]).replace(
     '"name":"Pain"',
     '"name":"Brioche","recipeYield":["2","2 brioches"]',

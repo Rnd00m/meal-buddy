@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatDuration, recipeDurations } from "@shared/durations";
+import { MAX_PAGE_BYTES } from "@shared/importLimits";
 import IngredientField from "./IngredientField.vue";
 import ReorderList from "@/components/ReorderList.vue";
 import { moveItem } from "@/utils/moveItem";
@@ -131,10 +132,10 @@ async function loadHtml(event: Event) {
   if (!file || busy.value || processing.value) return;
   processing.value = true;
   try {
-    const { extract, pageLimit } = await import("../../../../server/extract");
-    const html = await file.slice(0, pageLimit).text();
+    const { extract } = await import("../../../../server/extract");
+    const html = await file.slice(0, MAX_PAGE_BYTES).text();
     const base = URL.canParse(url.value) ? new URL(url.value) : undefined;
-    acceptRecipe(extract(html, base, file.size > pageLimit));
+    acceptRecipe(extract(html, base, file.size > MAX_PAGE_BYTES));
   } catch {
     notify.warn(
       "Recette introuvable dans ce fichier HTML. Essayez une photo de la recette.",

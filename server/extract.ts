@@ -5,9 +5,18 @@ import type { Recipe } from "../shared/model.ts";
 import { searchText } from "../shared/text.ts";
 import { joinSteps } from "../shared/steps.ts";
 import { ingredient } from "../shared/ingredient.ts";
+import { MAX_IMPORT_URL_LENGTH } from "../shared/importLimits.ts";
+
+const MAX_INSTRUCTION_DEPTH = 12;
+const DEFAULT_SERVINGS = 2;
+const GRAMS_PER_KILOGRAM = 1000;
+const QUANTITY_PRECISION = 6;
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+const SECONDS_PER_MINUTE = 60;
+const SCRIPT_END = "</script>";
 
 type Entry = Record<string, unknown>;
-export const pageLimit = 4_000_000;
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : [x]);
 const object = (x: unknown): Entry =>
   x && typeof x === "object" ? (x as Entry) : {};
@@ -35,7 +44,7 @@ function lines(value: unknown): string[] {
 }
 
 function instructions(value: unknown, depth = 0): string[] {
-  if (depth > 12) return [];
+  if (depth > MAX_INSTRUCTION_DEPTH) return [];
   return list(value).flatMap((item) => {
     if (typeof item === "string") return lines(item);
     const step = object(item);
@@ -229,7 +238,11 @@ function jowIngredients(recipe: Entry, servings: number) {
       return normalizeIngredient({
         name: string(item.name),
         qty: qty
-          ? Number((unit === "kilogramme" ? qty * 1000 : qty).toFixed(6))
+          ? Number(
+              (unit === "kilogramme" ? qty * GRAMS_PER_KILOGRAM : qty).toFixed(
+                QUANTITY_PRECISION,
+              ),
+            )
           : null,
         unit: unit === "kilogramme" ? "g" : unit,
       });
@@ -244,15 +257,16 @@ function minutes(value: unknown): number | undefined {
   );
   if (iso && iso.slice(1).some(Boolean))
     return (
-      Number(iso[1] ?? 0) * 1440 +
-      Number(iso[2] ?? 0) * 60 +
+      Number(iso[1] ?? 0) * MINUTES_PER_DAY +
+      Number(iso[2] ?? 0) * MINUTES_PER_HOUR +
       Number(iso[3] ?? 0) +
-      Math.ceil(Number(iso[4] ?? 0) / 60)
+      Math.ceil(Number(iso[4] ?? 0) / SECONDS_PER_MINUTE)
     );
   const french = text.match(
     /^(?:(\d+)\s*h(?:eures?)?\s*)?(?:(\d+)\s*(?:min(?:ute)?s?\.?)?)?$/i,
   );
-  if (french) return Number(french[1] ?? 0) * 60 + Number(french[2] ?? 0);
+  if (french)
+    return Number(french[1] ?? 0) * MINUTES_PER_HOUR + Number(french[2] ?? 0);
 }
 
 function firstDuration(...values: unknown[]) {
@@ -262,69 +276,12 @@ function firstDuration(...values: unknown[]) {
   }
 }
 
-export function extract(
-  html: string,
-  pageUrl?: URL,
-  truncated = false,
-): Recipe {
-  // Never import a partial HTML list when the download hit its size limit.
-  if (truncated) {
-    const end = html.toLowerCase().lastIndexOf("</script>");
-    if (end < 0) throw Error("Fiche recette incomplète");
-    html = html.slice(0, end + 9);
-  }
-  const $ = load(html);
-  const r = structuredRecipe($);
-  const props = object(json($("#__NEXT_DATA__").text())).props;
-  const page = object(object(props).pageProps);
-  const jow = object(page.recipe);
-  const prop = (key: string) => {
-    const node = $('[itemprop="' + key + '"]').first();
-    return node.attr("content") ?? node.attr("datetime") ?? node.text();
-  };
-  const yieldText = String(
-    r.recipeYield ||
-      jow.coversCount ||
-      prop("recipeYield") ||
-      $(".recipe-ingredients__servings-input").attr("value") ||
-      $(
-        ".recipe_ingredients_number_people, .ingredient-variator-label, .servings-form .sf-val, .bu_cuisine_title_3--subtitle",
-      )
-        .first()
-        .text(),
-  ).match(/\d+/)?.[0];
-  const servings = Number(yieldText || 2);
-  let ingredients = list(r.recipeIngredient ?? r.ingredients)
-    .flatMap(lines)
-    .map(ingredient);
-  const structuredSteps = instructions(r.recipeInstructions ?? r.instructions);
-  if (truncated && (!ingredients.length || !structuredSteps.length))
-    throw Error("Fiche recette incomplète");
-  if (!ingredients.length) ingredients = jowIngredients(jow, servings);
-  if (!ingredients.length) ingredients = pageIngredients($);
-  // Prefer the publisher's step boundaries. Some pages flatten the entire list.
-  let steps = truncated ? structuredSteps : instructions(jow.directions);
-  if (!steps.length) steps = structuredSteps;
-  if (!truncated && steps.length < 2) {
-    const visible = pageSteps($);
-    if (visible.length > steps.length) steps = visible;
-  }
-  const description =
-    !steps.length || !ingredients.length
-      ? (descriptionRecipe($) ?? headingRecipe($))
-      : undefined;
-  if (description) {
-    if (!ingredients.length) ingredients = description.ingredients;
-    if (!steps.length) steps = description.steps;
-  }
-  if (!r["@type"] && (!steps.length || !ingredients.length))
-    throw Error("Recette introuvable");
-  const sources = [
-    ...list(r.image),
-    jow.imageUrl,
-    $('meta[property="og:image"]').attr("content"),
-  ];
-  let image = "";
+function property($: CheerioAPI, key: string) {
+  const node = $('[itemprop="' + key + '"]').first();
+  return node.attr("content") ?? node.attr("datetime") ?? node.text();
+}
+
+function firstImage(sources: unknown[], pageUrl?: URL) {
   for (const candidate of sources) {
     const src = string(
       object(candidate).url ?? object(candidate).contentUrl ?? candidate,
@@ -340,47 +297,128 @@ export function extract(
       url.protocol === "https:" &&
       !url.username &&
       !url.password &&
-      url.href.length <= 3000
+      url.href.length <= MAX_IMPORT_URL_LENGTH
     ) {
-      image = url.href;
-      break;
+      return url.href;
     }
   }
+
+  return "";
+}
+
+function extractDurations($: CheerioAPI, r: Entry, jow: Entry) {
+  return recipeDurations(
+    firstDuration(
+      r.prepTime,
+      property($, "prepTime"),
+      jow.preparationTime,
+      $(
+        ".time__details__preparation .time__details__time, .wprm-recipe-prep_time",
+      )
+        .first()
+        .text(),
+    ),
+    firstDuration(
+      r.cookTime,
+      property($, "cookTime"),
+      jow.cookingTime,
+      $(".time__details__cooking .time__details__time, .wprm-recipe-cook_time")
+        .first()
+        .text(),
+    ),
+    firstDuration(r.totalTime, property($, "totalTime"), jow.totalTime),
+  );
+}
+
+function extractContent(
+  $: CheerioAPI,
+  r: Entry,
+  jow: Entry,
+  servings: number,
+  truncated: boolean,
+) {
+  let ingredients = list(r.recipeIngredient ?? r.ingredients)
+    .flatMap(lines)
+    .map(ingredient);
+  const structuredSteps = instructions(r.recipeInstructions ?? r.instructions);
+  if (truncated) {
+    if (!ingredients.length || !structuredSteps.length)
+      throw Error("Fiche recette incomplète");
+    return { ingredients, steps: structuredSteps };
+  }
+  if (!ingredients.length) ingredients = jowIngredients(jow, servings);
+  if (!ingredients.length) ingredients = pageIngredients($);
+  // Prefer the publisher's step boundaries. Some pages flatten the entire list.
+  let steps = instructions(jow.directions);
+  if (!steps.length) steps = structuredSteps;
+  if (steps.length < 2) {
+    const visible = pageSteps($);
+    if (visible.length > steps.length) steps = visible;
+  }
+
+  if (ingredients.length && steps.length) return { ingredients, steps };
+
+  const fallback = descriptionRecipe($) ?? headingRecipe($);
+  if (fallback) {
+    if (!ingredients.length) ingredients = fallback.ingredients;
+    if (!steps.length) steps = fallback.steps;
+  }
+  if (!r["@type"] && (!steps.length || !ingredients.length))
+    throw Error("Recette introuvable");
+  return { ingredients, steps, fallback };
+}
+
+export function extract(
+  html: string,
+  pageUrl?: URL,
+  truncated = false,
+): Recipe {
+  // Never import a partial HTML list when the download hit its size limit.
+  if (truncated) {
+    const end = html.toLowerCase().lastIndexOf(SCRIPT_END);
+    if (end < 0) throw Error("Fiche recette incomplète");
+    html = html.slice(0, end + SCRIPT_END.length);
+  }
+  const $ = load(html);
+  const r = structuredRecipe($);
+  const props = object(json($("#__NEXT_DATA__").text())).props;
+  const page = object(object(props).pageProps);
+  const jow = object(page.recipe);
+  const yieldText = String(
+    r.recipeYield ||
+      jow.coversCount ||
+      property($, "recipeYield") ||
+      $(".recipe-ingredients__servings-input").attr("value") ||
+      $(
+        ".recipe_ingredients_number_people, .ingredient-variator-label, .servings-form .sf-val, .bu_cuisine_title_3--subtitle",
+      )
+        .first()
+        .text(),
+  ).match(/\d+/)?.[0];
+  const { ingredients, steps, fallback } = extractContent(
+    $,
+    r,
+    jow,
+    Number(yieldText || DEFAULT_SERVINGS),
+    truncated,
+  );
+  const fallbackYield =
+    fallback && "servings" in fallback ? fallback.servings : undefined;
+  const sources = [
+    ...list(r.image),
+    jow.imageUrl,
+    $('meta[property="og:image"]').attr("content"),
+  ];
   return {
     title: lines(
       r.name ??
         jow.title ??
-        ($("h1, .productpage_title").first().text() || description?.title),
+        ($("h1, .productpage_title").first().text() || fallback?.title),
     ).join(" "),
     category: "Plat",
-    image,
-    servings:
-      !yieldText && description && "servings" in description
-        ? Number(description.servings) || servings
-        : servings,
-    ...recipeDurations(
-      firstDuration(
-        r.prepTime,
-        prop("prepTime"),
-        jow.preparationTime,
-        $(
-          ".time__details__preparation .time__details__time, .wprm-recipe-prep_time",
-        )
-          .first()
-          .text(),
-      ),
-      firstDuration(
-        r.cookTime,
-        prop("cookTime"),
-        jow.cookingTime,
-        $(
-          ".time__details__cooking .time__details__time, .wprm-recipe-cook_time",
-        )
-          .first()
-          .text(),
-      ),
-      firstDuration(r.totalTime, prop("totalTime"), jow.totalTime),
-    ),
+    image: firstImage(sources, pageUrl),
+    servings: Number(yieldText ?? fallbackYield) || DEFAULT_SERVINGS,
+    ...extractDurations($, r, jow),
     ingredients,
     steps: joinSteps(
       steps.map((step) =>

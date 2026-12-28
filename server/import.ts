@@ -1,7 +1,8 @@
-import { download } from "./download.ts";
+import { download, MAX_REDIRECTS } from "./download.ts";
 import { extract } from "./extract.ts";
 export { extract };
 export { ingredient } from "../shared/ingredient.ts";
+const COVER_TIMEOUT_MS = 4_000;
 
 export async function importRecipe(url: string) {
   const page = await download(new URL(url), "page");
@@ -12,8 +13,8 @@ export async function importRecipe(url: string) {
       await download(
         new URL(recipe.image),
         "photo-head",
-        3,
-        AbortSignal.timeout(4000),
+        MAX_REDIRECTS,
+        AbortSignal.timeout(COVER_TIMEOUT_MS),
       );
     } catch {
       recipe.image = "";

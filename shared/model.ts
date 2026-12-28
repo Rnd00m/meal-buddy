@@ -6,13 +6,14 @@ import {
   shoppingMeasure,
 } from "./ingredients.ts";
 import { z } from "zod";
+import { MAX_IMPORT_URL_LENGTH } from "./importLimits.ts";
 export const label = z.string().trim().min(1).max(200);
 export const portions = z.int().min(1).max(999);
 export const maxDescriptionLength = 2000;
 export const maxPhotos = 6;
 export const photoSource = z.union([
   z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/),
-  z.url({ protocol: /^https$/ }).max(3000),
+  z.url({ protocol: /^https$/ }).max(MAX_IMPORT_URL_LENGTH),
 ]);
 const duration = z.int().min(0).max(10000);
 export const recipe = z.object({

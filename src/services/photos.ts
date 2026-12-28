@@ -1,6 +1,7 @@
 import { del, get, keys, set } from "idb-keyval";
 import { client } from "./supabase";
 import { importPhoto } from "./imports";
+import { MAX_SOURCE_PHOTO_BYTES } from "@shared/importLimits";
 import {
   maxPhotoKiB,
   maxPhotoBytes,
@@ -63,7 +64,7 @@ export async function downloadPhoto(path: string) {
 export async function optimizePhoto(file: File): Promise<Blob> {
   if (
     !["image/jpeg", "image/webp", "image/png"].includes(file.type) ||
-    file.size > 15 * 1024 * 1024
+    file.size > MAX_SOURCE_PHOTO_BYTES
   )
     throw new Error(
       "Choisissez un fichier JPEG, PNG ou WebP de 15 Mo maximum.",

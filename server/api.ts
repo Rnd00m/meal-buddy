@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { importPhoto } from "./photo.ts";
 import { importRecipe } from "./import.ts";
 import { PublisherRateLimit } from "./download.ts";
+import { MAX_IMPORT_URL_LENGTH } from "../shared/importLimits.ts";
 import { examples } from "./seed.ts";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -43,7 +44,10 @@ const authorizeImport: express.RequestHandler = async (req, res, next) => {
     res.status(503).json({ message: "Authentification indisponible." });
     return;
   }
-  if (typeof req.body?.url !== "string" || req.body.url.length > 3000) {
+  if (
+    typeof req.body?.url !== "string" ||
+    req.body.url.length > MAX_IMPORT_URL_LENGTH
+  ) {
     res.status(400).json({ message: "Lien invalide." });
     return;
   }
