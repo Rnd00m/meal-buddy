@@ -32,6 +32,21 @@ const {
     resetFilters,
   },
 } = useRecipeBook();
+const recipeCount = computed(() => {
+  const count = list.value.length;
+  const total = state.value.recipes.length;
+  const label = count + (count > 1 ? " recettes" : " recette");
+  if (
+    filter.value ||
+    selectedTags.value.length ||
+    search.value.trim() ||
+    replacement.value
+  )
+    return label + " sur " + total;
+  return state.value.email
+    ? label + " dans votre carnet"
+    : "Découvrez les recettes et créez votre carnet en famille.";
+});
 // Keep the full filtered cookbook available for basket and offline lookups.
 const batchSize = 24;
 const limit = ref(batchSize);
@@ -89,16 +104,7 @@ function add() {
     <div class="row spread intro">
       <div>
         <h1>{{ state.email ? "Mes recettes" : "Les recettes" }}</h1>
-        <p>
-          {{
-            state.email
-              ? state.recipes.length +
-                " recette" +
-                (state.recipes.length > 1 ? "s" : "") +
-                " dans votre carnet"
-              : "Découvrez les recettes et créez votre carnet en famille."
-          }}
-        </p>
+        <p aria-live="polite">{{ recipeCount }}</p>
       </div>
       <PButton
         v-if="!offline || state.email"

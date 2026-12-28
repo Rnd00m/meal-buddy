@@ -36,10 +36,14 @@ export async function testRecipeSearch(browser: Browser, origin: string) {
     const search = page.getByRole("searchbox");
     await page.getByRole("button", { name: "Desserts", exact: true }).click();
     assert.equal(await cards.count(), 2);
+    await page.getByText("2 recettes sur 55", { exact: true }).waitFor();
     await search.fill("peche");
+    await page.getByText("1 recette sur 55", { exact: true }).waitFor();
     assert.deepEqual(await cards.locator(".title").allTextContents(), [
       "Recette 54",
     ]);
+    await search.fill("introuvable");
+    await page.getByText("0 recette sur 55", { exact: true }).waitFor();
     await search.clear();
     await page.getByRole("button", { name: "Toutes", exact: true }).click();
     for (const count of [48, 55]) {
