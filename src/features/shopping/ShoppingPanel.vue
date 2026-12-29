@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { moveItem } from "@/utils/moveItem";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import ProgressBar from "primevue/progressbar";
 import Textarea from "primevue/textarea";
-import { Share2 } from "@lucide/vue";
+import { Copy, Share2 } from "@lucide/vue";
 import { shopping } from "@shared/model";
 import { useNotifications } from "@/composables/useNotifications";
 import { state, basket, tab } from "@/stores/cookbook";
@@ -43,27 +43,37 @@ function moveArticle(from: number, to: number) {
 const checkedCount = computed(
   () => items.value.filter((i) => i.checked).length,
 );
+const remainingOnly = ref(false);
 const list = computed(() =>
-  items.value.map((i) => (i.checked ? "☑ " : "☐ ") + i.text).join("\n"),
+  items.value
+    .filter((i) => !remainingOnly.value || !i.checked)
+    .map((i) => i.text)
+    .join("\n"),
 );
-const manual = ref(false);
-const shareable = !!navigator.share;
-async function share(keep = false) {
+const manualCopy = ref(false);
+watch(list, () => {
+  manualCopy.value = false;
+});
+function selectList(event: FocusEvent) {
+  if (event.target instanceof HTMLTextAreaElement) event.target.select();
+}
+const shareable = typeof navigator.share === "function";
+async function copyList() {
   try {
-    if (!keep) {
-      await navigator.share({ title: basket.value.title, text: list.value });
-      return;
-    }
     await navigator.clipboard.writeText(list.value);
-    notify.success("Liste de courses copiée");
-    manual.value = true;
+    manualCopy.value = false;
+    notify.success("Liste copiée");
+  } catch {
+    manualCopy.value = true;
+    notify.warn("Sélectionnez et copiez le texte ci-dessous.");
+  }
+}
+async function share() {
+  try {
+    await navigator.share({ text: list.value });
   } catch (e) {
-    if (keep) {
-      manual.value = true;
-      notify.warn("Copiez le texte ci-dessous manuellement.");
-    } else if (!(e instanceof DOMException && e.name === "AbortError")) {
-      notify.error("Impossible de partager la liste.");
-    }
+    if (e instanceof DOMException && e.name === "AbortError") return;
+    notify.warn("Partage indisponible. Vous pouvez copier la liste.");
   }
 }
 </script>
@@ -78,20 +88,38 @@ async function share(keep = false) {
       style="height: 8px"
     />
     <ShoppingList :items="items" @move="moveArticle" />
-    <PButton v-if="shareable" @click="share()"
-      ><Share2 />Partager vers Keep…</PButton
+    <label v-if="checkedCount" class="remaining">
+      <input type="checkbox" v-model="remainingOnly" />
+      Exporter uniquement les articles non cochés
+    </label>
+    <PButton :disabled="!list" @click="copyList"
+      ><Copy />Copier la liste</PButton
     >
-    <PButton variant="text" @click="share(true)"
-      >Copier pour Google Keep</PButton
-    >
-    <template v-if="manual">
-      <Textarea readonly :model-value="list" rows="6"></Textarea
-      ><a target="_blank" rel="noopener" href="https://keep.google.com/"
-        >Ouvrir Google Keep et coller dans une note ↗</a
-      ></template
+    <Textarea
+      v-if="manualCopy"
+      readonly
+      :model-value="list"
+      aria-label="Liste à copier"
+      rows="6"
+      @focus="selectList"
+    />
+    <PButton v-if="shareable" variant="text" :disabled="!list" @click="share"
+      ><Share2 />Partager la liste…</PButton
     >
   </template>
   <PButton variant="text" v-else @click="tab = 'Paniers'">
     Ajoutez des repas dans votre panier
   </PButton>
 </template>
+<style scoped>
+.remaining {
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+}
+.remaining input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--orange);
+}
+</style>

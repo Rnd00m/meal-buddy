@@ -1441,6 +1441,14 @@ try {
     await page.locator(".meal").first().getByText("3 pers.").waitFor();
     await click("Retirer une personne");
     await page.getByText("2 pers.", { exact: true }).waitFor();
+    const sharedList = Promise.withResolvers<ShareData>();
+    await page.exposeFunction("captureShare", sharedList.resolve);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: Reflect.get(window, "captureShare"),
+      });
+    });
     await click("Voir la liste de courses");
     await checkMobileBasketButton();
     const article = page.getByRole("combobox", { name: "Article à ajouter" });
@@ -1484,6 +1492,19 @@ try {
     await handles.first().press("ArrowDown");
     assert((await restored).ok());
     assert.equal(await rows.first().innerText(), "100 g farine");
+    await click("Partager la liste…");
+    assert.deepEqual(await sharedList.promise, { text: "100 g farine\nSel" });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await click("Copier la liste");
+    await page
+      .locator(".p-toast")
+      .getByText("Liste copiée", { exact: true })
+      .last()
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      "100 g farine\nSel",
+    );
     // Hold the first write while another item is checked and the first is undone.
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -1534,6 +1555,21 @@ try {
     await page.locator(".p-toast").getByText("Article invalide").waitFor();
     assert(await salt.isChecked());
     await page.getByText("1 / 2 articles cochés").waitFor();
+    const remaining = page.getByLabel(
+      "Exporter uniquement les articles non cochés",
+    );
+    await remaining.check();
+    await click("Copier la liste");
+    await page
+      .locator(".p-toast")
+      .getByText("Liste copiée", { exact: true })
+      .last()
+      .waitFor();
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      "100 g farine",
+    );
+    await remaining.uncheck();
     // A mobile device may stay connected to Wi-Fi while Internet access fails.
     await page.route(
       changeUrl,
