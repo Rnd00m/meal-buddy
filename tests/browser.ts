@@ -1451,11 +1451,26 @@ try {
     await checkDisabledLabel(
       page.getByRole("button", { name: "Ajouter", exact: true }),
     );
+    const manualName = page.getByRole("textbox", { name: "Nom de l’article" });
+    await page.getByText("Café", { exact: true }).click();
+    assert.equal(await manualName.inputValue(), "café");
+    await manualName.fill("Thé");
+    await manualName.press("Escape");
+    await page.getByText("Café", { exact: true }).click();
+    const renamed = orderSaved("manualItem");
+    await manualName.fill("café moulu");
+    await manualName.press("Enter");
+    assert((await renamed).ok());
+    await page.getByText("Café moulu", { exact: true }).click();
+    const blurred = orderSaved("manualItem");
+    await manualName.fill("café bio");
+    await article.click();
+    assert((await blurred).ok());
     const articleRemoved = orderSaved("manualItem");
-    await click("Retirer Café");
+    await click("Retirer Café bio");
     assert((await articleRemoved).ok());
     await article.fill("cafe");
-    await page.getByRole("option", { name: "café" }).click();
+    await page.getByRole("option", { name: "café", exact: true }).click();
     assert.equal(await article.inputValue(), "café");
     await article.clear();
     const rows = page.locator(".shopping-list li");

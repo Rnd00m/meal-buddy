@@ -35,13 +35,25 @@ test("Manual shopping items and history stay within the family", async (t) => {
   const key = items[0].key;
   await a.write("check", { basket, key, checked: true });
   await a.write("reorder", { basket, keys: [key], checked: false });
+  const rename = { basket, original: "Café", name: "Café moulu" };
+  await b.write("manualItem", rename);
+  const updated = (await a.read()).baskets[0];
+  assert.deepEqual(updated.manualItems, ["Café moulu"]);
+  assert.deepEqual(updated.checked, ["manual:Café moulu"]);
+  assert.deepEqual(updated.shoppingOrder, updated.checked);
+  await assert.rejects(a.write("manualItem", rename));
+  await a.write("manualItem", add);
+  await assert.rejects(
+    b.write("manualItem", { ...rename, name: "café MOULU" }),
+  );
   await b.write("manualItem", { ...add, add: false });
+  await b.write("manualItem", { ...add, name: rename.name, add: false });
   const empty = (await a.read()).baskets[0];
   assert.deepEqual(empty.checked, []);
   assert.deepEqual(empty.shoppingOrder, []);
   assert.deepEqual(shopping(empty, []), []);
   await a.write("deleteBasket", { basket });
-  assert.deepEqual((await b.sync()).shoppingHistory, ["Café"]);
+  assert.deepEqual((await b.sync()).shoppingHistory, ["Café", "Café moulu"]);
 });
 
 test("Postgres migrations, family isolation, increments and shopping", async (t) => {

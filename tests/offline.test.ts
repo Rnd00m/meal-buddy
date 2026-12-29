@@ -8,6 +8,27 @@ import {
 import type { Basket } from "../shared/model.ts";
 
 const basket: Basket = { id: "week", title: "Week", meals: [], checked: [] };
+test("offline rename preserves position, checks and is safe to replay", () => {
+  const original = {
+    ...basket,
+    manualItems: ["café", "sel"],
+    checked: ["manual:café"],
+    shoppingOrder: ["manual:sel", "manual:café"],
+  };
+  const edit: BasketEdit = {
+    kind: "renameItem",
+    original: "café",
+    name: "thé",
+    basket: basket.id,
+    token: "rename",
+  };
+  const [updated] = projectBaskets([original], [edit]);
+  assert.deepEqual(updated.manualItems, ["thé", "sel"]);
+  assert.deepEqual(updated.checked, ["manual:thé"]);
+  assert.deepEqual(updated.shoppingOrder, ["manual:sel", "manual:thé"]);
+  assert.equal(resolveEdit(updated, [], edit), undefined);
+  assert.throws(() => resolveEdit(original, [], { ...edit, name: "Sel" }));
+});
 const add: BasketEdit = {
   kind: "meal",
   token: "local",

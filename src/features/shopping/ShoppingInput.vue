@@ -17,7 +17,8 @@ function suggest(query: string) {
   const q = searchText(query);
   const history = [...(state.value.shoppingHistory ?? [])];
   for (const edit of pendingEdits.value)
-    if (edit.kind === "manualItem" && edit.add) history.unshift(edit.name);
+    if (edit.kind === "renameItem" || (edit.kind === "manualItem" && edit.add))
+      history.unshift(edit.name);
   const seen = new Set(existing.value);
   suggestions.value = history
     .filter((item) => {

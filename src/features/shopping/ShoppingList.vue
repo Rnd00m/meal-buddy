@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Checkbox from "primevue/checkbox";
 import { X } from "@lucide/vue";
+import ManualItemName from "./ManualItemName.vue";
 import { queueEdit } from "@/stores/basketQueue";
 import type { ShoppingItem } from "@shared/model";
 import { setChecked } from "@/stores/shopping";
@@ -21,16 +22,24 @@ const emit = defineEmits<{ move: [from: number, to: number] }>();
     @move="(from, to) => emit('move', from, to)"
     v-slot="{ item }"
   >
-    <label>
+    <component :is="item.manualName ? 'div' : 'label'" class="article">
       <Checkbox
         binary
+        :aria-label="item.text"
         :model-value="item.checked"
         @update:model-value="setChecked(item.key, $event)"
       />
-      <span :class="{ checked: item.checked }">{{ item.text }}</span>
-    </label>
+      <ManualItemName
+        v-if="item.manualName"
+        :original="item.manualName"
+        :text="item.text"
+        :class="{ checked: item.checked }"
+      />
+      <span v-else :class="{ checked: item.checked }">{{ item.text }}</span>
+    </component>
     <PButton
       v-if="item.manualName"
+      @mousedown.prevent
       variant="text"
       :aria-label="'Retirer ' + item.text"
       @click="
@@ -41,7 +50,13 @@ const emit = defineEmits<{ move: [from: number, to: number] }>();
   </ReorderList>
 </template>
 <style scoped>
-label {
+.shopping-list :deep(.drag-handle) {
+  margin-inline: -8px;
+}
+.article {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
   display: flex;
   align-items: center;
   gap: 12px;

@@ -4,6 +4,7 @@ import { clean } from "@shared/text";
 // A recipe can occur only once in a basket. Its ID stays stable when Supabase
 // assigns the definitive meal ID after an offline addition.
 export type Edit =
+  | { kind: "renameItem"; original: string; name: string }
   | { kind: "manualItem"; name: string; add: boolean }
   | { kind: "check"; key: string; checked: boolean }
   | { kind: "reorder"; keys: string[]; checked: boolean }
@@ -18,6 +19,22 @@ function checkedOrder(checked: string[], order: string[]) {
 
 export function applyEdit(basket: Basket, edit: BasketEdit): Basket {
   switch (edit.kind) {
+    case "renameItem": {
+      const items = basket.manualItems ?? [];
+      if (
+        !items.includes(edit.original) ||
+        items.some((n) => n !== edit.original && clean(n) === clean(edit.name))
+      )
+        return basket;
+      const rename = (key: string) =>
+        key === manualKey(edit.original) ? manualKey(edit.name) : key;
+      return {
+        ...basket,
+        manualItems: items.map((n) => (n === edit.original ? edit.name : n)),
+        checked: basket.checked.map(rename),
+        shoppingOrder: basket.shoppingOrder?.map(rename),
+      };
+    }
     case "manualItem": {
       const items = basket.manualItems ?? [];
       if (edit.add) {
@@ -89,6 +106,21 @@ export function resolveEdit(
   const basket = b.id;
   const act = edit.kind;
   switch (edit.kind) {
+    case "renameItem": {
+      const items = b.manualItems ?? [];
+      if (!items.includes(edit.original)) {
+        if (items.includes(edit.name)) return;
+        throw new Error("Cet article a déjà été modifié ou retiré.");
+      }
+      if (
+        items.some((n) => n !== edit.original && clean(n) === clean(edit.name))
+      )
+        throw new Error("Cet article est déjà dans la liste.");
+      return {
+        act: "manualItem",
+        args: { basket, original: edit.original, name: edit.name },
+      };
+    }
     case "manualItem":
       if (
         edit.add
