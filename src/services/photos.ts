@@ -1,6 +1,6 @@
 import { del, get, keys, set } from "idb-keyval";
-import { client } from "./supabase";
-import { importPhoto } from "./imports";
+import { photosApi } from "@/api/photos.api";
+import { importPhoto } from "@/api/imports.api";
 import { MAX_SOURCE_PHOTO_BYTES } from "@shared/importLimits";
 import {
   maxPhotoKiB,
@@ -8,7 +8,6 @@ import {
   photoSizes,
   photoQualities,
 } from "@shared/photos";
-const bucket = "meal-photos";
 export const isStored = (image: string) =>
   /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.webp$/.test(image);
 async function uploadPhoto(space: string, blob: Blob) {
@@ -17,19 +16,12 @@ async function uploadPhoto(space: string, blob: Blob) {
       `La photo doit être au format WebP et ne pas dépasser ${maxPhotoKiB} Ko.`,
     );
   const path = space + "/" + crypto.randomUUID() + ".webp";
-  const { error } = await client()
-    .storage.from(bucket)
-    .upload(path, blob, { contentType: "image/webp", cacheControl: "3600" });
-  if (error)
-    throw new Error(
-      "Envoi de la photo impossible. Vérifiez votre connexion et le stockage Supabase.",
-    );
+  await photosApi.upload(path, blob);
   return path;
 }
 const cleanupPrefix = "meal-buddy:remove-photos:";
 async function deleteBatch(key: string, paths: string[]) {
-  const { error } = await client().storage.from(bucket).remove(paths);
-  if (error) throw new Error("Le nettoyage des photos a échoué.");
+  await photosApi.remove(paths);
   await del(key).catch(() => {
     /* The next attempt is idempotent. */
   });
@@ -57,9 +49,7 @@ export async function retryPhotoCleanup(space: string) {
   }
 }
 export async function downloadPhoto(path: string) {
-  const { data, error } = await client().storage.from(bucket).download(path);
-  if (error) throw error;
-  return data;
+  return photosApi.download(path);
 }
 export async function optimizePhoto(file: File): Promise<Blob> {
   if (

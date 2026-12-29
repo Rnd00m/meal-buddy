@@ -1,11 +1,7 @@
 import { ref } from "vue";
 import { offline, connectionLost } from "@/pwa/pwa";
-import { client } from "@/services/supabase";
-import {
-  resolveEdit,
-  type Edit,
-  type BasketEdit,
-} from "@/services/basketEdits";
+import { changeRequest } from "@/api/cookbook.api";
+import { resolveEdit, type Edit, type BasketEdit } from "@shared/basketEdits";
 import {
   appendEdit,
   editsKey,
@@ -104,12 +100,10 @@ async function replay(current: string, connection: Sync) {
           data: result,
           error: failure,
           status,
-        } = await client()
-          .rpc("meal_change", {
-            ...request,
-            expected: connection.space,
-          })
-          .abortSignal(AbortSignal.timeout(12000));
+        } = await changeRequest({
+          ...request,
+          expected: connection.space,
+        });
         if (current !== key) return;
         if (failure) {
           if (

@@ -2,6 +2,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFile, readdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import type { State } from "../shared/model.ts";
+import type { Snapshot, ChangeResult } from "../shared/api.ts";
+import { materialize } from "../server/cookbook.ts";
 
 // Model Supabase's auth.uid() and Storage metadata in a disposable Postgres.
 export async function database({ grantInvites = true } = {}) {
@@ -55,7 +57,24 @@ export async function database({ grantInvites = true } = {}) {
       token ?? (await rpc(admin, "meal_issue_signup", {}));
     return createUser(email, { name, signup_invitation }, true);
   }
-  async function rpc(uid: string, fn: string, p: Record<string, unknown>) {
+  type Params = Record<string, unknown>;
+  function rpc(uid: string, fn: "meal_sync", p: Params): Promise<Snapshot>;
+  function rpc(
+    uid: string,
+    fn: "meal_change",
+    p: Params,
+  ): Promise<ChangeResult>;
+  function rpc(
+    uid: string,
+    fn: "meal_issue_signup",
+    p: Params,
+  ): Promise<string>;
+  function rpc(
+    uid: string,
+    fn: "meal_family_preview",
+    p: Params,
+  ): Promise<{ name: string; canSignup: boolean } | null>;
+  async function rpc(uid: string, fn: string, p: Params) {
     return db.transaction(async (tx) => {
       await tx.exec(
         uid ? "set local role authenticated" : "set local role anon",
@@ -78,11 +97,11 @@ export async function database({ grantInvites = true } = {}) {
       }
       const result =
         fn === "meal_sync"
-          ? await tx.query<{ value: any }>(
+          ? await tx.query<{ value: Snapshot }>(
               "select public.meal_sync($1,$2) as value",
               [p.known_space ?? null, p.since ?? 0],
             )
-          : await tx.query<{ value: any }>(
+          : await tx.query<{ value: ChangeResult }>(
               "select public.meal_change($1,$2,$3) as value",
               [p.act, JSON.stringify(p.args), p.expected],
             );
@@ -97,11 +116,13 @@ export async function database({ grantInvites = true } = {}) {
     async function read(): Promise<State> {
       const data = await rpc(uid, "meal_sync", {});
       space = data.space;
-      const state = { ...data, recipes: [], baskets: [], tags: [] };
-      for (const row of data.changes)
-        state[row.kind].unshift({ ...row.body, id: row.id });
-      return state;
+      return materialize(data);
     }
+    function write(
+      act: "invite",
+      args?: unknown,
+    ): Promise<ChangeResult & { code: string }>;
+    function write(act: string, args?: unknown): Promise<ChangeResult>;
     async function write(act: string, args: unknown = {}) {
       return rpc(uid, "meal_change", { act, args, expected: space });
     }

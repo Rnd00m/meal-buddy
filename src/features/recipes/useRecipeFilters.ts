@@ -9,6 +9,7 @@ import {
   Croissant,
 } from "@lucide/vue";
 import { state } from "@/stores/cookbook";
+import { useIngredientMatches } from "@/api/ingredients.api";
 import { searchText } from "@shared/text";
 import type { Card, Meal } from "@shared/model";
 const categoryFilters = [
@@ -40,6 +41,7 @@ export function useRecipeFilters(replacement: Ref<Meal | undefined>) {
   );
   type Filter = (typeof filters)[number][0];
   const search = ref("");
+  const matches = useIngredientMatches(search);
   const filter = ref<Exclude<Filter, "Toutes">>();
 
   const activeFilter = computed(
@@ -58,7 +60,8 @@ export function useRecipeFilters(replacement: Ref<Meal | undefined>) {
     search.value = "";
   }
 
-  const favorite = (r: Card) => r.fans.includes(state.value.email);
+  const favorite = (r: Card) =>
+    r.isFavorite ?? r.fans?.includes(state.value.email) ?? false;
   const list = computed(() => {
     const query = searchText(search.value);
     return state.value.recipes.filter(
@@ -69,9 +72,8 @@ export function useRecipeFilters(replacement: Ref<Meal | undefined>) {
           filter.value === r.category ||
           (filter.value === "Favoris" && favorite(r))) &&
         (!query ||
-          searchText(
-            [r.title, ...r.ingredients.map((i) => i.name)].join(" "),
-          ).includes(query)),
+          searchText(r.title).includes(query) ||
+          matches.value?.has(r.id)),
     );
   });
   watch(() => state.value.email, resetFilters);

@@ -686,7 +686,7 @@ try {
       route.fulfill({ contentType: "image/jpeg", body: source }),
     );
     let downloads = 0;
-    await page.route("**/api/photo", async (route) => {
+    await page.route("**/api/v1/imports/photo", async (route) => {
       await waitForProgress("Enregistrement de la recette en cours");
       downloads++;
       if (
@@ -705,7 +705,7 @@ try {
         body: await compressPhoto(source),
       });
     });
-    await page.route("**/api/import", async (route) => {
+    await page.route("**/api/v1/imports/recipe", async (route) => {
       await waitForProgress("Import");
       await route.fulfill({
         json: {
@@ -873,35 +873,37 @@ try {
     await click("Ajouter un lien");
     await field("Lien HTTPS de la photo 2", "https://example.org/broken.jpg");
     const rollback = page.waitForRequest(
-      (r) => r.method() === "DELETE" && r.url().includes("/storage/"),
+      (r) => r.method() === "DELETE" && r.url().endsWith("/api/v1/photos"),
     );
     await click("Enregistrer la recette");
-    assert.equal((await rollback).postDataJSON().prefixes.length, 1);
+    assert.equal((await rollback).postDataJSON().paths.length, 1);
     await page.locator(".p-toast").getByText("Photo inaccessible.").waitFor();
     await page.locator(".modal-progress").waitFor({ state: "detached" });
     assert.equal(downloads, 2);
     await click("Retirer la photo 2");
     const savedPhoto = page.waitForRequest(
-      (r) =>
-        r.url().endsWith("/rpc/meal_change") && r.postDataJSON().act === "save",
+      (r) => r.url().endsWith("/api/v1/recipes") && r.method() === "POST",
     );
     await click("Enregistrer la recette");
     const payload = (await savedPhoto).postDataJSON();
     assert.equal(downloads, 3);
-    assert.match(
-      payload.args.recipe.image,
-      /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.webp$/,
-    );
+    assert.match(payload.recipe.image, /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.webp$/);
     assert(!JSON.stringify(payload).includes(remotePhoto));
     const addIcon = page.locator(".meta > button .lucide-plus");
     const basketIcon = page.locator(".meta > button .lucide-shopping-basket");
     await addIcon.waitFor();
     await page.locator("article .recipe-tags").getByText("Rapide").waitFor();
     const orderSaved = (action = "reorder") =>
-      page.waitForResponse(
-        (response) =>
-          response.url().endsWith("/rpc/meal_change") &&
-          response.request().postDataJSON().act === action,
+      page.waitForResponse((response) =>
+        response
+          .url()
+          .endsWith(
+            action === "manualItem"
+              ? "/shopping-items"
+              : action === "reorderTags"
+                ? "/tags/order"
+                : "/shopping-order",
+          ),
       );
     const dragFirstToLast = async (handles: Locator, action: string) => {
       // Wait until the dialog has finished scaling and the handles are stable.
@@ -1128,6 +1130,7 @@ try {
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     assert(signal, "Realtime subscription missing");
     const remote = await remoteFavorite();
+    assert.ok(remote.stamp);
     signal(remote.stamp);
     await page.locator("article .like[aria-pressed=true]").waitFor();
 
@@ -1510,7 +1513,7 @@ try {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const changeUrl = "**/rest/v1/rpc/meal_change";
+    const changeUrl = "**/api/v1/baskets/*/shopping-checks";
     await page.route(
       changeUrl,
       async (route) => {
@@ -1533,8 +1536,8 @@ try {
     await page.getByText("1 / 2 articles cochés").waitFor();
     const undone = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/rpc/meal_change") &&
-        response.request().postDataJSON().args.checked === false,
+        response.url().endsWith("/shopping-checks") &&
+        response.request().postDataJSON().checked === false,
     );
     release();
     assert((await undone).ok());
@@ -1807,12 +1810,13 @@ try {
     await confirmation.waitFor({ state: "hidden" });
     await click("Supprimer la recette");
     const removed = page.waitForResponse(
-      (r) => r.request().method() === "DELETE" && r.url().includes("/storage/"),
+      (r) =>
+        r.request().method() === "DELETE" && r.url().endsWith("/api/v1/photos"),
     );
     await click("Confirmer la suppression");
     const deletion = await removed;
-    assert.equal(deletion.status(), 200);
-    assert.equal(deletion.request().postDataJSON().prefixes.length, 2);
+    assert.equal(deletion.status(), 204);
+    assert.equal(deletion.request().postDataJSON().paths.length, 2);
     await page
       .locator(".p-toast")
       .getByText("Recette supprimée · Galettes")

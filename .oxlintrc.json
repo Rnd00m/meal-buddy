@@ -11,7 +11,12 @@
         "allow": ["error", "warn", "info"]
       }
     ],
-    "typescript/consistent-type-imports": "error"
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "no-debugger": "error",
+    "no-duplicate-imports": "error",
+    "eqeqeq": ["error", "always", { "null": "ignore" }]
   },
   "overrides": [
     {

@@ -1,11 +1,14 @@
 import express from "express";
+import { API } from "../shared/api.ts";
+import { cookbookRouter } from "../server/cookbook.ts";
+import { handleError } from "../server/infrastructure/provider.ts";
 import { build } from "vite";
 import { appendFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { database } from "./database.ts";
-import { maxPhotoBytes } from "../shared/photos.ts";
+import { photoRouter } from "../server/photos.ts";
 import { examples } from "../server/seed.ts";
 
 // Build only against loopback so tests can never write to the real project.
@@ -70,54 +73,42 @@ export async function browserBackend() {
       token_type: "bearer",
     });
   });
-  app.post("/rest/v1/rpc/:fn", async (req, res) => {
-    try {
-      res.json(await rpc(uid, req.params.fn, req.body));
-    } catch (e) {
-      console.error(e);
-      res.status(400).json({ message: String(e), code: "P0001" });
-    }
-  });
-  const uploads = new Map<string, Buffer>();
-  app.post(
-    "/storage/v1/object/meal-photos/:space/:file",
-    express.raw({
-      type: "multipart/form-data",
-      limit: maxPhotoBytes + 20 * 1024,
-    }),
-    async (req, res) => {
-      const form = await new Response(req.body, {
-        headers: { "content-type": req.headers["content-type"]! },
-      }).formData();
-      const blob = form.get("") as File;
-      const path = req.params.space + "/" + req.params.file;
-      if (
-        blob?.type !== "image/webp" ||
-        blob.size > maxPhotoBytes ||
-        req.params.space !== uid
-      ) {
-        res.sendStatus(400);
-        return;
-      }
-      uploads.set(path, Buffer.from(await blob.arrayBuffer()));
-      await db.query("insert into storage.objects values ('meal-photos',$1)", [
-        path,
-      ]);
-      res.json({ Key: "meal-photos/" + path });
-    },
+  app.use(
+    API,
+    cookbookRouter(async () => ({
+      sync: (known_space, since) =>
+        rpc(uid, "meal_sync", { known_space, since }),
+      change: (act, args, expected) =>
+        rpc(uid, "meal_change", { act, args, expected }),
+      signup: () => rpc(uid, "meal_issue_signup", {}),
+      preview: (token) => rpc(uid, "meal_family_preview", { token }),
+    })),
+    handleError,
   );
-  app.get("/storage/v1/object/meal-photos/:space/:file", (req, res) => {
-    res
-      .type("image/webp")
-      .send(uploads.get(req.params.space + "/" + req.params.file));
-  });
-  app.delete("/storage/v1/object/meal-photos", async (req, res) => {
-    for (const path of req.body.prefixes) {
-      await db.query("delete from storage.objects where name=$1", [path]);
-      uploads.delete(path);
-    }
-    res.json([]);
-  });
+  const uploads = new Map<string, Buffer>();
+  app.use(
+    API,
+    photoRouter(() => ({
+      async put(path, bytes) {
+        if (!path.startsWith(uid + "/")) throw new Error("Wrong space");
+        uploads.set(path, bytes);
+        await db.query(
+          "insert into storage.objects values ('meal-photos',$1)",
+          [path],
+        );
+      },
+      async get(path) {
+        return uploads.get(path)!;
+      },
+      async remove(paths) {
+        for (const path of paths) {
+          await db.query("delete from storage.objects where name=$1", [path]);
+          uploads.delete(path);
+        }
+      },
+    })),
+    handleError,
+  );
   const server = app.listen(5197, "127.0.0.1");
   await once(server, "listening");
   return {
@@ -130,22 +121,22 @@ export async function browserBackend() {
     },
     async savedBasket(title: string) {
       const current = await rpc(uid, "meal_sync", {});
-      return current.changes.find(
-        (row: { kind: string; body: { title: string } }) =>
-          row.kind === "baskets" && row.body?.title === title,
-      )?.body;
+      for (const row of current.changes)
+        if (row.kind === "baskets" && row.body?.title === title)
+          return row.body;
+      throw new Error("Panier absent " + title);
     },
     async releaseUpdate() {
       await appendFile(join(temp, "sw.js"), "\n// Next deployment\n");
     },
     async remoteFavorite() {
       const current = await rpc(uid, "meal_sync", {});
+      const recipe = current.changes.find((row) => row.kind === "recipes");
+      if (!recipe) throw new Error("Recette absente");
       return rpc(uid, "meal_change", {
         act: "favorite",
         args: {
-          id: current.changes.find(
-            (row: { kind: string }) => row.kind === "recipes",
-          ).id,
+          id: recipe.id,
         },
         expected: current.space,
       });

@@ -1,4 +1,6 @@
 import { createApp } from "vue";
+import { VueQueryPlugin } from "@tanstack/vue-query";
+import { queries } from "./api/client";
 import PrimeVue from "primevue/config";
 import { mealBuddyTheme } from "@/styles/theme";
 import ToastService from "primevue/toastservice";
@@ -10,6 +12,7 @@ import "@fontsource/fraunces/600.css";
 import "@/styles/index.css";
 import App from "./App.vue";
 createApp(App)
+  .use(VueQueryPlugin, { queryClient: queries })
   .use(PrimeVue, {
     license: import.meta.env.VITE_PRIMEUI_LICENSE_KEY?.trim() || undefined,
     locale: {

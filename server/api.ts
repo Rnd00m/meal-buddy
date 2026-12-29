@@ -7,6 +7,14 @@ import { importRecipe } from "./import.ts";
 import { PublisherRateLimit } from "./download.ts";
 import { MAX_IMPORT_URL_LENGTH } from "../shared/importLimits.ts";
 import { examples } from "./seed.ts";
+import { API } from "../shared/api.ts";
+import { cookbookRouter } from "./cookbook.ts";
+import {
+  connect,
+  handleError,
+  photoStorage,
+} from "./infrastructure/provider.ts";
+import { photoRouter } from "./photos.ts";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const url = process.env.VITE_SUPABASE_URL;
@@ -23,7 +31,7 @@ const auth =
     : null;
 const app = express();
 if (process.env.VERCEL) app.set("trust proxy", 1);
-app.get("/api/examples", (_req, res) => {
+app.get(["/api/examples", API + "/examples"], (_req, res) => {
   res.json(examples);
 });
 const authorizeImport: express.RequestHandler = async (req, res, next) => {
@@ -55,7 +63,7 @@ const authorizeImport: express.RequestHandler = async (req, res, next) => {
 };
 const parse = express.json({ limit: "8kb" });
 app.post(
-  "/api/photo",
+  ["/api/photo", API + "/imports/photo"],
   rateLimit({ windowMs: 60000, limit: 60 }),
   parse,
   authorizeImport,
@@ -75,7 +83,7 @@ app.post(
   },
 );
 app.post(
-  "/api/import",
+  ["/api/import", API + "/imports/recipe"],
   rateLimit({ windowMs: 60000, limit: 12 }),
   parse,
   authorizeImport,
@@ -93,4 +101,11 @@ app.post(
   },
 );
 
+app.use(
+  API,
+  express.json({ limit: "1mb" }),
+  photoRouter(photoStorage),
+  cookbookRouter(connect),
+  handleError,
+);
 export default app;

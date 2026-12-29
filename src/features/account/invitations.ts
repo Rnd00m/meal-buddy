@@ -1,5 +1,5 @@
 import { ref } from "vue";
-import { client } from "@/services/supabase";
+import { previewInvitation, issueInvitation } from "@/api/invitations.api";
 
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/;
 export const familyInvite = ref<{
@@ -17,9 +17,7 @@ export function familyCode(value: string) {
 }
 export async function previewFamily(code: string) {
   if (!code) throw new Error("Lien familial invalide.");
-  const { data, error } = await client().rpc("meal_family_preview", {
-    token: code,
-  });
+  const { data, error } = await previewInvitation(code);
   if (error)
     throw new Error(
       "Impossible de vérifier l’invitation familiale. Vérifiez votre connexion.",
@@ -44,7 +42,7 @@ export function takeSignupLink() {
 }
 
 export async function issueSignupLink() {
-  const { data, error } = await client().rpc("meal_issue_signup");
+  const { data, error } = await issueInvitation();
   if (error || !data)
     throw new Error(
       "Impossible de créer une invitation. Vérifiez vos droits et la connexion.",

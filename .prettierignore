@@ -1,5 +1,6 @@
 dist/
 dist-server/
+migrations/meta/
 node_modules/
 pnpm-lock.yaml
 supabase/.temp/

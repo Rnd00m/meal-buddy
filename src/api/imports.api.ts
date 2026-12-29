@@ -1,15 +1,16 @@
-import { client } from "./supabase";
+import { authorization } from "@/services/supabase";
+import { API } from "@shared/api";
+import { mutate } from "./client";
 import type { Recipe } from "@shared/model";
 export class ImportUnavailable extends Error {}
 
-async function request(path: "import" | "photo", url: string) {
-  const { data } = await client().auth.getSession();
-  const response = await fetch("/api/" + path, {
+async function request(path: "recipe" | "photo", url: string) {
+  const headers = await authorization();
+  headers.set("Content-Type", "application/json");
+  const endpoint = API + "/imports/" + path;
+  const response = await fetch(endpoint, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + data.session?.access_token,
-    },
+    headers,
     body: JSON.stringify({ url }),
   });
   if (
@@ -19,8 +20,8 @@ async function request(path: "import" | "photo", url: string) {
       !response.headers.get("content-type")?.startsWith("image/webp"))
   )
     throw new ImportUnavailable(
-      "Service /api/" +
-        path +
+      "Service " +
+        endpoint +
         " absent. Vérifiez le déploiement ou redémarrez le serveur local.",
     );
   if (response.status === 429)
@@ -37,8 +38,12 @@ async function request(path: "import" | "photo", url: string) {
 }
 
 export async function importRecipe(url: string): Promise<Recipe> {
-  return (await request("import", url)).json();
+  return mutate(["imports", "recipe"], async () =>
+    (await request("recipe", url)).json(),
+  );
 }
 export async function importPhoto(url: string) {
-  return (await request("photo", url)).blob();
+  return mutate(["imports", "photo"], async () =>
+    (await request("photo", url)).blob(),
+  );
 }

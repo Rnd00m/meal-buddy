@@ -7,10 +7,18 @@ import {
   promisifyRequest,
 } from "idb-keyval";
 import type { State } from "@shared/model";
-import type { BasketEdit } from "./basketEdits";
+import type { BasketEdit } from "@shared/basketEdits";
 
 const key = "meal-buddy:cookbook:v1";
-type Snapshot = Pick<State, "recipes" | "baskets" | "tags" | "name"> & {
+type Snapshot = Pick<
+  State,
+  | "recipes"
+  | "baskets"
+  | "tags"
+  | "name"
+  | "shoppingHistory"
+  | "ingredientHistory"
+> & {
   owner: string;
   space: string;
 };
@@ -20,7 +28,7 @@ type Snapshot = Pick<State, "recipes" | "baskets" | "tags" | "name"> & {
 export function saveCookbook(
   owner: string,
   space: string,
-  { name, recipes, baskets, tags }: State,
+  { name, recipes, baskets, tags, ingredientHistory, shoppingHistory }: State,
 ) {
   return set(key, {
     owner,
@@ -29,6 +37,8 @@ export function saveCookbook(
     recipes,
     baskets,
     tags,
+    ingredientHistory,
+    shoppingHistory,
   } satisfies Snapshot);
 }
 export async function clearCookbook() {

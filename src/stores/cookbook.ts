@@ -1,6 +1,7 @@
 import { normalizeIngredient } from "@shared/ingredients";
+import { ingredientCatalog } from "@shared/catalog";
 import { ref, shallowRef, computed } from "vue";
-import { projectBaskets, type BasketEdit } from "@/services/basketEdits";
+import { projectBaskets, type BasketEdit } from "@shared/basketEdits";
 import type { State } from "@shared/model";
 import { offline } from "@/pwa/pwa";
 
@@ -21,6 +22,9 @@ const recipes = computed(() =>
     ...recipe,
     ingredients: recipe.ingredients.map(normalizeIngredient),
   })),
+);
+export const catalog = computed(() =>
+  ingredientCatalog(recipes.value, snapshot.value.ingredientHistory),
 );
 export const state = computed<State>(() => ({
   ...snapshot.value,

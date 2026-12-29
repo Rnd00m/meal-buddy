@@ -29,3 +29,38 @@ export function client() {
     );
   return supabase;
 }
+
+export async function authorization() {
+  const { data } = await client().auth.getSession();
+  const headers = new Headers();
+  if (data.session)
+    headers.set("Authorization", "Bearer " + data.session.access_token);
+  return headers;
+}
+export function subscribeToCookbook(
+  uid: string,
+  run: number,
+  receive: (signal?: string) => void,
+  failed: (message: string) => void,
+) {
+  const channel = client()
+    .channel("cookbook:" + uid + ":" + run)
+    .on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "meal_signals",
+        filter: "user_id=eq." + uid,
+      },
+      (event) => receive(event.new.stamp),
+    )
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") receive();
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+        failed("Temps réel interrompu. Reconnexion en cours…");
+    });
+  return () => {
+    void client().removeChannel(channel);
+  };
+}

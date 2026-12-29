@@ -51,7 +51,11 @@ export type Recipe = z.infer<typeof recipe>;
 export function recipePhotos(recipe: Recipe) {
   return recipe.image ? [recipe.image, ...(recipe.extraImages ?? [])] : [];
 }
-export type Card = Recipe & { id: string; fans: string[] };
+export type Card = Recipe & {
+  id: string;
+  isFavorite?: boolean;
+  fans?: string[];
+};
 export type Meal = {
   id: string;
   recipeId: string;
@@ -77,6 +81,7 @@ export type RecipeTag = {
   color: string;
 };
 export type State = {
+  ingredientHistory?: string[];
   shoppingHistory?: string[];
   tags: RecipeTag[];
   owner?: boolean;

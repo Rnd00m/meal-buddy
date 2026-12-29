@@ -1,5 +1,5 @@
-import { manualKey, shopping, type Basket, type Card } from "@shared/model";
-import { clean } from "@shared/text";
+import { manualKey, shopping, type Basket, type Card } from "./model.ts";
+import { clean } from "./text.ts";
 
 // A recipe can occur only once in a basket. Its ID stays stable when Supabase
 // assigns the definitive meal ID after an offline addition.

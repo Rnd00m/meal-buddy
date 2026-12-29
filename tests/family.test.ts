@@ -96,7 +96,8 @@ test("Postgres migrations, family isolation, increments and shopping", async (t)
   await b.write("check", { basket, key, checked: true });
   const delta = await a.sync(revision);
   assert.equal(delta.changes.length, 1);
-  assert.deepEqual(delta.changes[0].body.checked, [key]);
+  assert.equal(delta.changes[0].kind, "baskets");
+  assert.deepEqual(delta.changes[0].body?.checked, [key]);
   assert.equal((await a.sync(delta.revision)).changes.length, 0);
   const keys = shopping(before.baskets[0], before.recipes)
     .map((item) => item.key)
@@ -278,10 +279,10 @@ test("Galeries : validation, changement de couverture et nettoyage des fichiers"
   const archived = await user.read();
   assert.equal(archived.recipes[0].image, a);
   assert.deepEqual(archived.recipes[0].extraImages, [b]);
-  assert.equal(archived.recipes[0].fans.length, 1);
+  assert.equal(archived.recipes[0].fans?.length, 1);
   assert.deepEqual(archived.baskets[0].checked, [key]);
   const deleted = await user.write("deleteRecipe", { id });
-  assert.deepEqual(deleted.removedPhotos.sort(), [a, b].sort());
+  assert.deepEqual(deleted.removedPhotos?.sort(), [a, b].sort());
 });
 
 test("Tags partagés, isolation, renommage et suppression synchronisée", async (t) => {
@@ -315,7 +316,7 @@ test("Tags partagés, isolation, renommage et suppression synchronisée", async 
   await b.write("saveTag", { id, name: "Express", color: "#009900" });
   const delta = await a.sync(revision);
   assert.deepEqual(
-    delta.changes.map((c: any) => c.body),
+    delta.changes.map((c) => c.body),
     [{ name: "Express", color: "#009900" }],
   );
   await a.write("deleteTag", { id });
@@ -367,7 +368,8 @@ test("Tags depuis la fiche sans modifier les courses ni les autres tags", async 
   await b.write("patchRecipeTags", { id, added: [], removed: [first] });
   const delta = await a.sync(revision);
   assert.equal(delta.changes.length, 1);
-  assert.deepEqual(delta.changes[0].body.tagIds, [second]);
+  assert.equal(delta.changes[0].kind, "recipes");
+  assert.deepEqual(delta.changes[0].body?.tagIds, [second]);
   assert.deepEqual((await a.read()).baskets[0].checked, ["sel"]);
 });
 
@@ -392,7 +394,7 @@ test("Ordre des tags partagé, conservé au renommage et limité à la famille",
   const delta = await a.sync(revision);
   assert.equal(delta.changes.length, 2);
   assert.deepEqual(
-    delta.changes.map((c: { body: { position: number } }) => c.body.position),
+    delta.changes.map((c) => c.kind === "tags" && c.body?.position),
     [1, 2],
   );
   await a.write("saveTag", { id: first, name: "Facile", color });
@@ -433,7 +435,8 @@ test("Removing the expired Marmiton thumbnail preserves valid galleries and incr
   const after = await user.sync(before.revision);
   assert.equal(after.changes.length, 1);
   assert.equal(after.changes[0].id, first.id);
-  assert.equal(after.changes[0].body.image, "");
+  assert.equal(after.changes[0].kind, "recipes");
+  assert.equal(after.changes[0].body?.image, "");
   assert.notEqual(after.stamp, before.stamp);
   await db.exec(sql);
   assert.equal((await user.sync(after.revision)).changes.length, 0);
@@ -507,7 +510,7 @@ test("Reprise des ingrédients existants sans perte ni nouvelle révision au sec
   assert.equal(after.changes.length, 1);
   assert.notEqual(after.stamp, before.stamp);
   assert.deepEqual(
-    after.changes[0].body.ingredients,
+    after.changes[0].kind === "recipes" && after.changes[0].body?.ingredients,
     ingredients.map(normalizeIngredient),
   );
   await db.exec(sql);

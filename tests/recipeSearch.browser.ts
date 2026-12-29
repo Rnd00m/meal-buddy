@@ -39,6 +39,8 @@ export async function testRecipeSearch(browser: Browser, origin: string) {
     await page.getByText("2 recettes sur 55", { exact: true }).waitFor();
     await search.fill("peche");
     await page.getByText("1 recette sur 55", { exact: true }).waitFor();
+    await search.fill("pêches");
+    await page.getByText("1 recette sur 55", { exact: true }).waitFor();
     assert.deepEqual(await cards.locator(".title").allTextContents(), [
       "Recette 54",
     ]);

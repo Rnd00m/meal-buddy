@@ -1,7 +1,7 @@
 import { maxPhotos, photoSource, recipe, type Recipe } from "@shared/model";
-import { client } from "@/services/supabase";
+import { changeRequest } from "@/api/cookbook.api";
 import { isStored, removePhotos, storeGallery } from "@/services/photos";
-import { importRecipe } from "@/services/imports";
+import { importRecipe } from "@/api/imports.api";
 import { queueEdit } from "./basketQueue";
 import {
   basket,
@@ -59,7 +59,7 @@ export async function change(action: string, body: Payload) {
     // Older databases must reject a gallery rather than silently dropping photos.
     if (images.length > 1) action = "saveGallery";
   }
-  const { data, error: err } = await client().rpc("meal_change", {
+  const { data, error: err } = await changeRequest({
     act: action,
     args,
     expected,
@@ -127,7 +127,7 @@ export async function send<T = unknown>(
     if (["login", "register", "logout"].includes(action))
       done((await authenticate(action, body)) as T);
     else if (action === "import") done((await importRecipe(body.url!)) as T);
-    else done(await change(action, body));
+    else done((await change(action, body)) as T);
   } catch (e) {
     report(e);
   } finally {

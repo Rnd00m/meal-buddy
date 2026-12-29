@@ -1,8 +1,8 @@
 import { recipePhotos, type Card } from "@shared/model";
-import { client } from "./supabase";
+import { changeRequest } from "@/api/cookbook.api";
 import { removePhotos, storeGallery } from "./photos";
 import type { cookbookSync } from "./sync";
-import { ImportUnavailable } from "./imports";
+import { ImportUnavailable } from "@/api/imports.api";
 
 const running = new Set<string>();
 
@@ -27,7 +27,7 @@ export async function archivePhotos(
       try {
         const { paths, uploaded } = await storeGallery(space, originals);
         stage = "sauvegarde dans Supabase";
-        const { data, error } = await client().rpc("meal_change", {
+        const { data, error } = await changeRequest({
           act: "archivePhotos",
           expected: space,
           args: { id: recipe.id, originals, paths },

@@ -10,6 +10,9 @@ const invariantWords = new Set([
   "pâtes",
   "pois",
   "radis",
+  "brebis",
+  "houmous",
+  "salsifis",
 ]);
 
 // Keep qualifiers and accents: tomato varieties and pâte/pâté are distinct.
@@ -18,10 +21,13 @@ export function ingredientKey(name: string) {
     .replace(/^(?:de |des |du |d['’]\s*)/, "")
     .replaceAll("’", "'")
     .replaceAll("œ", "oe")
-    .replace(/eaux\b/g, "eau")
-    .replace(/(\p{L}{3,})s\b/gu, (word, stem: string) =>
-      invariantWords.has(word) ? word : stem,
-    );
+    .replace(/\p{L}+/gu, (word) => {
+      if (invariantWords.has(word)) return word;
+      if (word === "choux") return "chou";
+      if (word === "aulx") return "ail";
+      if (word.endsWith("eaux")) return word.slice(0, -1);
+      return word.length >= 4 && word.endsWith("s") ? word.slice(0, -1) : word;
+    });
 }
 
 export function ingredientNames(

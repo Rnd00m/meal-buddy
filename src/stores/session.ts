@@ -1,5 +1,5 @@
 import { watch } from "vue";
-import type { Card } from "@shared/model";
+import { loadExamples } from "@/api/examples.api";
 import { clearCookbook, readCookbook, saveCookbook } from "@/services/offline";
 import {
   loadQueue,
@@ -74,6 +74,7 @@ async function switchUser(uid: string, email = "") {
               recipes: cached.recipes,
               baskets: cached.baskets,
               tags: cached.tags ?? [],
+              shoppingHistory: cached.shoppingHistory ?? [],
               name: cached.name,
               email,
             };
@@ -103,9 +104,7 @@ async function switchUser(uid: string, email = "") {
     void archivePhotos(sync, snapshot.value.recipes).catch(report);
     return;
   }
-  const res = await fetch("/api/examples");
-  if (!res.ok) throw new Error("Exemples indisponibles");
-  const recipes: Card[] = await res.json();
+  const recipes = await loadExamples();
   if (run === generation && !sync.user) {
     snapshot.value = { ...empty(), recipes };
     offline.value = false;

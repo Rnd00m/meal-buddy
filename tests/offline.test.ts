@@ -4,7 +4,7 @@ import {
   projectBaskets,
   resolveEdit,
   type BasketEdit,
-} from "../src/services/basketEdits.ts";
+} from "../shared/basketEdits.ts";
 import type { Basket } from "../shared/model.ts";
 
 const basket: Basket = { id: "week", title: "Week", meals: [], checked: [] };

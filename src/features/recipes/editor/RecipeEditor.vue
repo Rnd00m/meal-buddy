@@ -4,12 +4,8 @@ import { MAX_PAGE_BYTES } from "@shared/importLimits";
 import IngredientField from "./IngredientField.vue";
 import ReorderList from "@/components/ReorderList.vue";
 import { moveItem } from "@/utils/moveItem";
-import {
-  ingredientNames,
-  suggestUnits,
-  withoutConnector,
-} from "@shared/ingredients";
-import { searchText } from "@shared/text";
+import { suggestUnits, withoutConnector } from "@shared/ingredients";
+import { ingredientSuggestions } from "@/api/ingredients.api";
 import InputText from "primevue/inputtext";
 import DescriptionEditor from "./DescriptionEditor.vue";
 import InputNumber from "primevue/inputnumber";
@@ -32,7 +28,6 @@ const draftVersion = ref(0);
 
 const processing = ref(false);
 const notify = useNotifications();
-const catalog = computed(() => ingredientNames(state.value.recipes));
 const customUnits = computed(() => [
   ...new Set(
     state.value.recipes
@@ -41,10 +36,7 @@ const customUnits = computed(() => [
   ),
 ]);
 function suggestIngredients(query: string) {
-  const text = searchText(withoutConnector(query.trim()));
-  return catalog.value
-    .filter((name) => searchText(name).includes(text))
-    .slice(0, 12);
+  return ingredientSuggestions(withoutConnector(query.trim()));
 }
 const blank = () => ({ qty: null, unit: "", name: "" });
 const url = ref("");

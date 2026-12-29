@@ -26,6 +26,8 @@ The interface is in French. This guide uses the labels you will see on screen.
 
 ## Technology stack
 
+The Vue app uses TanStack Query and the versioned Express REST API. See the [API and database migration guide](./API.md) for the routes, ingredient catalogue and optional Drizzle adapter.
+
 | Area                      | Technologies                                           | Role                                                                           |
 | ------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
 | Installable app           | **vite-plugin-pwa**, Workbox, IndexedDB                | Standalone window, offline baskets and shopping checklist                      |
@@ -121,6 +123,8 @@ select token from initial where exists (select 1 from issued);
 pnpm dev
 ```
 
+Browse [Swagger UI](http://127.0.0.1:5173/api/docs/) or the [OpenAPI 3.1 document](http://127.0.0.1:5173/api/docs/openapi.json) on the development machine. Both routes exist only in the local development entry point. Swagger UI uses local assets. Use a test account and a test database when trying requests. See [API.md](./API.md) for authentication and write headers.
+
 Open [http://localhost:5173](http://localhost:5173). The home page shows six sample recipes. The basket and shopping tabs invite guests to sign in. A new account starts with an empty private cookbook.
 
 Express runs Vite in development mode and serves the API under `/api`. Leave the terminal open while using the app. Vue changes reload automatically. Restart `pnpm dev` after changing the server code. Press **Ctrl+C** to stop the server.
@@ -199,6 +203,8 @@ The browser test starts an isolated server on port **5197**. It simulates Supaba
 
 Oxlint checks Vue and TypeScript sources. Prettier handles formatting. Use the versions installed by pnpm so the editor and command line apply the same rules.
 
+The [Lint workflow](./.github/workflows/lint.yml) runs Oxlint, Prettier and TypeScript on pushes and pull requests. Run `pnpm lint:fix` for safe automatic lint fixes and `pnpm format` to apply formatting.
+
 Run `pnpm check` to check linting, formatting and types, then run unit and database tests. The browser suite runs separately because it needs Chromium.
 
 | Command                                         | Purpose                                                                      |
@@ -254,7 +260,8 @@ Use relative imports within a feature. The `@/` alias points to `src/` and `@sha
 | [src/stores/](./src/stores/)                                                    | Reactive cookbook state, session lifecycle, actions and optimistic shopping updates |
 | [src/services/](./src/services/)                                                | Supabase client, incremental sync, offline cache and photo storage                  |
 | [src/styles/](./src/styles/)                                                    | PrimeVue theme, shared styles and responsive rules                                  |
-| [`server/index.ts`](./server/index.ts)                                          | Public sample recipes and authenticated import endpoint                             |
+| [`server/index.ts`](./server/index.ts)                                          | Production server for the application and REST API                                  |
+| [`server/dev.ts`](./server/dev.ts)                                              | Local Vite server and private Swagger UI                                            |
 | [`server/import.ts`](./server/import.ts)                                        | Remote page retrieval and recipe parsing                                            |
 | [`shared/`](./shared/)                                                          | Common data types, validation rules and quantity calculations                       |
 | [`supabase/migrations/`](./supabase/migrations/)                                | PostgreSQL schema, access policies and transactions                                 |
