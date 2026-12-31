@@ -1,32 +1,27 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { createServer } from "node:http";
 import test from "node:test";
-import express from "express";
-import { mountDocs } from "../server/docs.ts";
-import { writes } from "../shared/api.ts";
-import app from "../server/api.ts";
+import { createApp, toNodeListener } from "h3";
+import docs from "../server/local-docs.ts";
+import { writes, SPACE_HEADER, IDEMPOTENCY_HEADER } from "../shared/api.ts";
 
-async function serve(serverApp: express.Express) {
-  const server = serverApp.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  assert.ok(address && typeof address !== "string");
-  return { server, base: "http://127.0.0.1:" + address.port + "/api/docs/" };
-}
-test("OpenAPI reste inaccessible hors développement et sur le point d’entrée déployé", async (t) => {
+test("OpenAPI reste réservé au développement local", async (t) => {
   const previous = process.env.NODE_ENV;
+  const app = createApp();
+  app.use(docs);
+  const server = createServer(toNodeListener(app)).listen(0, "127.0.0.1");
   t.after(() => {
+    server.close();
     if (previous === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous;
   });
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const base = "http://127.0.0.1:" + address.port + "/api/docs/";
   for (const mode of ["production", "test", "", "development"]) {
     process.env.NODE_ENV = mode;
-    const instance = express();
-    mountDocs(instance);
-    const { server, base } = await serve(instance);
-    t.after(() => {
-      server.close();
-    });
     const json = await fetch(base + "openapi.json");
     if (mode !== "development") {
       assert.equal(json.status, 404);
@@ -37,20 +32,22 @@ test("OpenAPI reste inaccessible hors développement et sur le point d’entrée
     assert.equal(json.headers.get("cache-control"), "private, no-store");
     const { paths, openapi } = await json.json();
     assert.equal(openapi, "3.1.0");
-    for (const { path, method } of Object.values(writes)) {
+    for (const [name, { path, method }] of Object.entries(writes)) {
       const operation =
         paths[path.replace(/:(\w+)/g, "{$1}")][method.toLowerCase()];
-      assert.ok(
-        operation.parameters.some(
+      assert.equal(operation.operationId, name);
+      for (const header of [SPACE_HEADER, IDEMPOTENCY_HEADER]) {
+        const field = operation.parameters.find(
           (p: { in: string; name: string }) =>
-            p.in === "header" && p.name === "X-Cookbook",
-        ),
-      );
+            p.in === "header" && p.name === header,
+        );
+        assert.equal(field.required, header === SPACE_HEADER);
+      }
     }
-    const edit = paths["/recipes/{id}"].patch;
     assert.deepEqual(
       Object.keys(
-        edit.requestBody.content["application/json"].schema.properties,
+        paths["/recipes/{id}"].patch.requestBody.content["application/json"]
+          .schema.properties,
       ),
       ["recipe"],
     );
@@ -71,10 +68,4 @@ test("OpenAPI reste inaccessible hors développement et sur le point d’entrée
       404,
     );
   }
-  const { base, server } = await serve(app);
-  t.after(() => {
-    server.close();
-  });
-  for (const path of ["", "openapi.json", "swagger-ui-bundle.js"])
-    assert.equal((await fetch(base + path)).status, 404);
 });

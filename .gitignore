@@ -7,3 +7,7 @@ dist-server/
 
 supabase/.temp/
 supabase/.branches/
+
+.nuxt/
+.output/
+.vercel/

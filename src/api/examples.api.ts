@@ -4,7 +4,7 @@ export function loadExamples() {
   return queries.fetchQuery({
     queryKey: ["examples"],
     queryFn: async (): Promise<Card[]> => {
-      const response = await fetch("/api/examples");
+      const response = await fetch("/api/v1/examples");
       if (!response.ok) throw new Error("Exemples indisponibles");
       return response.json();
     },

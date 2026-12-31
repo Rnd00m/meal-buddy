@@ -12,11 +12,57 @@ import IconField from "primevue/iconfield";
 import { Circle, CircleCheck, Eye, EyeOff } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { passwordChecks, passwordMaxLength } from "@shared/password";
-import { dialog, state, open, tab } from "@/stores/cookbook";
+import {
+  dialog,
+  state,
+  open,
+  tab,
+  pendingEdits,
+  report,
+} from "@/stores/cookbook";
 import { send } from "@/stores/actions";
+import { client } from "@/services/supabase";
+import { useDeleteConfirmation } from "@/composables/useDeleteConfirmation";
+import { sync } from "@/stores/session";
+import { deleteAccount } from "@/api/account.api";
+const confirmDelete = useDeleteConfirmation();
+const deleting = ref(false);
+function confirmAccountDeletion() {
+  const expected = sync.space;
+  if (pendingEdits.value.length)
+    return notify.warn("Attendez la synchronisation du panier.");
+  confirmDelete({
+    header: "Supprimer mon compte Meal Buddy ?",
+    message:
+      "Votre carnet personnel sera supprimé. Les recettes familiales resteront dans la famille. La suppression de l’identité de connexion est différée.",
+    accept: async () => {
+      if (!expected || expected !== sync.space || pendingEdits.value.length)
+        return;
+      deleting.value = true;
+      try {
+        await deleteAccount(expected);
+        await send("logout", {}, reset);
+      } catch (e) {
+        report(e);
+      } finally {
+        deleting.value = false;
+      }
+    },
+  });
+}
 const email = ref(""),
   name = ref(""),
   password = ref("");
+async function recover() {
+  if (!email.value.trim())
+    return notify.warn("Renseignez votre adresse e-mail.");
+  const { error } = await client().auth.resetPasswordForEmail(
+    email.value.trim(),
+    { redirectTo: location.origin + "/" },
+  );
+  if (error) notify.error("Envoi impossible.");
+  else notify.success("Si un compte existe, un lien vous sera envoyé.");
+}
 const notify = useNotifications();
 const registering = computed(
   () =>
@@ -62,7 +108,7 @@ function reset() {
 }
 </script>
 <template>
-  <form v-if="!state.email" @submit.prevent="login">
+  <form v-if="!state.userId" @submit.prevent="login">
     <p v-if="familyInvite">
       Invitation à rejoindre la famille
       <strong>« {{ familyInvite.name }} »</strong>.
@@ -129,6 +175,9 @@ function reset() {
         </li>
       </ul>
     </div>
+    <PButton v-if="!registering" type="button" variant="text" @click="recover"
+      >Mot de passe oublié ?</PButton
+    >
     <PButton type="submit" :disabled="!valid">{{
       registering
         ? familyInvite
@@ -160,9 +209,18 @@ function reset() {
     >
   </form>
   <div v-else class="stack">
-    <p>{{ state.name }} · {{ state.email }}</p>
+    <p>
+      {{ state.name }}<span v-if="state.email"> · {{ state.email }}</span>
+    </p>
     <SignupInvitations v-if="state.canInvite && !offline && !familyInvite" />
     <FamilyPanel @reset="reset" />
+    <PButton
+      severity="danger"
+      variant="text"
+      :disabled="offline || deleting"
+      @click="confirmAccountDeletion"
+      >Supprimer mon compte</PButton
+    >
     <PButton variant="text" @click="send('logout', {}, reset)"
       >Se déconnecter</PButton
     >

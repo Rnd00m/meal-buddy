@@ -16,15 +16,28 @@
     "typescript/no-import-type-side-effects": "error",
     "no-debugger": "error",
     "no-duplicate-imports": "error",
-    "eqeqeq": ["error", "always", { "null": "ignore" }]
+    "eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ]
   },
   "overrides": [
     {
-      "files": ["tests/**/*.ts", "server/index.ts"],
+      "files": ["tests/**/*.ts"],
       "rules": {
         "no-console": "off"
       }
     }
   ],
-  "ignorePatterns": ["dist/**", "dist-server/**", "node_modules/**"]
+  "ignorePatterns": [
+    "dist/**",
+    "dist-server/**",
+    "node_modules/**",
+    ".nuxt/**",
+    ".output/**",
+    ".vercel/**"
+  ]
 }

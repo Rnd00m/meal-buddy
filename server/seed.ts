@@ -1,5 +1,5 @@
 import { recipeDurations } from "../shared/durations.ts";
-import { ingredient } from "./import.ts";
+import { ingredient } from "../shared/ingredient.ts";
 const samples: [string, string, string, number, number, string, string][] = [
   [
     "Pâtes au pesto & tomates cerises",

@@ -1,8 +1,9 @@
+import { testOfflineIdentity } from "./offlineIdentity.browser.ts";
 import { testRecipeSearch } from "./recipeSearch.browser.ts";
 import { checkGestureArea, testSystemBars } from "./systemBars.browser.ts";
 import { testScreenWake } from "./screenWake.browser.ts";
 import { chromium, type Locator } from "playwright";
-import { compressPhoto } from "../server/photo.ts";
+import { compressPhoto } from "../server/domains/imports/photo.ts";
 import sharp from "sharp";
 import { browserBackend } from "./browserBackend.ts";
 
@@ -12,6 +13,7 @@ const { savedBasket, stop, remoteFavorite, releaseUpdate, confirmAddress } =
 try {
   const browser = await chromium.launch();
   try {
+    await testOfflineIdentity(browser, "http://127.0.0.1:5197");
     await testRecipeSearch(browser, "http://127.0.0.1:5197");
     await testSystemBars(browser, "http://127.0.0.1:5197");
     await testScreenWake(browser, "http://127.0.0.1:5197");

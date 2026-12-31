@@ -3,7 +3,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import type { State } from "../shared/model.ts";
 import type { Snapshot, ChangeResult } from "../shared/api.ts";
-import { materialize } from "../server/cookbook.ts";
+import { materialize } from "./legacy/cookbook.ts";
 
 // Model Supabase's auth.uid() and Storage metadata in a disposable Postgres.
 export async function database({ grantInvites = true } = {}) {

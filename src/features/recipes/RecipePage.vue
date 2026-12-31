@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Sharing from "./Sharing.vue";
 import ThemePicker from "@/components/ThemePicker.vue";
 import { formatDuration } from "@shared/durations";
 import ScreenWakeSetting from "@/pwa/ScreenWakeSetting.vue";
@@ -65,6 +66,11 @@ function confirmRecipeDeletion(recipe: Card) {
     </header>
     <div class="stack content">
       <h1 ref="heading" tabindex="-1">{{ recipe.title }}</h1>
+      <Sharing
+        v-if="state.userId && !offline"
+        :key="recipe.id"
+        :id="recipe.id"
+      />
       <dl
         class="timings"
         v-if="recipe.prepMinutes != null || recipe.cookMinutes != null"
@@ -94,7 +100,7 @@ function confirmRecipeDeletion(recipe: Card) {
       </dl>
       <RecipeGallery v-if="recipe.image" :key="recipe.id" :recipe="recipe" />
       <TagPicker
-        v-if="state.email && !offline"
+        v-if="state.userId && !offline"
         :key="recipe.id"
         :preview="recipe"
       />
@@ -136,13 +142,13 @@ function confirmRecipeDeletion(recipe: Card) {
       >
       <PButton
         unstyled
-        v-if="state.email && !offline"
+        v-if="state.userId && !offline"
         @click="open('Modifier la recette')"
       >
         <Pencil />Modifier la recette
       </PButton>
       <PButton
-        v-if="state.email && !offline"
+        v-if="state.userId && !offline"
         severity="danger"
         variant="text"
         :disabled="busy"

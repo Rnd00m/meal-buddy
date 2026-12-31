@@ -14,12 +14,12 @@ export async function testRecipeSearch(browser: Browser, origin: string) {
       category: i >= 53 ? "Dessert" : "Plat",
       ingredients: [{ qty: 1, unit: "", name: i === 54 ? "pêche" : "riz" }],
     }));
-    const request = page.waitForRequest("**/api/examples");
+    const request = page.waitForRequest("**/api/v1/examples");
     let release!: () => void;
     const pending = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route("**/api/examples", async (route) => {
+    await page.route("**/api/v1/examples", async (route) => {
       await pending;
       await route.fulfill({ json: recipes });
     });

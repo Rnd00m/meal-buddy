@@ -1,30 +1,38 @@
-import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { readdir, readFile } from "node:fs/promises";
+import { openApi } from "../server/openapi.ts";
+import { writes } from "../shared/api.ts";
 
-test("Node loads both compiled API routes without a TypeScript loader", async () => {
-  // Keep the output inside the project so Node can resolve package dependencies.
-  const out = await mkdtemp(".api-test-");
-  try {
-    const tsc = fileURLToPath(import.meta.resolve("typescript/bin/tsc"));
-    execFileSync(process.execPath, [
-      tsc,
-      "-p",
-      "tsconfig.api.json",
-      "--outDir",
-      out,
-    ]);
-    execFileSync(
-      process.execPath,
-      [
-        "--input-type=module",
-        "--eval",
-        'import "./api/photo.js"; import "./api/import.js"; import "./api/examples.js"; import "./api/[...path].js";',
-      ],
-      { cwd: out },
-    );
-  } finally {
-    await rm(out, { recursive: true, force: true });
+test("Chaque opération OpenAPI possède une route Nitro explicite et réciproquement", async () => {
+  const root = "server/api/v1/";
+  const files = await readdir(root, { recursive: true });
+  const actual = [];
+  for (const file of files.filter((f) => f.endsWith(".ts"))) {
+    assert.ok(!file.includes("..."), file);
+    const match = file
+      .replaceAll("\\", "/")
+      .match(/^(.+)\.(get|put|post|patch|delete)\.ts$/);
+    assert.ok(match, file);
+    const [, path, method] = match;
+    const route =
+      "/" + path.replace(/\/index$/, "").replace(/\[(\w+)\]/g, "{$1}");
+    actual.push(method + " " + route);
+  }
+  const { paths } = openApi();
+  const expected = Object.entries(paths).flatMap(([path, ops]) =>
+    Object.keys(ops).map((method) => method + " " + path),
+  );
+  assert.deepEqual(actual.sort(), expected.sort());
+  for (const [op, { path, method, operationId }] of Object.entries(writes)) {
+    const file =
+      path.slice(1).replace(/:(\w+)/g, "[$1]") +
+      (path.slice(1).includes("/") ? "" : "/index") +
+      "." +
+      method.toLowerCase() +
+      ".ts";
+    const source = await readFile(root + file, "utf8");
+    assert.equal(operationId, op);
+    assert.ok(source.includes("writes." + op + ","), file);
   }
 });

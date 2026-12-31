@@ -1,8 +1,12 @@
 # Meal Buddy REST API
 
-Express serves `/api/v1`. The Vue client uses [typed API modules](./src/api/) and TanStack Query. The [shared contract](./shared/api.ts) defines write methods, paths and Zod input schemas. The server validates each request independently. Path parameters take precedence over JSON fields.
+Nuxt 4 and Nitro serve `/api/v1`. The Vue client uses [typed API modules](./src/api/) and TanStack Query. The [shared contract](./shared/api.ts) defines write methods, paths and Zod input schemas. The server validates each request independently. Path parameters take precedence over JSON fields.
 
 Send `Authorization: Bearer <access token>` except for health, examples and invitation preview. For cookbook writes, also send `X-Cookbook: <space UUID>` from the last sync. This prevents a delayed offline edit from being applied to another space after a family change. The authenticated identity determines membership.
+
+Open [Swagger UI](http://127.0.0.1:5173/api/docs/) locally under `pnpm dev`. The [OpenAPI document](http://127.0.0.1:5173/api/docs/openapi.json) and its UI assets are development handlers only. Production returns 404.
+
+For operations in [writes](./shared/api.ts), clients may send an `Idempotency-Key` containing a UUIDv7. A retry of the same operation with the same validated input, person and cookbook returns the stored result. Reusing the key with a different payload returns HTTP 409. Do not retry a favorite toggle with a new key after a timeout.
 
 ## Resources
 
@@ -11,9 +15,10 @@ All paths below are relative to `/api/v1`. JSON is the default media type. Succe
 | Area                | Requests                                                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Service             | GET /health, GET /examples                                                                                                     |
-| Session             | GET /me, GET /sync?space=…&since=…                                                                                             |
+| Session             | GET or DELETE /me, POST /session/confirm, GET /sync?generation=…&space=…&since=…                                               |
 | Recipes             | GET or POST /recipes, GET, PATCH or DELETE /recipes/:id                                                                        |
 | Recipe associations | POST /recipes/:id/favorite/toggle, PATCH /recipes/:id/tags, PUT /recipes/:id/photos                                            |
+| Sharing             | POST or DELETE /recipes/:id/share, POST /shares/import                                                                         |
 | Ingredients         | GET /ingredients?q=…, GET /ingredients/:ingredient/recipes                                                                     |
 | Tags                | GET or POST /tags, PATCH or DELETE /tags/:id, PUT /tags/order                                                                  |
 | Baskets             | GET or POST /baskets, GET or DELETE /baskets/:basket                                                                           |
@@ -25,7 +30,7 @@ All paths below are relative to `/api/v1`. JSON is the default media type. Succe
 | Import              | POST /imports/recipe or /imports/photo with `{"url":"…"}`                                                                      |
 | Photos              | GET or PUT /photos/:space/:file with image/webp, DELETE /photos with `{"paths":[…]}`                                           |
 
-Start with GET /sync. Save its space, revision and stamp. Subsequent requests include space and since (revision). A changed space requires replacing local data. A null body removes an item. Recipe responses expose only the current member's `isFavorite`. Do not automatically replay toggle requests on a timeout.
+Start with GET /sync. Save its space, revision and stamp. Subsequent requests include space, generation and since (revision). A changed space requires replacing local data. A null body removes an item. Recipe responses expose only the current member's `isFavorite`.
 
 ## Ingredient identity
 
@@ -33,13 +38,10 @@ Each space has its own catalogue. A recipe line preserves its original spelling,
 
 GET /ingredients?q=tomates returns entries with name, key, aliases, units and recipeIds. GET /ingredients/tomate/recipes returns the recipes for that exact key. The editor and search use the same functions on the synchronized cache, including offline. Active recipes supply aliases and units. Drizzle also retains the first ingredient label after the last recipe using it is removed.
 
-## Database migration rehearsal
+## V2
 
-1. Leave DATABASE_URL and COOKBOOK_BACKEND unset for the existing Supabase adapter. No schema change is needed for this mode. With DATABASE_URL alone, the server runs existing PostgreSQL functions under the authenticated role.
-2. On an isolated clone with the original migrations, set STAGING_DATABASE_URL in the shell and run `pnpm db:stage`. The script applies [Drizzle migrations](./migrations/) and rebuilds the private cookbook projection per space. It replaces projected rows. Use a disposable clone and check the target independently. Connection string comparison alone cannot identify aliases for the same database.
-3. For testing against that clone, unset STAGING_DATABASE_URL, configure DATABASE_URL for the clone and COOKBOOK_BACKEND=drizzle. Use matching Auth and Storage settings. Keep database credentials server-side. The backend role needs access to profiles, user emails and confirmation status, permissions, spaces, items, signals, the cookbook schema and the existing validation functions. It must be able to assume the authenticated role for remaining procedures.
-4. Verify counts, cross-family isolation, favorites, gallery access, incremental sync and offline replay. To return to compatibility mode, unset both backend variables and restart. Rebuild the projection before another rehearsal.
+Queue writes use a UUIDv7 in `Idempotency-Key`. A second submission of the same operation returns the recorded response. Reusing the key with a different payload yields HTTP 409. The transaction covers the edit, revision and receipt. A change of generation requires a full sync and a new queue. Account, book and generation isolate IndexedDB entries.
 
-The original meal_buddy records remain authoritative during this transition. Drizzle mode handles sync, tags, recipe and basket edits in TypeScript. Recipe writes maintain the relational ingredient index in the same transaction. The other normalized tables are a migration rehearsal, not a live replica. Family changes, invitations, photo archiving and parts of recipe validation still use SQL functions. Auth, notifications and object storage still use Supabase. Do not remove legacy migrations or enable this experimental mode in production without validating the remaining dependencies.
+POST /recipes/{id}/share issues a new secret and invalidates the previous link. DELETE on the same path revokes it. GET /share/{token} is a public, read-only HTML document outside the API prefix. Its image is available with ?image=1. The share grants no family membership or signup rights. POST /shares/import requires an authenticated user, the target X-Cookbook header and a JSON object containing token. A copy has its own files and identifiers. The source author's departure invalidates their links. Avoid logging request paths, tokens, credentials or user data.
 
-Run `pnpm check`, `pnpm test:browser` and `pnpm build` for local verification. The database tests run migrations in PGlite without contacting a hosted project.
+DELETE /me removes the application account. Auth deletion must be handled separately after the rollback window. See [the migration guide](./V2.md).

@@ -11,6 +11,12 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource/fraunces/600.css";
 import "@/styles/index.css";
 import App from "./App.vue";
+import { bindSupabase } from "./services/supabase";
+import { createClient } from "@supabase/supabase-js";
+// Vite entry point used only by the legacy browser fixtures.
+const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } =
+  import.meta.env;
+if (url && key) bindSupabase(createClient(url, key));
 createApp(App)
   .use(VueQueryPlugin, { queryClient: queries })
   .use(PrimeVue, {

@@ -43,7 +43,7 @@ const recipeCount = computed(() => {
     replacement.value
   )
     return label + " sur " + total;
-  return state.value.email
+  return state.value.userId
     ? label + " dans votre carnet"
     : "Découvrez les recettes et créez votre carnet en famille.";
 });
@@ -75,7 +75,7 @@ watch(results, () => {
   keepSearchPinned.value = false;
 });
 watch(
-  [search, filter, selectedTags, replacement, () => state.value.email],
+  [search, filter, selectedTags, replacement, () => state.value.userId],
   async () => {
     limit.value = batchSize;
     const panel = results.value;
@@ -103,11 +103,11 @@ function add() {
   <section>
     <div class="row spread intro">
       <div>
-        <h1>{{ state.email ? "Mes recettes" : "Les recettes" }}</h1>
+        <h1>{{ state.userId ? "Mes recettes" : "Les recettes" }}</h1>
         <p aria-live="polite">{{ recipeCount }}</p>
       </div>
       <PButton
-        v-if="!offline || state.email"
+        v-if="!offline || state.userId"
         class="page-add"
         aria-label="Ajouter une recette"
         @click="add"
@@ -160,7 +160,7 @@ function add() {
               type="search"
               placeholder="Rechercher une recette…"
           /></IconField>
-          <TagPicker v-if="state.email && !offline" manage />
+          <TagPicker v-if="state.userId && !offline" manage />
         </div>
       </div>
       <div class="grid">

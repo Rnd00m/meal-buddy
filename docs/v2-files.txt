@@ -1,0 +1,206 @@
+Meal Buddy V2 – base 9a0b751 – état local avant livraison (M modifié, D retiré de ce chemin, ?? ajouté)
+ M .env.example
+ M .github/workflows/lint.yml
+ M .gitignore
+ M .oxlintrc.json
+ M .prettierignore
+ M API.md
+ M README.md
+ D api/[...path].ts
+ D api/examples.ts
+ D api/import.ts
+ D api/photo.ts
+ M drizzle.config.ts
+ D migrations/0000_cookbook.sql
+ D migrations/meta/0000_snapshot.json
+ D migrations/meta/_journal.json
+ M package.json
+ M pnpm-lock.yaml
+ D server/api.ts
+ D server/baskets.ts
+ D server/cookbook.ts
+ D server/database/project.ts
+ D server/database/read.ts
+ D server/database/records.ts
+ D server/database/schema.ts
+ D server/database/stage.ts
+ D server/dev.ts
+ D server/docs.ts
+ D server/download.ts
+ D server/extract.ts
+ D server/import.ts
+ D server/index.ts
+ D server/infrastructure/postgres.ts
+ D server/infrastructure/provider.ts
+ M server/openapi.ts
+ D server/photo.ts
+ D server/photos.ts
+ D server/recipes.ts
+ M server/seed.ts
+ D server/tags.ts
+ M shared/api.ts
+ M shared/model.ts
+ M src/App.vue
+ M src/api/client.ts
+ M src/api/cookbook.api.ts
+ M src/api/examples.api.ts
+ M src/features/account/Account.vue
+ M src/features/planning/Planner.vue
+ M src/features/recipes/RecipeList.vue
+ M src/features/recipes/RecipePage.vue
+ M src/features/recipes/editor/RecipeEditor.vue
+ M src/features/recipes/useRecipeFilters.ts
+ M src/main.ts
+ M src/pwa/ConnectionStatus.vue
+ M src/services/offline.ts
+ M src/services/photos.ts
+ M src/services/supabase.ts
+ M src/services/sync.ts
+ M src/stores/basketQueue.ts
+ M src/stores/cookbook.ts
+ M src/stores/session.ts
+ M tests/api-build.test.ts
+ M tests/browser.ts
+ M tests/browserBackend.ts
+ M tests/catalog.test.ts
+ M tests/core.test.ts
+ M tests/database.ts
+ M tests/docs.test.ts
+ M tests/import.test.ts
+ M tests/photo.test.ts
+ M tests/recipeSearch.browser.ts
+ D tests/rest.test.ts
+ D tsconfig.api.json
+ M tsconfig.json
+ D vite.config.ts
+?? README.v1.md
+?? V2.md
+?? app/app.vue
+?? app/pages/index.vue
+?? app/plugins/auth.client.ts
+?? app/plugins/ui.client.ts
+?? docs/v2-files.txt
+?? nuxt.config.ts
+?? scripts/migration/v1-to-v2/auth-adapter.sql
+?? scripts/migration/v1-to-v2/checkpoint.ts
+?? scripts/migration/v1-to-v2/cli.ts
+?? scripts/migration/v1-to-v2/import.ts
+?? scripts/migration/v1-to-v2/inventory.sql
+?? scripts/migration/v1-to-v2/media.ts
+?? scripts/migration/v1-to-v2/rehearsal.ts
+?? scripts/migration/v1-to-v2/sql.ts
+?? server/adapters/auth.ts
+?? server/adapters/storage.ts
+?? server/api/v1/baskets/[basket].delete.ts
+?? server/api/v1/baskets/[basket].get.ts
+?? server/api/v1/baskets/[basket]/meals.post.ts
+?? server/api/v1/baskets/[basket]/meals/[id].delete.ts
+?? server/api/v1/baskets/[basket]/meals/[id].patch.ts
+?? server/api/v1/baskets/[basket]/shopping-checks.put.ts
+?? server/api/v1/baskets/[basket]/shopping-items.delete.ts
+?? server/api/v1/baskets/[basket]/shopping-items.patch.ts
+?? server/api/v1/baskets/[basket]/shopping-items.post.ts
+?? server/api/v1/baskets/[basket]/shopping-list.get.ts
+?? server/api/v1/baskets/[basket]/shopping-order.put.ts
+?? server/api/v1/baskets/index.get.ts
+?? server/api/v1/baskets/index.post.ts
+?? server/api/v1/examples/index.get.ts
+?? server/api/v1/family/index.delete.ts
+?? server/api/v1/family/index.get.ts
+?? server/api/v1/family/index.post.ts
+?? server/api/v1/family/invitations.post.ts
+?? server/api/v1/family/members/[member].delete.ts
+?? server/api/v1/family/membership.delete.ts
+?? server/api/v1/health/index.get.ts
+?? server/api/v1/imports/photo.post.ts
+?? server/api/v1/imports/recipe.post.ts
+?? server/api/v1/ingredients/[ingredient]/recipes.get.ts
+?? server/api/v1/ingredients/index.get.ts
+?? server/api/v1/invitations/accept.post.ts
+?? server/api/v1/invitations/preview.post.ts
+?? server/api/v1/invitations/signup.post.ts
+?? server/api/v1/me/index.delete.ts
+?? server/api/v1/me/index.get.ts
+?? server/api/v1/meals/index.post.ts
+?? server/api/v1/photos/[space]/[file].get.ts
+?? server/api/v1/photos/[space]/[file].put.ts
+?? server/api/v1/photos/index.delete.ts
+?? server/api/v1/recipes/[id].delete.ts
+?? server/api/v1/recipes/[id].get.ts
+?? server/api/v1/recipes/[id].patch.ts
+?? server/api/v1/recipes/[id]/favorite/toggle.post.ts
+?? server/api/v1/recipes/[id]/photos.put.ts
+?? server/api/v1/recipes/[id]/share.delete.ts
+?? server/api/v1/recipes/[id]/share.post.ts
+?? server/api/v1/recipes/[id]/tags.patch.ts
+?? server/api/v1/recipes/index.get.ts
+?? server/api/v1/recipes/index.post.ts
+?? server/api/v1/session/confirm.post.ts
+?? server/api/v1/shares/import.post.ts
+?? server/api/v1/shopping/suggestions.get.ts
+?? server/api/v1/sync/index.get.ts
+?? server/api/v1/tags/[id].delete.ts
+?? server/api/v1/tags/[id].patch.ts
+?? server/api/v1/tags/index.get.ts
+?? server/api/v1/tags/index.post.ts
+?? server/api/v1/tags/order.put.ts
+?? server/database/client.ts
+?? server/database/migrations/0000_baseline.sql
+?? server/database/migrations/meta/0000_snapshot.json
+?? server/database/migrations/meta/_journal.json
+?? server/database/schema/baskets.ts
+?? server/database/schema/columns.ts
+?? server/database/schema/cookbooks.ts
+?? server/database/schema/index.ts
+?? server/database/schema/ingredients.ts
+?? server/database/schema/media.ts
+?? server/database/schema/recipes.ts
+?? server/database/schema/sync.ts
+?? server/database/schema/users.ts
+?? server/domains/baskets/basket.repository.ts
+?? server/domains/baskets/basket.service.ts
+?? server/domains/families/family.repository.ts
+?? server/domains/families/family.service.ts
+?? server/domains/families/invitations.ts
+?? server/domains/imports/download.ts
+?? server/domains/imports/import.service.ts
+?? server/domains/imports/import.ts
+?? server/domains/imports/photo.ts
+?? server/domains/ingredients/ingredient.repository.ts
+?? server/domains/ingredients/ingredient.service.ts
+?? server/domains/media/cleanup.ts
+?? server/domains/media/photo.service.ts
+?? server/domains/recipes/recipe.repository.ts
+?? server/domains/recipes/recipe.service.ts
+?? server/domains/shares/share.service.ts
+?? server/domains/sync/actor.ts
+?? server/domains/sync/command.ts
+?? server/domains/sync/snapshot.ts
+?? server/domains/tags/tag.repository.ts
+?? server/domains/tags/tag.service.ts
+?? server/errors.ts
+?? server/http/api.ts
+?? server/http/cookbook.ts
+?? server/ids.ts
+?? server/local-docs.ts
+?? server/routes/share/[token].get.ts
+?? shared/extract.ts
+?? src/api/account.api.ts
+?? src/api/share.api.ts
+?? src/features/recipes/Sharing.vue
+?? tests/domains.test.ts
+?? tests/fixtures/ownership.sql
+?? tests/fixtures/provider.sql
+?? tests/legacy-rest.test.ts
+?? tests/legacy/cookbook.ts
+?? tests/legacy/errors.ts
+?? tests/legacy/photos.ts
+?? tests/nitro.browser.ts
+?? tests/offlineIdentity.browser.ts
+?? tests/pg-fixture.ts
+?? tests/pg-http.ts
+?? tests/registration.test.ts
+?? tests/relational.test.ts
+?? tests/v2.test.ts
+?? tsconfig.nuxt.json
+?? vite.legacy.ts

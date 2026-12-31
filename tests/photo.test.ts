@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
-import { compressPhoto, importPhoto } from "../server/photo.ts";
-import { extract } from "../server/extract.ts";
+import { compressPhoto, importPhoto } from "../server/domains/imports/photo.ts";
+import { extract } from "../shared/extract.ts";
 
 test("A large, noisy image becomes a WebP within the private bucket limit", async () => {
   const bytes = await sharp(randomBytes(1600 * 1000 * 3), {

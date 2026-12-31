@@ -1,3 +1,4 @@
+import { v7 } from "uuid";
 import { del, get, keys, set } from "idb-keyval";
 import { photosApi } from "@/api/photos.api";
 import { importPhoto } from "@/api/imports.api";
@@ -15,7 +16,7 @@ async function uploadPhoto(space: string, blob: Blob) {
     throw new Error(
       `La photo doit être au format WebP et ne pas dépasser ${maxPhotoKiB} Ko.`,
     );
-  const path = space + "/" + crypto.randomUUID() + ".webp";
+  const path = space + "/" + v7() + ".webp";
   await photosApi.upload(path, blob);
   return path;
 }

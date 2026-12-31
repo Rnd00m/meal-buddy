@@ -9,6 +9,9 @@
     "rewriteRelativeImportExtensions": true,
     "noEmit": true,
     "paths": {
+      "#supabase/server": [
+        "./node_modules/@nuxtjs/supabase/dist/runtime/server/services/index.d.ts"
+      ],
       "@/*": ["./src/*"],
       "@shared/*": ["./shared/*"]
     }
@@ -16,9 +19,10 @@
   "include": [
     "src/**/*",
     "server/**/*",
-    "api/**/*",
     "shared/**/*",
     "tests/**/*",
-    "vite.config.ts"
+    "vite.legacy.ts",
+    "scripts/migration/v1-to-v2/**/*.ts",
+    "nuxt.config.ts"
   ]
 }

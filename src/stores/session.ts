@@ -1,4 +1,5 @@
 import { watch } from "vue";
+import { request, RequestError } from "@/api/client";
 import { loadExamples } from "@/api/examples.api";
 import { clearCookbook, readCookbook, saveCookbook } from "@/services/offline";
 import {
@@ -8,7 +9,7 @@ import {
   storageWarning,
 } from "./basketQueue";
 import { offline, connectionLost } from "@/pwa/pwa";
-import { client, supabase, offlineIdentity } from "@/services/supabase";
+import { client, supabase, recovering } from "@/services/supabase";
 import { retryPhotoCleanup } from "@/services/photos";
 import { archivePhotos } from "@/services/archivePhotos";
 import { cookbookSync } from "@/services/sync";
@@ -24,15 +25,18 @@ import {
 
 let queueSpace = "";
 export const sync = cookbookSync(
-  (data) => {
-    if (queueSpace !== sync.space) {
-      queueSpace = sync.space;
-      void loadQueue(sync.user, sync.space).then(() => flushQueue(sync));
+  async (data) => {
+    const { user, space } = sync;
+    if (queueSpace !== space || data.generation !== snapshot.value.generation) {
+      queueSpace = space;
+      await loadQueue(data.accountId ?? user, space, data.generation);
+      if (sync.user !== user || sync.space !== space) return;
     }
-    snapshot.value = data;
-    return saveCookbook(sync.user, sync.space, data).catch(() => {
+    snapshot.value = { ...data, userId: user };
+    await saveCookbook(user, space, data).catch(() => {
       storageWarning.value = true;
     });
+    void flushQueue(sync);
   },
   (message) => {
     if (!offline.value) error.value = message;
@@ -42,73 +46,143 @@ let authChange = false;
 let generation = 0;
 const selectedKey = (uid: string) => "meal-buddy:basket:" + uid;
 watch(basketId, (id) => {
-  if (sync.user && id) {
+  const uid = snapshot.value.userId;
+  if (uid && id) {
     try {
-      localStorage.setItem(selectedKey(sync.user), id);
+      localStorage.setItem(selectedKey(uid), id);
     } catch {
       storageWarning.value = true;
     }
   }
 });
-async function switchUser(uid: string, email = "") {
-  const run = sync.user === uid ? generation : ++generation;
+function selectBasket(uid: string) {
+  try {
+    basketId.value = localStorage.getItem(selectedKey(uid)) ?? "";
+  } catch {
+    storageWarning.value = true;
+  }
+}
+function resetBook() {
+  generation++;
+  resetQueue();
+  queueSpace = "";
+  sync.connect("");
+  snapshot.value = empty();
+  recipeId.value = "";
+  basketId.value = "";
+}
+async function forgetBook() {
+  resetBook();
+  await clearCookbook().catch(() =>
+    report(new Error("Impossible d’effacer le carnet hors connexion.")),
+  );
+}
+
+// Only a server response may start synchronization. A device snapshot can
+// hydrate the UI and shopping queue without starting an authenticated session.
+async function openOffline(expectedUser?: string) {
+  connectionLost();
+  if (snapshot.value.userId) return;
+  const run = generation;
+  try {
+    const cached = await readCookbook();
+    if (
+      !cached ||
+      run !== generation ||
+      (expectedUser && cached.owner !== expectedUser)
+    )
+      return;
+    const { owner, space } = cached;
+    queueSpace = space;
+    await loadQueue(cached.accountId ?? owner, space, cached.generation);
+    if (run !== generation || !offline.value || sync.space) return;
+    snapshot.value = {
+      ...empty(),
+      userId: owner,
+      revision: cached.revision,
+      accountId: cached.accountId,
+      generation: cached.generation,
+      recipes: cached.recipes,
+      baskets: cached.baskets,
+      tags: cached.tags ?? [],
+      shoppingHistory: cached.shoppingHistory ?? [],
+      ingredientHistory: cached.ingredientHistory ?? [],
+      name: cached.name,
+    };
+    selectBasket(owner);
+  } catch {
+    storageWarning.value = true;
+  }
+}
+
+async function switchUser(uid: string) {
+  if (!uid) {
+    await forgetBook();
+    if (!navigator.onLine) return connectionLost();
+    const run = generation;
+    const recipes = await loadExamples();
+    if (run === generation && !sync.user) {
+      snapshot.value = { ...empty(), recipes };
+      offline.value = false;
+    }
+    return;
+  }
   if (sync.user !== uid) {
-    resetQueue();
-    queueSpace = "";
-    sync.connect(uid);
-    snapshot.value = empty();
-    recipeId.value = "";
-    basketId.value = "";
-    if (uid) {
+    if (snapshot.value.userId !== uid) {
+      resetBook();
+      const run = generation;
       try {
-        const cached = await readCookbook(uid);
+        const cached = await readCookbook();
         if (run !== generation) return;
-        basketId.value = localStorage.getItem(selectedKey(uid)) ?? "";
-        if (cached && !sync.space) {
-          queueSpace = cached.space;
-          await loadQueue(uid, cached.space);
-          if (run !== generation) return;
-          if (!sync.space)
-            snapshot.value = {
-              ...empty(),
-              recipes: cached.recipes,
-              baskets: cached.baskets,
-              tags: cached.tags ?? [],
-              shoppingHistory: cached.shoppingHistory ?? [],
-              name: cached.name,
-              email,
-            };
-        }
+        if (cached && cached.owner !== uid) await clearCookbook();
       } catch {
         storageWarning.value = true;
       }
+      if (run !== generation) return;
+      selectBasket(uid);
     }
+    if (!navigator.onLine) return openOffline(uid);
+    sync.connect(uid);
   }
-  if (!uid) {
-    await clearCookbook().catch(() =>
-      report(new Error("Impossible d’effacer le carnet hors connexion.")),
-    );
-  }
-  if (!navigator.onLine) {
-    connectionLost();
-    return;
-  }
-  if (uid) {
-    await sync.update();
+  const run = generation;
+  if (!navigator.onLine) return openOffline(uid);
+  try {
+    try {
+      await sync.update();
+    } catch (e) {
+      if (!(
+        e instanceof RequestError &&
+        e.status === 404 &&
+        run === generation
+      ))
+        throw e;
+      await request("/session/confirm", "POST", {});
+      if (run !== generation) return;
+      await sync.update();
+    }
+  } catch (e) {
     if (run !== generation) return;
-    if (offline.value) await loadQueue(uid, sync.space);
-    if (run !== generation || !navigator.onLine) return;
-    offline.value = false;
-    void flushQueue(sync);
-    void retryPhotoCleanup(sync.space).catch(report);
-    void archivePhotos(sync, snapshot.value.recipes).catch(report);
-    return;
+    if (e instanceof RequestError && (e.status === 401 || e.status === 403)) {
+      await forgetBook();
+      offline.value = !navigator.onLine;
+      report(e);
+      return;
+    }
+    if (offline.value) return openOffline(uid);
+    throw e;
   }
-  const recipes = await loadExamples();
-  if (run === generation && !sync.user) {
-    snapshot.value = { ...empty(), recipes };
-    offline.value = false;
-  }
+  if (run !== generation) return;
+  if (offline.value)
+    await loadQueue(
+      snapshot.value.accountId ?? uid,
+      sync.space,
+      snapshot.value.generation,
+    );
+  if (run !== generation || !navigator.onLine) return;
+  offline.value = false;
+  void flushQueue(sync);
+  void retryPhotoCleanup(sync.space).catch(report);
+  void archivePhotos(sync, snapshot.value.recipes).catch(report);
 }
 
 let restoring = false;
@@ -124,40 +198,40 @@ function reconnectOnFocus() {
   void restoreSession();
 }
 export async function initialize() {
-  if (supabase) {
-    supabase.auth.onAuthStateChange((event, session) => {
-      const uid = session?.user.id ?? "";
-      if (event === "INITIAL_SESSION" || authChange || uid === sync.user)
-        return;
-      setTimeout(() => {
-        if (uid === sync.user) return;
-        open("");
-        void switchUser(uid, session?.user.email).catch(report);
-      }, 0);
-    });
-  }
+  supabase?.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") recovering.value = true;
+    if (event === "SIGNED_OUT") recovering.value = false;
+    if (event === "INITIAL_SESSION" || authChange) return;
+    const uid = session?.user.id ?? "";
+    if (!uid && event !== "SIGNED_OUT") return;
+    if (uid && (!navigator.onLine || uid === sync.user)) return;
+    setTimeout(() => {
+      if (authChange || (uid && uid === sync.user)) return;
+      open("");
+      void switchUser(uid).catch(report);
+    }, 0);
+  });
   window.addEventListener("focus", reconnectOnFocus);
   await restoreSession();
 }
 async function restoreSession() {
   restoring = true;
+  const run = generation;
   try {
-    if (!navigator.onLine) {
-      const cached = offlineIdentity();
-      if (cached) return await switchUser(cached.id, cached.email);
-    }
+    if (!navigator.onLine) return await openOffline();
     const session = await supabase?.auth.getSession();
+    if (run !== generation) return;
     if (session?.error) throw session.error;
-    const user = session?.data.session?.user;
-    await switchUser(user?.id ?? "", user?.email);
+    await switchUser(session?.data.session?.user.id ?? "");
   } catch (e) {
+    if (run !== generation) return;
     if (
       e instanceof TypeError ||
       !navigator.onLine ||
       (e instanceof Error && e.name === "AuthRetryableFetchError")
     )
-      connectionLost();
-    if (!offline.value) report(e);
+      return await openOffline();
+    report(e);
   } finally {
     restoring = false;
   }

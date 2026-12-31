@@ -44,17 +44,22 @@ export function cookbookSync(
     const run = generation;
     const task = queue.then(async () => {
       if (run !== generation || !user || signal === stamp) return;
-      const { data, error, status } = await syncRequest(user, space, revision);
+      const { data, error, status } = await syncRequest(
+        user,
+        space,
+        revision,
+        queries.getQueryData<CachedBook>(queryKey())?.generation,
+      );
       if (run !== generation) return;
       if (
         error &&
         (!status || status >= 500 || status === 408 || status === 429)
       )
         connectionLost();
+      if (error && (status === 401 || status === 403 || status === 404))
+        throw error;
       if (error || !data)
-        throw new Error(
-          "Synchronisation impossible. Vérifiez la connexion et les migrations Supabase.",
-        );
+        throw new Error("Synchronisation impossible. Vérifiez la connexion.");
       const {
         space: next,
         revision: version,
@@ -62,8 +67,9 @@ export function cookbookSync(
         stamp: token,
         ...profile
       } = data as Snapshot;
-      const reset = next !== space;
       const previous = queries.getQueryData<CachedBook>(queryKey());
+      const reset =
+        next !== space || previous?.generation !== profile.generation;
       const recipes = merge<Card>(
         reset ? [] : (previous?.recipes ?? []),
         changes.filter((c) => c.kind === "recipes"),
@@ -87,6 +93,7 @@ export function cookbookSync(
       stamp = token;
       const book = queries.setQueryData<CachedBook>(queryKey(), {
         ...profile,
+        revision: version,
         recipes,
         baskets,
         tags,

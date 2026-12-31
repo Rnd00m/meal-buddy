@@ -95,14 +95,14 @@ function date(d: string) {
     <div class="row spread intro">
       <h1>{{ page === "Paniers" ? "Mes paniers" : "Liste de courses" }}</h1>
       <PButton
-        v-if="state.email && !offline"
+        v-if="state.userId && !offline"
         class="page-add"
         aria-label="Nouveau panier"
         @click="create"
         ><Plus /><span>Nouveau panier</span></PButton
       >
     </div>
-    <div v-if="!state.email" class="empty">
+    <div v-if="!state.userId" class="empty">
       <ShoppingBasket v-if="page === 'Paniers'" />
       <ShoppingCart v-else />
       <p>

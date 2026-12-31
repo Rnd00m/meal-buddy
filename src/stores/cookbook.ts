@@ -5,7 +5,8 @@ import { projectBaskets, type BasketEdit } from "@shared/basketEdits";
 import type { State } from "@shared/model";
 import { offline } from "@/pwa/pwa";
 
-export const empty = (): State => ({
+type LocalState = State & { userId?: string };
+export const empty = (): LocalState => ({
   name: "",
   email: "",
   family: "",
@@ -14,7 +15,7 @@ export const empty = (): State => ({
   tags: [],
   baskets: [],
 });
-export const snapshot = shallowRef<State>(empty());
+export const snapshot = shallowRef<LocalState>(empty());
 export const pendingEdits = shallowRef<BasketEdit[]>([]);
 // Offline snapshots can predate the ingredient migration.
 const recipes = computed(() =>
@@ -26,7 +27,7 @@ const recipes = computed(() =>
 export const catalog = computed(() =>
   ingredientCatalog(recipes.value, snapshot.value.ingredientHistory),
 );
-export const state = computed<State>(() => ({
+export const state = computed<LocalState>(() => ({
   ...snapshot.value,
   recipes: recipes.value,
   baskets: projectBaskets(snapshot.value.baskets, pendingEdits.value),
@@ -57,7 +58,7 @@ export function requireConnection() {
 }
 export function authorized(allowOffline = false) {
   if (!allowOffline && !requireConnection()) return false;
-  if (state.value.email) return true;
+  if (state.value.userId) return true;
   open("Connexion");
   return false;
 }

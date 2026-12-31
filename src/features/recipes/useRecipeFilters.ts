@@ -60,8 +60,7 @@ export function useRecipeFilters(replacement: Ref<Meal | undefined>) {
     search.value = "";
   }
 
-  const favorite = (r: Card) =>
-    r.isFavorite ?? r.fans?.includes(state.value.email) ?? false;
+  const favorite = (r: Card) => r.isFavorite === true;
   const list = computed(() => {
     const query = searchText(search.value);
     return state.value.recipes.filter(
@@ -76,7 +75,7 @@ export function useRecipeFilters(replacement: Ref<Meal | undefined>) {
           matches.value?.has(r.id)),
     );
   });
-  watch(() => state.value.email, resetFilters);
+  watch(() => state.value.userId, resetFilters);
   return {
     search,
     filter,

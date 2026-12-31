@@ -124,7 +124,7 @@ async function loadHtml(event: Event) {
   if (!file || busy.value || processing.value) return;
   processing.value = true;
   try {
-    const { extract } = await import("../../../../server/extract");
+    const { extract } = await import("../../../../shared/extract");
     const html = await file.slice(0, MAX_PAGE_BYTES).text();
     const base = URL.canParse(url.value) ? new URL(url.value) : undefined;
     acceptRecipe(extract(html, base, file.size > MAX_PAGE_BYTES));

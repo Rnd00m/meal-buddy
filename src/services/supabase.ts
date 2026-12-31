@@ -1,25 +1,10 @@
-import { createClient } from "@supabase/supabase-js";
+import { ref } from "vue";
+import type { SupabaseClient } from "@supabase/supabase-js";
+export const recovering = ref(false);
 
-const url = import.meta.env.VITE_SUPABASE_URL?.trim();
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-// Keep the default Supabase key so installed clients retain their sessions.
-const storageKey = url
-  ? "sb-" + new URL(url).hostname.split(".")[0] + "-auth-token"
-  : "";
-export const supabase =
-  url && key ? createClient(url, key, { auth: { storageKey } }) : null;
-
-// Only select the local cache. Supabase still authenticates every server request.
-// getSession may need a network refresh when reopening the app hours later.
-export function offlineIdentity() {
-  if (!supabase) return;
-  try {
-    const user = JSON.parse(localStorage.getItem(storageKey) ?? "null")?.user;
-    if (typeof user?.id === "string" && typeof user.email === "string")
-      return { id: user.id, email: user.email };
-  } catch {
-    return;
-  }
+export let supabase: SupabaseClient | null = null;
+export function bindSupabase(client: SupabaseClient) {
+  supabase = client;
 }
 
 export function client() {
@@ -43,6 +28,12 @@ export function subscribeToCookbook(
   receive: (signal?: string) => void,
   failed: (message: string) => void,
 ) {
+  if (import.meta.env.VITE_REALTIME !== "true") {
+    const timer = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine) receive();
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }
   const channel = client()
     .channel("cookbook:" + uid + ":" + run)
     .on(

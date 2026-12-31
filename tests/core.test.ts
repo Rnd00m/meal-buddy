@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extract, importRecipe } from "../server/import.ts";
+import {
+  extract,
+  importRecipe,
+} from "../server/domains/imports/import.service.ts";
 import { formatDuration } from "../shared/durations.ts";
 import { shopping } from "../shared/model.ts";
 import { moveItem } from "../src/utils/moveItem.ts";

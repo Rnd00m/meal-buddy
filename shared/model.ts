@@ -81,6 +81,9 @@ export type RecipeTag = {
   color: string;
 };
 export type State = {
+  generation?: string;
+  accountId?: string;
+  revision?: number;
   ingredientHistory?: string[];
   shoppingHistory?: string[];
   tags: RecipeTag[];

@@ -1,5 +1,5 @@
 import { QueryClient, MutationObserver } from "@tanstack/vue-query";
-import { API, SPACE_HEADER, TIMEOUT_MS } from "@shared/api";
+import { API, SPACE_HEADER, IDEMPOTENCY_HEADER, TIMEOUT_MS } from "@shared/api";
 import { authorization } from "@/services/supabase";
 export const queries = new QueryClient({
   defaultOptions: {
@@ -26,8 +26,10 @@ export async function request<T>(
   method = "GET",
   body?: unknown,
   space?: string,
+  token?: string,
 ): Promise<T> {
   const headers = await authorization();
+  if (token) headers.set(IDEMPOTENCY_HEADER, token);
   if (space) headers.set(SPACE_HEADER, space);
   if (body !== undefined) headers.set("Content-Type", "application/json");
   const result = await fetch(API + path, {

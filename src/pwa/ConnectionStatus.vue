@@ -15,7 +15,7 @@ const waiting = computed(
   () => !!(saving.value || syncing.value || pendingEdits.value.length),
 );
 const offlineDetail = computed(() => {
-  if (!state.value.email)
+  if (!state.value.userId)
     return "Connectez-vous une première fois pour charger votre carnet.";
   if (saving.value) return "Enregistrement sur cet appareil…";
   const count = pendingEdits.value.length;
@@ -50,7 +50,7 @@ onMounted(() => {
         else
           show(
             "success",
-            state.value.email
+            state.value.userId
               ? "Connexion rétablie · Carnet synchronisé"
               : "Connexion rétablie",
           );

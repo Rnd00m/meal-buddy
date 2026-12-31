@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extract, importRecipe } from "../server/import.ts";
-import { importPhoto } from "../server/photo.ts";
-import { parseHeaders } from "../server/download.ts";
+import {
+  extract,
+  importRecipe,
+} from "../server/domains/imports/import.service.ts";
+import { importPhoto } from "../server/domains/imports/photo.ts";
+import { parseHeaders } from "../server/domains/imports/download.ts";
 import { recipe as recipeSchema } from "../shared/model.ts";
 import { splitSteps, joinSteps } from "../shared/steps.ts";
 

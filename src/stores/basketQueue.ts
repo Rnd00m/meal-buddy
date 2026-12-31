@@ -1,3 +1,4 @@
+import { v7 } from "uuid";
 import { ref } from "vue";
 import { offline, connectionLost } from "@/pwa/pwa";
 import { changeRequest } from "@/api/cookbook.api";
@@ -25,9 +26,13 @@ export function resetQueue() {
   storageWarning.value = false;
 }
 
-export async function loadQueue(owner: string, space: string) {
+export async function loadQueue(
+  owner: string,
+  space: string,
+  generation?: string,
+) {
   if (!owner || !space) return;
-  const next = editsKey(owner, space);
+  const next = editsKey(owner, space, generation);
   if (key !== next) resetQueue();
   key = next;
   try {
@@ -53,7 +58,7 @@ export async function queueEdit(edit: Edit) {
   const action: BasketEdit = {
     ...edit,
     basket: basket.value.id,
-    token: crypto.randomUUID(),
+    token: v7(),
   };
   saving.value++;
   pendingEdits.value = [...pendingEdits.value, action];
@@ -78,7 +83,12 @@ async function replay(current: string, connection: Sync) {
     if (
       offline.value ||
       current !== key ||
-      current !== editsKey(connection.user, connection.space)
+      current !==
+        editsKey(
+          snapshot.value.accountId ?? connection.user,
+          connection.space,
+          snapshot.value.generation,
+        )
     )
       return;
     if (tokens && !tokens.has(edit.token)) {
@@ -102,6 +112,7 @@ async function replay(current: string, connection: Sync) {
           status,
         } = await changeRequest({
           ...request,
+          token: edit.token,
           expected: connection.space,
         });
         if (current !== key) return;
@@ -141,7 +152,12 @@ export async function flushQueue(connection: Sync) {
     offline.value ||
     !key ||
     !pendingEdits.value.length ||
-    key !== editsKey(connection.user, connection.space)
+    key !==
+      editsKey(
+        snapshot.value.accountId ?? connection.user,
+        connection.space,
+        snapshot.value.generation,
+      )
   )
     return;
   running = true;

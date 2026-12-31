@@ -1,14 +1,14 @@
 import express from "express";
 import { API } from "../shared/api.ts";
-import { cookbookRouter } from "../server/cookbook.ts";
-import { handleError } from "../server/infrastructure/provider.ts";
+import { cookbookRouter } from "./legacy/cookbook.ts";
+import { handleError } from "./legacy/errors.ts";
 import { build } from "vite";
 import { appendFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { database } from "./database.ts";
-import { photoRouter } from "../server/photos.ts";
+import { photoRouter } from "./legacy/photos.ts";
 import { examples } from "../server/seed.ts";
 
 // Build only against loopback so tests can never write to the real project.
@@ -16,9 +16,11 @@ export async function browserBackend() {
   const temp = await mkdtemp(join(tmpdir(), "meal-buddy-test-"));
   const origin = "http://127.0.0.1:5197";
   await build({
+    configFile: "vite.legacy.ts",
     envFile: false,
     logLevel: "error",
     define: {
+      "import.meta.env.VITE_REALTIME": JSON.stringify("true"),
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(origin),
       "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY":
         JSON.stringify("browser-test"),
@@ -29,7 +31,7 @@ export async function browserBackend() {
   const app = express();
   let uid = "";
   app.use(express.json(), express.static(temp));
-  app.get("/api/examples", (_, res) => res.json(examples));
+  app.get("/api/v1/examples", (_, res) => res.json(examples));
   app.post("/auth/v1/logout", (_, res) => res.sendStatus(204));
   let invited = "";
   let invitedEmail = "";

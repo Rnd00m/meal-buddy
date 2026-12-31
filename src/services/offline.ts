@@ -1,17 +1,13 @@
-import {
-  createStore,
-  del,
-  get,
-  set,
-  update,
-  promisifyRequest,
-} from "idb-keyval";
+import { createStore, get, update, promisifyRequest } from "idb-keyval";
 import type { State } from "@shared/model";
 import type { BasketEdit } from "@shared/basketEdits";
 
-const key = "meal-buddy:cookbook:v1";
+const key = "meal-buddy:cookbook:v2";
 type Snapshot = Pick<
   State,
+  | "accountId"
+  | "revision"
+  | "generation"
   | "recipes"
   | "baskets"
   | "tags"
@@ -28,35 +24,77 @@ type Snapshot = Pick<
 export function saveCookbook(
   owner: string,
   space: string,
-  { name, recipes, baskets, tags, ingredientHistory, shoppingHistory }: State,
-) {
-  return set(key, {
-    owner,
-    space,
+  {
+    accountId,
+    revision,
+    generation,
     name,
     recipes,
     baskets,
     tags,
     ingredientHistory,
     shoppingHistory,
-  } satisfies Snapshot);
+  }: State,
+) {
+  const slot = [key, generation ?? "local", accountId ?? owner, space].join(
+    ":",
+  );
+  return editStore("readwrite", (store) => {
+    const previous = store.get(key);
+    previous.onsuccess = () => {
+      if (
+        typeof previous.result === "string" &&
+        previous.result.startsWith(key + ":") &&
+        previous.result !== slot
+      )
+        store.delete(previous.result);
+      store.put(
+        {
+          generation,
+          accountId,
+          revision,
+          owner,
+          space,
+          name,
+          recipes,
+          baskets,
+          tags,
+          ingredientHistory,
+          shoppingHistory,
+        } satisfies Snapshot,
+        slot,
+      );
+      store.put(slot, key);
+    };
+    return promisifyRequest(store.transaction);
+  });
 }
-export async function clearCookbook() {
-  const cached = await get<Snapshot>(key);
-  await del(key);
-  if (cached?.space) {
-    const queue = editsKey(cached.owner, cached.space);
-    if (!(await readEdits(queue)).length) await del(queue);
-  }
+// The snapshot itself identifies the only account available on this device.
+// Never store a credential here. Keep edits isolated until the same account
+// and workspace are confirmed again by the server.
+export function clearCookbook() {
+  return editStore("readwrite", (store) => {
+    store.delete(key);
+    store.delete(IDBKeyRange.bound(key + ":", key + ":\uffff"));
+    return promisifyRequest(store.transaction);
+  });
 }
-export async function readCookbook(uid: string) {
-  const cached = await get<Snapshot>(key);
-  if (!cached || cached.owner !== uid) return;
+export async function readCookbook() {
+  const slot = await get<string>(key);
+  if (!slot || typeof slot !== "string" || !slot.startsWith(key + ":")) return;
+  const cached = await get<Snapshot>(slot);
+  if (
+    !cached?.owner ||
+    !cached.space ||
+    !Array.isArray(cached.recipes) ||
+    !Array.isArray(cached.baskets)
+  )
+    return;
   return cached;
 }
 
-export const editsKey = (uid: string, space: string) =>
-  "meal-buddy:edits:" + uid + ":" + space;
+export const editsKey = (uid: string, space: string, generation = "local") =>
+  "meal-buddy:edits:v2:" + generation + ":" + uid + ":" + space;
 export async function readEdits(key: string) {
   return (await get<BasketEdit[]>(key)) ?? [];
 }

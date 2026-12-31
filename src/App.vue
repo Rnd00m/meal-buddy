@@ -23,7 +23,7 @@ import {
   signupToken,
   takeSignupLink,
 } from "@/features/account/invitations";
-import { initialize } from "@/stores/session";
+import { initialize, sync as shareSync } from "@/stores/session";
 import RecipeList from "@/features/recipes/RecipeList.vue";
 import RecipePage from "@/features/recipes/RecipePage.vue";
 import { useRecipePage } from "@/features/recipes/useRecipePage";
@@ -55,7 +55,7 @@ watch(error, (message) => {
 });
 const readLocation = useRecipePage();
 function account() {
-  open(state.value.email ? "Ma famille" : "Connexion");
+  open(state.value.userId ? "Ma famille" : "Connexion");
 }
 watch(dialog, (next) => {
   if (!["Inscription", "Connexion", "Ma famille"].includes(next))
@@ -67,7 +67,7 @@ async function handleInvite() {
   if (token !== undefined) {
     familyInvite.value = undefined;
     if (!token) return notify.error("Lien d’inscription invalide.");
-    if (state.value.email)
+    if (state.value.userId)
       return notify.warn(
         "Déconnectez-vous puis rouvrez le lien pour créer un autre compte.",
       );
@@ -85,7 +85,7 @@ async function handleInvite() {
     signupToken.value = "";
     familyInvite.value = preview;
     open(
-      state.value.email
+      state.value.userId
         ? "Ma famille"
         : preview.canSignup
           ? "Inscription"
@@ -94,6 +94,42 @@ async function handleInvite() {
   } catch (e) {
     if (location.hash === hash) notify.error((e as Error).message);
   }
+}
+
+import { importShared } from "@/api/share.api";
+const copyToken = ref(location.hash.match(/^#copy\/([\w-]{43})$/)?.[1]);
+if (copyToken.value) history.replaceState(null, "", location.pathname);
+const copying = ref(false);
+async function copyRecipe() {
+  if (!copyToken.value) return;
+  if (!shareSync.space) return account();
+  copying.value = true;
+  try {
+    await importShared(copyToken.value, shareSync.space);
+    await shareSync.update();
+    copyToken.value = undefined;
+    notify.success("Recette copiée dans le carnet");
+  } catch {
+    notify.error("Copie impossible. Vérifiez le lien et votre connexion.");
+  } finally {
+    copying.value = false;
+  }
+}
+import { recovering, client as authClient } from "@/services/supabase";
+import { passwordChecks } from "@shared/password";
+const password = ref("");
+async function resetPassword() {
+  if (!passwordChecks(password.value).every((c) => c.met))
+    return notify.warn(
+      "12 caractères minimum, majuscule, minuscule, chiffre et symbole.",
+    );
+  const { error } = await authClient().auth.updateUser({
+    password: password.value,
+  });
+  password.value = "";
+  if (error) return notify.error("Le mot de passe n’a pas pu être mis à jour.");
+  recovering.value = false;
+  notify.success("Mot de passe modifié");
 }
 const ready = ref(false);
 async function start() {
@@ -113,6 +149,25 @@ window.addEventListener("hashchange", handleInvite);
   <Toast position="bottom-center" :base-z-index="2000" :limit="3" />
   <ConfirmDialog dismissable-mask :draggable="false" />
   <ConnectionStatus />
+  <form v-if="recovering" class="stack" @submit.prevent="resetPassword">
+    <label
+      >Nouveau mot de passe
+      <input
+        v-model="password"
+        type="password"
+        autocomplete="new-password"
+        required
+    /></label>
+    <PButton type="submit">Modifier mon mot de passe</PButton>
+  </form>
+  <div class="row" v-if="ready && copyToken">
+    <PButton :disabled="offline || copying" @click="copyRecipe">{{
+      state.userId
+        ? "Copier la recette partagée"
+        : "Se connecter pour copier la recette"
+    }}</PButton>
+    <PButton variant="text" @click="copyToken = undefined">Annuler</PButton>
+  </div>
   <div
     v-if="ready && updateReady && !offline && !dialog"
     class="update-notice"
@@ -125,7 +180,7 @@ window.addEventListener("hashchange", handleInvite);
   </div>
   <PageTabs
     v-if="ready"
-    :account-label="state.email ? state.family || state.name : 'Connexion'"
+    :account-label="state.userId ? state.family || state.name : 'Connexion'"
     @account="account"
   >
     <template #detail>

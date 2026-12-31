@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { removePhotosSchema } from "../shared/schemas/photo.schema.ts";
 import {
   API,
   SPACE_HEADER,
+  IDEMPOTENCY_HEADER,
   id,
   writes,
   type Operation,
@@ -78,6 +80,8 @@ const ingredient = z.object({
 const profile = z.object({ space: id, name: text, email: text });
 const family = z.object({ family: text, owner: flag, members: strings });
 const snapshot = profile.extend({
+  generation: id,
+  accountId: id,
   ...family.shape,
   revision: number,
   stamp: id,
@@ -132,6 +136,7 @@ type Options = {
   query?: Record<string, z.ZodType>;
   public?: boolean;
   write?: boolean;
+  operationId?: Operation;
   params?: Record<string, z.ZodType>;
 };
 export function openApi() {
@@ -159,12 +164,30 @@ export function openApi() {
         in: "header",
         required: true,
         description: "Identifiant space renvoyé par GET /sync",
-        schema: jsonSchema(id),
+        schema: jsonSchema(z.uuidv7()),
+      });
+    if (options.operationId)
+      parameters.push({
+        name: IDEMPOTENCY_HEADER,
+        in: "header",
+        required: false,
+        description:
+          "Réutiliser le même UUIDv7 lors du rejeu de cette écriture hors ligne.",
+        schema: jsonSchema(z.uuidv7()),
       });
     for (const [name, value] of Object.entries(options.query ?? {}))
       parameters.push({ name, in: "query", schema: jsonSchema(value) });
     const entry = (paths[route] ??= {});
     entry[method.toLowerCase()] = {
+      operationId:
+        options.operationId ??
+        [
+          method.toLowerCase(),
+          ...path
+            .split("/")
+            .filter(Boolean)
+            .map((s) => s.replace(":", "by_")),
+        ].join("_"),
       summary,
       tags: [path.split("/")[1]],
       parameters,
@@ -184,19 +207,45 @@ export function openApi() {
       },
     };
   }
-  for (const [name, route] of Object.entries(writes)) {
+  for (const route of Object.values(writes)) {
     const params: Record<string, z.ZodType> = {},
       fields: Record<string, z.ZodType> = {};
     for (const [key, value] of Object.entries(route.schema.shape)) {
       if (route.path.split("/").includes(":" + key)) params[key] = value;
       else fields[key] = value;
     }
-    add(route.method, route.path, summaries[name as Operation], change, {
+    add(route.method, route.path, summaries[route.operationId], change, {
       write: true,
+      operationId: route.operationId,
       params,
       body: Object.keys(fields).length ? z.object(fields) : undefined,
     });
   }
+  const shared = "/recipes/:id/share";
+  add(
+    "post",
+    shared,
+    "Créer ou renouveler un lien de partage",
+    z.object({ token: text }),
+    { write: true },
+  );
+  add("delete", shared, "Révoquer un partage", z.object({}), { write: true });
+  add(
+    "post",
+    "/shares/import",
+    "Copier une recette partagée",
+    z.object({ id }),
+    { write: true, body: z.object({ token: text.length(43) }) },
+  );
+  add("delete", "/me", "Supprimer le compte métier", z.object({ ok: flag }), {
+    write: true,
+  });
+  add(
+    "post",
+    "/session/confirm",
+    "Finaliser une inscription confirmée",
+    z.object({ ok: flag }),
+  );
   add("get", "/health", "Vérifier le serveur", z.object({ ok: flag }), {
     public: true,
   });
@@ -204,13 +253,17 @@ export function openApi() {
     "get",
     "/examples",
     "Consulter les exemples",
-    z.array(recipe.extend({ id: text, fans: strings })),
+    z.array(recipe.extend({ id: text, isFavorite: flag })),
     { public: true },
   );
   add("get", "/me", "Lire mon profil", profile);
   add("get", "/family", "Consulter ma famille", family);
   add("get", "/sync", "Synchroniser le carnet", snapshot, {
-    query: { space: id, since: z.int().nonnegative().default(0) },
+    query: {
+      generation: id,
+      space: id,
+      since: z.int().nonnegative().default(0),
+    },
   });
   add("get", "/recipes", "Lister les recettes", card.array());
   add("get", "/recipes/:id", "Lire une recette", card);
@@ -223,7 +276,7 @@ export function openApi() {
     "/ingredients/:ingredient/recipes",
     "Lister les recettes par ingrédient",
     card.array(),
-    { params: { ingredient: text } },
+    { params: { ingredient: text.min(1).max(200) } },
   );
   add("get", "/baskets", "Lister les paniers", basket.array());
   add("get", "/baskets/:basket", "Lire un panier", basket);
@@ -256,7 +309,7 @@ export function openApi() {
   add("get", photo, "Charger une photo", "webp", { params });
   add("put", photo, "Enregistrer une photo", null, { params, body: "webp" });
   add("delete", "/photos", "Supprimer des photos", null, {
-    body: z.object({ paths: strings.min(1).max(1000) }),
+    body: removePhotosSchema,
   });
   return {
     openapi: "3.1.0",
