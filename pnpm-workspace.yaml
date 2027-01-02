@@ -11,3 +11,7 @@ allowBuilds:
   vue-demi: true
   esbuild: true
   tesseract.js: false
+
+permissions:
+  qrcode.vue:
+    skills: false
