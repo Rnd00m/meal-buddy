@@ -2,6 +2,7 @@ import type { ModuleOptions } from "@vite-pwa/nuxt";
 import { existsSync } from "node:fs";
 import { loadEnvFile } from "node:process";
 import { defineNuxtConfig } from "nuxt/config";
+import { databaseConfigured } from "./server/database/config.ts";
 import docs from "./server/local-docs.ts";
 import { fileURLToPath } from "node:url";
 const dir = (name: string) => fileURLToPath(new URL(name, import.meta.url));
@@ -102,7 +103,26 @@ export default defineNuxtConfig({
   },
   typescript: { strict: true },
   nitro: { devHandlers: [{ route: "/api/docs", handler: docs }] },
+  hooks: {
+    // Nuxt 4.7 supplies the previous Vite option for both client and server.
+    "vite:extendConfig"(config) {
+      if (config.css?.devSourcemap === undefined) return;
+      const css = config.css.devSourcemap;
+      delete config.css.devSourcemap;
+      const current = config.dev?.sourcemap;
+      if (typeof current !== "boolean")
+        Object.assign(config, {
+          dev: { ...config.dev, sourcemap: { css, ...current } },
+        });
+    },
+  },
   vite: {
+    define: {
+      "import.meta.env.DEV_DATABASE_MISSING": JSON.stringify(
+        process.env.NODE_ENV === "development" &&
+          !databaseConfigured(process.env.DATABASE_URL),
+      ),
+    },
     server: {
       fs: {
         deny: [

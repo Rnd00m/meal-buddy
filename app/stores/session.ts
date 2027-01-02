@@ -142,6 +142,11 @@ async function switchUser(uid: string) {
       selectBasket(uid);
     }
     if (!navigator.onLine) return openOffline(uid);
+    if (import.meta.env.DEV_DATABASE_MISSING) {
+      error.value =
+        "Complétez DATABASE_URL dans .env.local avec le mot de passe PostgreSQL, puis relancez pnpm dev.";
+      return openOffline(uid);
+    }
     sync.connect(uid);
   }
   const run = generation;

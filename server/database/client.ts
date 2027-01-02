@@ -1,3 +1,4 @@
+import { databaseConfigured } from "./config.ts";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
@@ -13,7 +14,11 @@ export async function transaction<T>(
   write: boolean,
   fn: (db: Db) => Promise<T>,
 ) {
-  ensure(process.env.DATABASE_URL, "Base indisponible.", 503);
+  ensure(
+    databaseConfigured(process.env.DATABASE_URL),
+    "Base indisponible.",
+    503,
+  );
   pool ??= new Pool({
     connectionString: process.env.DATABASE_URL,
     max: 3,

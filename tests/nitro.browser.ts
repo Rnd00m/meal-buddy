@@ -27,7 +27,8 @@ const app = spawn(
       ...process.env,
       NUXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:5191",
       NUXT_PUBLIC_SUPABASE_KEY: "local",
-      DATABASE_URL: "",
+      DATABASE_URL:
+        "postgresql://postgres:[YOUR-DATABASE-PASSWORD]@localhost/postgres",
       PORT: "5184",
       HOST: "127.0.0.1",
       NODE_ENV: dev ? "development" : "production",
@@ -76,7 +77,33 @@ try {
       dev ? "dev" : "production",
       await page.locator("article").count(),
     );
-    if (!dev) {
+    if (dev) {
+      // Restore a test session with the template database URL still in place.
+      await page.evaluate(() => {
+        localStorage.setItem(
+          "sb-127-auth-token",
+          JSON.stringify({
+            access_token: "fixture",
+            refresh_token: "fixture",
+            token_type: "bearer",
+            expires_at: Math.floor(Date.now() / 1000) + 3600,
+            user: { id: crypto.randomUUID(), email: "test@example.org" },
+          }),
+        );
+      });
+      const requests: string[] = [];
+      page.on("request", (r) => {
+        if (new URL(r.url()).pathname === "/api/v1/sync")
+          requests.push(r.method());
+      });
+      for (let i = 0; i < 2; i++) {
+        await page.reload();
+        await page
+          .getByText(/Complétez DATABASE_URL/)
+          .waitFor({ timeout: 8000 });
+      }
+      assert.deepEqual(requests, []);
+    } else {
       await testRecipeSearch(browser, origin);
       await testScreenWake(browser, origin);
       await testSystemBars(browser, origin);

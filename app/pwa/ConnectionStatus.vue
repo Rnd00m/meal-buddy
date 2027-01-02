@@ -15,8 +15,6 @@ const waiting = computed(
   () => !!(saving.value || syncing.value || pendingEdits.value.length),
 );
 const offlineDetail = computed(() => {
-  if (!state.value.userId)
-    return "Connectez-vous une première fois pour charger votre carnet.";
   if (saving.value) return "Enregistrement sur cet appareil…";
   const count = pendingEdits.value.length;
   if (!count) return "Paniers et courses disponibles";
@@ -39,11 +37,12 @@ function show(severity: "warn" | "info" | "success", summary: string) {
 onMounted(() => {
   let returning = false;
   watch(
-    [offline, waiting],
-    ([lost, pending], [wasOffline]) => {
+    [offline, waiting, () => state.value.userId],
+    ([lost, pending, userId], [wasOffline, , previousUserId]) => {
       if (lost) {
         returning = false;
-        if (!wasOffline) show("warn", "Hors connexion");
+        if (!userId) toast.removeGroup(group);
+        else if (!wasOffline || !previousUserId) show("warn", "Hors connexion");
       } else if (wasOffline || returning) {
         returning = pending;
         if (pending) show("info", "Connexion rétablie · Synchronisation…");

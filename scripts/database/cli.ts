@@ -1,3 +1,4 @@
+import { databaseConfigured } from "../../server/database/config.ts";
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { Pool } from "pg";
@@ -17,7 +18,7 @@ async function run() {
   const connectionString =
     process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
   ensure(
-    connectionString,
+    databaseConfigured(connectionString),
     "Renseignez MIGRATION_DATABASE_URL ou DATABASE_URL.",
   );
   const {
