@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, ref, watch } from "vue";
 import Toast from "primevue/toast";
 import { useScreenWakeLock } from "@/pwa/screenWakeLock";
 import ConnectionStatus from "@/pwa/ConnectionStatus.vue";
@@ -139,6 +139,8 @@ async function start() {
     void handleInvite();
   } finally {
     ready.value = true;
+    await nextTick();
+    document.querySelector(".startup-shell")?.remove();
   }
 }
 void start();
@@ -146,14 +148,6 @@ window.addEventListener("hashchange", handleInvite);
 </script>
 <template>
   <div id="app">
-    <div v-if="!ready" id="startup" role="status">
-      <strong>Meal Buddy</strong>
-      <p>Ouverture de votre carnet…</p>
-      <div>
-        <p>Si le chargement reste bloqué, vérifiez votre connexion.</p>
-        <a href="/repair.html">Réparer le chargement</a>
-      </div>
-    </div>
     <Toast position="bottom-center" :base-z-index="2000" :limit="3" />
     <ConfirmDialog dismissable-mask :draggable="false" />
     <ConnectionStatus />

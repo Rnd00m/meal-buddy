@@ -1,8 +1,70 @@
-<div id="startup" role="status">
-  <strong>Meal Buddy</strong>
-  <p>Ouverture de votre carnet…</p>
-  <div>
-    <p>Si le chargement reste bloqué, vérifiez votre connexion.</p>
-    <a href="/repair.html">Réparer le chargement</a>
-  </div>
+<style>
+  #startup {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 12px;
+    overflow: auto;
+    background: light-dark(#faf9f5, #121a18);
+    color-scheme: light dark;
+    z-index: 1000;
+    padding: 1.5rem;
+    text-align: center;
+    font:
+      1rem/1.5 system-ui,
+      sans-serif;
+    color: light-dark(#203e34, #e9f2ed);
+  }
+  #startup::before {
+    content: "";
+    width: 76px;
+    height: 76px;
+    background: url("/favicon.svg") center / 48px no-repeat;
+    grid-area: 1 / 1;
+  }
+  #startup::after {
+    content: "";
+    grid-area: 1 / 1;
+    box-sizing: border-box;
+    width: 76px;
+    height: 76px;
+    border: 3px solid light-dark(#f4ded4, #52382e);
+    border-top-color: light-dark(#df582e, #ffa47d);
+    border-radius: 50%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #startup::after {
+      animation: startup-spin 1s linear infinite;
+    }
+  }
+  @keyframes startup-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  html[data-theme="light"] #startup {
+    color-scheme: light;
+  }
+  html[data-theme="dark"] #startup {
+    color-scheme: dark;
+  }
+  #startup a {
+    position: absolute;
+    top: calc(50% + 62px);
+    justify-self: center;
+    color: light-dark(#b2401e, #ffa47d);
+    font-weight: 600;
+    visibility: hidden;
+    animation: show-repair 0s 6s forwards;
+  }
+  @keyframes show-repair {
+    to {
+      visibility: visible;
+    }
+  }
+</style>
+<div id="startup" role="status" aria-label="Ouverture de Meal Buddy">
+  <a href="/repair.html">Réparer le chargement</a>
 </div>

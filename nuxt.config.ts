@@ -70,6 +70,8 @@ export default defineNuxtConfig({
   alias: { "@": dir("./app"), "@shared": dir("./shared") },
   routeRules: { "/": { ssr: false, prerender: true } },
   app: {
+    // Keep the initial loader until the cookbook is ready, beyond Vue's first render.
+    spaLoaderAttrs: { id: "", class: "startup-shell" },
     head: {
       title: "Meal Buddy · Carnet de recettes",
       htmlAttrs: { lang: "fr" },
