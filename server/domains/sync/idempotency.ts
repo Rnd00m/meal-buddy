@@ -4,7 +4,7 @@ import type { Db } from "../../database/client.ts";
 import { operations } from "../../database/schema/index.ts";
 import { digest } from "../../ids.ts";
 import { ensure } from "../../errors.ts";
-import type { Actor } from "./actor.ts";
+import type { Actor } from "../authorization/actor.ts";
 
 // The write transaction locks the active book before checking the replay key.
 export async function withIdempotency(

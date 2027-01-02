@@ -13,7 +13,7 @@ function menu(...lines: string[]) {
     servings: 2,
     image: "",
     steps: "",
-    fans: [],
+
     ingredients: [ingredient(line)],
   }));
   const basket = {

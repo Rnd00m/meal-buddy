@@ -161,7 +161,7 @@ export type RequestFor<K extends Operation> = z.input<
 export type ChangeResult = {
   stamp?: string;
   removedPhotos?: string[];
-  removedPhoto?: string;
+
   id?: string;
   basketId?: string;
   code?: string;
@@ -186,7 +186,6 @@ export function operationFor(
 ): Operation {
   switch (action) {
     case "save":
-    case "saveGallery":
       return args.id ? "updateRecipe" : "createRecipe";
     case "saveTag":
       return args.id ? "updateTag" : "createTag";

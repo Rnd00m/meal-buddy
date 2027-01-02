@@ -66,6 +66,5 @@ export const examples = samples.map(
     servings: 2,
     ingredients: list.split("|").map(ingredient),
     image: "https://images.unsplash.com/photo-" + img + "?w=800",
-    fans: [],
   }),
 );

@@ -1,3 +1,5 @@
+import { RecipeSource } from "../../../shared/enums/recipe-source.enum.ts";
+import { normalizeSourceUrl } from "../../../shared/source-url.ts";
 import { download, MAX_REDIRECTS } from "./download.ts";
 import { extract } from "../../../shared/extract.ts";
 export { extract };
@@ -19,5 +21,9 @@ export async function importRecipe(url: string) {
       recipe.image = "";
     }
   }
-  return recipe;
+  return {
+    ...recipe,
+    sourceUrl: normalizeSourceUrl(url),
+    sourceType: RecipeSource.URL,
+  };
 }

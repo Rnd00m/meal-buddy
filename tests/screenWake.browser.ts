@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 export async function testScreenWake(browser: Browser, origin: string) {
   const page = await browser.newPage({ viewport: { width: 320, height: 680 } });
+  await page.route("https://images.unsplash.com/**", (route) => route.abort());
   page.setDefaultTimeout(6000);
   try {
     await page.addInitScript(() => {

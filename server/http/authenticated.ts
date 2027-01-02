@@ -8,7 +8,7 @@ import {
 } from "../../shared/api.ts";
 import { identity } from "../adapters/auth.ts";
 import { transaction, type Db } from "../database/client.ts";
-import { current, type Actor } from "../domains/sync/actor.ts";
+import { getCurrentActor, type Actor } from "../domains/authorization/actor.ts";
 import { withIdempotency } from "../domains/sync/idempotency.ts";
 import { defineApi, readJson } from "./api.ts";
 
@@ -19,7 +19,7 @@ export function defineAuthenticatedHandler<T>(handler: Handler<T>) {
   return defineApi(async (event) => {
     const { subject, email } = await identity(event);
     return transaction(false, async (db) => {
-      const actor = await current(db, subject);
+      const actor = await getCurrentActor(db, subject);
       return handler({ db, actor: { ...actor, email }, event });
     });
   });
@@ -36,7 +36,7 @@ export function defineWriteHandler<T>(
       : undefined;
     const body = binary ? {} : await readJson(event);
     return transaction(true, async (db) => {
-      const actor = await current(db, subject, expected);
+      const actor = await getCurrentActor(db, subject, expected);
       return handler({ db, actor: { ...actor, email }, event, body });
     });
   });

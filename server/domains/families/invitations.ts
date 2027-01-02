@@ -1,16 +1,18 @@
+import { CookbookType } from "../../../shared/enums/cookbook-type.enum.ts";
 import { and, eq, isNull, gt, or, sql, exists } from "drizzle-orm";
 import type { Db } from "../../database/client.ts";
 import {
   users,
-  identities,
   permissions,
-  books,
+  cookbooks,
   members,
   invitations,
 } from "../../database/schema/index.ts";
 import { v7, digest } from "../../ids.ts";
 import { ensure, required } from "../../errors.ts";
-import { INVITE_PERMISSION, type Actor } from "../sync/actor.ts";
+import { UserPermission } from "../../../shared/enums/user-permission.enum.ts";
+import { hasPermission } from "../authorization/authorization.service.ts";
+import type { Actor } from "../authorization/actor.ts";
 
 export async function issueSignupInvitation(db: Db, actor: Actor) {
   ensure(actor.canInvite);
@@ -27,7 +29,7 @@ export async function issueInvitation(
     digest: digest(code),
     book,
     issuer: actor.person,
-    expires: sql`now()+interval '24 hours'`,
+    expires: sql`now()+interval '7 days'`,
     allowsSignup: actor.canInvite,
   });
   return code;
@@ -35,33 +37,35 @@ export async function issueInvitation(
 function validInvitation(token: string) {
   return and(
     eq(invitations.digest, digest(token)),
-    isNull(invitations.reserved),
+
     gt(invitations.expires, sql`now()`),
   );
 }
 const managedBook = and(
-  eq(books.id, invitations.book),
-  eq(books.manager, invitations.issuer),
+  eq(cookbooks.id, invitations.book),
+  eq(cookbooks.ownerId, invitations.issuer),
 );
 export async function preview(db: Db, token: string) {
   const [row] = await db
     .select({
-      name: books.family,
+      name: cookbooks.family,
       allowsSignup: invitations.allowsSignup,
-      canInvite: permissions.user,
+      role: users.role,
+      grant: permissions.permission,
     })
     .from(invitations)
-    .innerJoin(books, managedBook)
+    .innerJoin(cookbooks, managedBook)
+    .innerJoin(users, eq(users.id, invitations.issuer))
     .leftJoin(
       permissions,
       and(
         eq(permissions.user, invitations.issuer),
-        eq(permissions.permission, INVITE_PERMISSION),
+        eq(permissions.permission, UserPermission.INVITE_USERS),
       ),
     )
     .where(validInvitation(token));
   return row
-    ? { name: row.name, canSignup: row.allowsSignup && !!row.canInvite }
+    ? { name: row.name, canSignup: row.allowsSignup && canRegister(row) }
     : null;
 }
 async function join(db: Db, person: string, book: string) {
@@ -83,14 +87,16 @@ async function join(db: Db, person: string, book: string) {
     .values({ book, person, personal: false, active: true });
 }
 export async function accept(db: Db, actor: Actor, code: string) {
-  ensure(!actor.family);
+  ensure(actor.cookbookType === CookbookType.PERSONAL);
   const { book } = required(
     await db
       .delete(invitations)
       .where(
         and(
           validInvitation(code),
-          exists(db.select({ id: books.id }).from(books).where(managedBook)),
+          exists(
+            db.select({ id: cookbooks.id }).from(cookbooks).where(managedBook),
+          ),
           or(
             isNull(invitations.email),
             sql`lower(${invitations.email})=lower(${actor.email})`,
@@ -102,35 +108,68 @@ export async function accept(db: Db, actor: Actor, code: string) {
   ensure(book);
   await join(db, actor.person, book);
 }
-export async function confirmReservation(db: Db, subject: string) {
-  const user = required(
-    await db
-      .select({ id: users.id })
-      .from(users)
-      .innerJoin(identities, eq(identities.user, users.id))
-      .where(
-        and(
-          eq(identities.provider, "supabase"),
-          eq(identities.subject, subject),
-        ),
-      )
-      .for("update"),
+
+function canRegister(issuer: {
+  role: typeof users.$inferSelect.role;
+  grant: UserPermission | null;
+}) {
+  return hasPermission(
+    { role: issuer.role, permissions: issuer.grant ? [issuer.grant] : [] },
+    UserPermission.INVITE_USERS,
   );
-  const [invite] = await db
-    .delete(invitations)
-    .where(eq(invitations.reserved, user.id))
-    .returning({ book: invitations.book, issuer: invitations.issuer });
-  if (invite?.book) {
-    ensure(invite.issuer);
-    required(
-      await db
-        .select({ id: books.id })
-        .from(books)
-        .where(
-          and(eq(books.id, invite.book), eq(books.manager, invite.issuer)),
+}
+export async function acceptSignup(
+  db: Db,
+  code: string,
+  family: boolean,
+  identity: { email: string },
+  create: () => Promise<string>,
+) {
+  const [available] = await db
+    .select({ id: invitations.digest })
+    .from(invitations)
+    .where(validInvitation(code))
+    .for("update");
+  ensure(available, "Invitation invalide ou expirée.");
+  const [invitation] = await db
+    .select({
+      book: invitations.book,
+      role: users.role,
+      grant: permissions.permission,
+    })
+    .from(invitations)
+    .innerJoin(users, eq(users.id, invitations.issuer))
+    .leftJoin(
+      permissions,
+      and(
+        eq(permissions.user, users.id),
+        eq(permissions.permission, UserPermission.INVITE_USERS),
+      ),
+    )
+    .where(
+      and(
+        validInvitation(code),
+        eq(invitations.allowsSignup, true),
+        family
+          ? exists(
+              db
+                .select({ id: cookbooks.id })
+                .from(cookbooks)
+                .where(managedBook),
+            )
+          : isNull(invitations.book),
+        or(
+          isNull(invitations.email),
+          sql`lower(${invitations.email})=lower(${identity.email})`,
         ),
+      ),
     );
-    await join(db, user.id, invite.book);
-  }
-  await db.update(users).set({ confirmed: true }).where(eq(users.id, user.id));
+  ensure(
+    invitation && canRegister(invitation),
+    "Invitation invalide ou expirée.",
+  );
+  const user = await create();
+  if (invitation.book) await join(db, user, invitation.book);
+  await db.delete(invitations).where(eq(invitations.digest, digest(code)));
+  return user;
 }

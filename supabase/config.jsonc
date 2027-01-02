@@ -3,7 +3,7 @@
   "project_id": "meal-buddy",
   "db": {
     "major_version": 17,
-    "migrations": { "enabled": true },
+    "migrations": { "enabled": false },
     "seed": { "enabled": false }
   },
   "auth": {

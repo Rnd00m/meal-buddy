@@ -3,10 +3,10 @@ import type { Db } from "../../database/client.ts";
 import { digest } from "../../ids.ts";
 import { ensure } from "../../errors.ts";
 import type { Storage } from "../../adapters/storage.ts";
-import { recipePhotos } from "../../../shared/model.ts";
-import type { Actor } from "../sync/actor.ts";
+import { recipe as publicRecipe, recipePhotos } from "../../../shared/model.ts";
+import type { Actor } from "../authorization/actor.ts";
 import { requireRecipe } from "../recipes/recipe.repository.ts";
-import { createRecipe } from "../recipes/recipe.service.ts";
+import { createSharedRecipe } from "../recipes/recipe.service.ts";
 import { copyPhoto } from "../media/photo.service.ts";
 import * as shareRepository from "./share.repository.ts";
 
@@ -31,7 +31,9 @@ export async function revokeShare(db: Db, actor: Actor, recipe: string) {
 
 export async function sharedRecipe(db: Db, token: string) {
   ensure(/^[\w-]{43}$/.test(token), "Lien invalide.", 404);
-  return shareRepository.getSharedRecipe(db, digest(token));
+  return publicRecipe
+    .omit({ sourceType: true, sourceUrl: true, tagIds: true })
+    .parse(await shareRepository.getSharedRecipe(db, digest(token)));
 }
 
 export async function importSharedRecipe(
@@ -50,9 +52,9 @@ export async function importSharedRecipe(
   const recipe = await sharedRecipe(db, token);
   const paths: string[] = [];
   for (const source of recipePhotos(recipe)) {
-    paths.push(await copyPhoto(db, book, source, files));
+    paths.push(await copyPhoto(db, book, source, files, actor.person));
   }
-  const { id } = await createRecipe(db, actor, {
+  const { id } = await createSharedRecipe(db, actor, {
     ...recipe,
     image: paths[0] ?? "",
     extraImages: paths.slice(1),

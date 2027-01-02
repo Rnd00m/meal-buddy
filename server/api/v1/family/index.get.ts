@@ -1,5 +1,5 @@
 import { defineAuthenticatedHandler } from "../../../http/authenticated.ts";
-import { activeMembers } from "../../../domains/sync/actor.ts";
+import { activeMembers } from "../../../domains/families/family.repository.ts";
 
 export default defineAuthenticatedHandler(async ({ db, actor }) => ({
   family: actor.family,

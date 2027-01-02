@@ -4,7 +4,7 @@ import { Fault, ensure } from "../errors.ts";
 import { identity } from "../adapters/auth.ts";
 import { transaction } from "../database/client.ts";
 import { defineApi, readJson } from "./api.ts";
-import { current } from "../domains/sync/actor.ts";
+import { getCurrentActor } from "../domains/authorization/actor.ts";
 import type { H3Event } from "h3";
 
 const hits = new Map<string, number[]>();
@@ -23,7 +23,7 @@ export function defineImportHandler<T>(
     const times = (hits.get(key) ?? []).filter((t) => t > now - 60000);
     ensure(times.length < limit, "Trop de requêtes.", 429);
     hits.set(key, [...times, now]);
-    await transaction(false, (db) => current(db, subject));
+    await transaction(false, (db) => getCurrentActor(db, subject));
     try {
       return await run(url, event);
     } catch {

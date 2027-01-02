@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { sql, and, desc, eq } from "drizzle-orm";
 import type { Db } from "../../database/client.ts";
 import {
   baskets,
@@ -58,23 +58,37 @@ export async function suggestions(db: Db, book: string) {
     .select({ name: history.name })
     .from(history)
     .where(eq(history.book, book))
-    .orderBy(history.position);
+    .orderBy(desc(history.lastUsedAt), desc(history.usageCount), history.name)
+    .limit(500);
   return rows.map((i) => i.name);
 }
 export async function remember(db: Db, book: string, name: string) {
-  const previous = await suggestions(db, book);
-  const next = [
-    name,
-    ...previous.filter((n) => clean(n) !== clean(name)),
-  ].slice(0, 500);
-  await db.delete(history).where(eq(history.book, book));
   await db
     .insert(history)
-    .values(next.map((name, position) => ({ book, position, name })));
+    .values({
+      book,
+      key: clean(name),
+      name,
+      lastUsedAt: sql`clock_timestamp()`,
+    })
+    .onConflictDoUpdate({
+      target: [history.book, history.key],
+      set: {
+        name,
+        usageCount: sql`${history.usageCount}+1`,
+        lastUsedAt: sql`clock_timestamp()`,
+      },
+    });
 }
 
-export async function insertBasket(db: Db, book: string, basket: Basket) {
+export async function insertBasket(
+  db: Db,
+  book: string,
+  basket: Basket,
+  createdBy: string,
+) {
   await db.insert(baskets).values({
+    createdBy,
     book,
     id: basket.id,
     title: basket.title,

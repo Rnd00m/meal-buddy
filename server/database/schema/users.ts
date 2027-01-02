@@ -1,23 +1,29 @@
+import { UserRole } from "../../../shared/enums/user-role.enum.ts";
+import { UserPermission } from "../../../shared/enums/user-permission.enum.ts";
+import { text, primaryKey, unique } from "drizzle-orm/pg-core";
 import {
-  pgTable,
-  text,
-  boolean,
-  primaryKey,
-  unique,
-} from "drizzle-orm/pg-core";
-import { businessId, cascade } from "./columns.ts";
+  mealBuddy,
+  creation,
+  timestamps,
+  businessId,
+  cascade,
+} from "./columns.ts";
 
-export const users = pgTable("users", {
+export const roleEnum = mealBuddy.enum("user_role", UserRole);
+export const permissionEnum = mealBuddy.enum("user_permission", UserPermission);
+export const users = mealBuddy.table("users", {
   id: businessId("id").primaryKey(),
   name: text().notNull(),
   email: text().notNull(),
-  confirmed: boolean().notNull(),
+  role: roleEnum().notNull().default(UserRole.USER),
+  ...timestamps(),
 });
-export const identities = pgTable(
+export const identities = mealBuddy.table(
   "user_identities",
   {
     provider: text().notNull(),
-    subject: text().notNull(),
+    ...creation(),
+    subject: text("provider_user_id").notNull(),
     user: businessId("user_id")
       .notNull()
       .references(() => users.id, cascade),
@@ -27,13 +33,17 @@ export const identities = pgTable(
     unique().on(t.provider, t.user),
   ],
 );
-export const permissions = pgTable(
-  "permissions",
+export const permissions = mealBuddy.table(
+  "user_permissions",
   {
     user: businessId("user_id")
       .notNull()
       .references(() => users.id, cascade),
-    permission: text().notNull(),
+    permission: permissionEnum().notNull(),
+    grantedBy: businessId("granted_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    ...creation(),
   },
   (t) => [primaryKey({ columns: [t.user, t.permission] })],
 );

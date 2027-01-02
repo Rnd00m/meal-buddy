@@ -1,3 +1,5 @@
+import { RecipeSource } from "../../../shared/enums/recipe-source.enum.ts";
+import { normalizeSourceUrl } from "../../../shared/source-url.ts";
 import sanitize from "sanitize-html";
 import { recipePhotos, maxPhotos, type Recipe } from "../../../shared/model.ts";
 import { maxRecipeTags } from "../../../shared/schemas/recipe.schema.ts";
@@ -7,16 +9,41 @@ import { v7 } from "../../ids.ts";
 import { invalidateRecipeBaskets } from "../baskets/basket.service.ts";
 import { schedule } from "../media/cleanup.ts";
 import { touch } from "../sync/snapshot.ts";
-import type { Actor } from "../sync/actor.ts";
+import type { Actor } from "../authorization/actor.ts";
 import * as recipeRepository from "./recipe.repository.ts";
 
-export async function createRecipe(db: Db, actor: Actor, recipe: Recipe) {
+export function createRecipe(db: Db, actor: Actor, recipe: Recipe) {
+  if (recipe.sourceUrl)
+    return saveNewRecipe(
+      db,
+      actor,
+      recipe,
+      RecipeSource.URL,
+      normalizeSourceUrl(recipe.sourceUrl),
+    );
+  const sourceType =
+    recipe.sourceType === RecipeSource.OCR
+      ? RecipeSource.OCR
+      : RecipeSource.MANUAL;
+  return saveNewRecipe(db, actor, recipe, sourceType);
+}
+export function createSharedRecipe(db: Db, actor: Actor, recipe: Recipe) {
+  return saveNewRecipe(db, actor, recipe, RecipeSource.SHARE);
+}
+async function saveNewRecipe(
+  db: Db,
+  actor: Actor,
+  recipe: Recipe,
+  sourceType: RecipeSource,
+  sourceUrl: string | null = null,
+) {
   const id = v7();
   await recipeRepository.insertRecipe(
     db,
     actor.space,
     id,
     sanitizeDescription(recipe),
+    { createdBy: actor.person, sourceUrl, sourceType },
   );
   const stamp = await touch(db, actor.space, "recipes", id);
   return { id, stamp, removedPhotos: [] };

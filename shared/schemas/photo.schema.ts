@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// Migrated photos keep their original keys, including legacy UUIDs.
 export const photoKeySchema = z
   .string()
   .regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/);

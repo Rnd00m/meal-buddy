@@ -1,3 +1,13 @@
+import {
+  accountAccess,
+  permissionName,
+  roleInput,
+  permissionInput,
+} from "../shared/schemas/authorization.schema.ts";
+import { UserRole } from "../shared/enums/user-role.enum.ts";
+import { CookbookRole } from "../shared/enums/cookbook-role.enum.ts";
+import { CookbookType } from "../shared/enums/cookbook-type.enum.ts";
+import { RecipeSource } from "../shared/enums/recipe-source.enum.ts";
 import { z } from "zod";
 import { removePhotosSchema } from "../shared/schemas/photo.schema.ts";
 import {
@@ -44,7 +54,14 @@ const text = z.string(),
   strings = z.array(text),
   number = z.number(),
   flag = z.boolean();
-const card = recipe.extend({ id, isFavorite: flag });
+const card = recipe.extend({
+  id,
+  isFavorite: flag,
+  createdBy: id.nullable(),
+  sourceType: z.enum(RecipeSource),
+  createdAt: text,
+  updatedAt: text,
+});
 const tag = z.object({
   id,
   name: text,
@@ -77,17 +94,26 @@ const ingredient = z.object({
   units: strings,
   recipeIds: z.array(id),
 });
-const profile = z.object({ space: id, name: text, email: text });
+const profile = z.object({
+  space: id,
+  name: text,
+  email: text,
+  accountId: id,
+  canInvite: flag,
+  role: z.enum(UserRole),
+  permissions: z.array(permissionName),
+  cookbookRole: z.enum(CookbookRole),
+  cookbookType: z.enum(CookbookType),
+});
 const family = z.object({ family: text, owner: flag, members: strings });
 const snapshot = profile.extend({
   generation: id,
-  accountId: id,
+
   ...family.shape,
   revision: number,
   stamp: id,
   shoppingHistory: strings.optional(),
   ingredientHistory: strings.optional(),
-  canInvite: flag.optional(),
   memberKeys: z.record(text, text).nullish(),
   changes: z.array(
     z.object({
@@ -95,11 +121,7 @@ const snapshot = profile.extend({
       created: number,
       kind: z.enum(["recipes", "tags", "baskets"]),
       body: z
-        .union([
-          recipe.extend({ isFavorite: flag }),
-          basket.omit({ id: true }),
-          tag.omit({ id: true }),
-        ])
+        .union([card, basket.omit({ id: true }), tag.omit({ id: true })])
         .nullable(),
     }),
   ),
@@ -110,7 +132,7 @@ const change = z
     id,
     basketId: id,
     removedPhotos: strings,
-    removedPhoto: text,
+
     code: id,
   })
   .partial();
@@ -255,6 +277,26 @@ export function openApi() {
     "Consulter les exemples",
     z.array(recipe.extend({ id: text, isFavorite: flag })),
     { public: true },
+  );
+  add(
+    "get",
+    "/admin/users",
+    "Lister les comptes et leurs droits explicites (admin)",
+    z.array(accountAccess),
+  );
+  add(
+    "put",
+    "/admin/users/:id/role",
+    "Modifier le rôle global (admin)",
+    z.object({ ok: flag }),
+    { body: roleInput },
+  );
+  add(
+    "put",
+    "/admin/users/:id/permissions/:permission",
+    "Accorder ou retirer une permission (admin)",
+    z.object({ ok: flag }),
+    { body: permissionInput, params: { permission: permissionName } },
   );
   add("get", "/me", "Lire mon profil", profile);
   add("get", "/family", "Consulter ma famille", family);

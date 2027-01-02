@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseScan } from "../src/services/scanText.ts";
+import { parseScan } from "../app/services/scanText.ts";
 
 test("French cookbook pages share the URL ingredient parser", () => {
   const { recipe } = parseScan([

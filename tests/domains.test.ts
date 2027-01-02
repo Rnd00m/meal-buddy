@@ -1,14 +1,14 @@
+import { database } from "./fixture.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
+
 import { is, getTableColumns, getTableName } from "drizzle-orm";
 import { PgTable, PgView, getViewConfig } from "drizzle-orm/pg-core";
-import { prepare, selectNext } from "../scripts/migration/v1-to-v2/import.ts";
+
 import { v7 } from "../server/ids.ts";
 import * as schema from "../server/database/schema/index.ts";
 import { personal } from "../server/domains/families/family.repository.ts";
-import { current } from "../server/domains/sync/actor.ts";
+import { getCurrentActor } from "../server/domains/authorization/actor.ts";
 import { withIdempotency } from "../server/domains/sync/idempotency.ts";
 import {
   createRecipe,
@@ -48,12 +48,9 @@ import { examples } from "../server/seed.ts";
 const { users, identities, ingredients, lines } = schema;
 
 test("Drizzle conserve les libellés, isole les carnets et synchronise paniers, recettes et tags", async (t) => {
-  const pg = new PGlite();
-  t.after(() => pg.close());
-  const db = drizzle(pg);
-  await db.transaction(prepare);
+  const { db, pg } = await database(t);
   await t.test(
-    "Toutes les tables et vues de la reprise correspondent au schéma Drizzle",
+    "Toutes les tables et vues correspondent au schéma Drizzle",
     async () => {
       const expected: string[] = [];
       for (const relation of Object.values(schema)) {
@@ -63,17 +60,18 @@ test("Drizzle conserve les libellés, isole les carnets et synchronise paniers, 
         } else if (is(relation, PgView)) {
           const { name, selectedFields } = getViewConfig(relation);
           for (const field of Object.keys(selectedFields))
-            expected.push(name + "." + field);
+            expected.push(
+              name + "." + (field === "book" ? "cookbook_id" : field),
+            );
         }
       }
       const { rows } = await pg.query<{ field: string }>(
-        "select table_name||'.'||column_name as field from information_schema.columns where table_schema='meal_buddy_next'",
+        "select table_name||'.'||column_name as field from information_schema.columns where table_schema='meal_buddy' and table_name<>'__drizzle_migrations'",
       );
       assert.deepEqual(rows.map((row) => row.field).sort(), expected.sort());
     },
   );
   await db.transaction(async (tx) => {
-    await selectNext(tx);
     const subjects = [v7(), v7()];
     const recipe = {
       ...examples[0],
@@ -87,15 +85,17 @@ test("Drizzle conserve les libellés, isole les carnets et synchronise paniers, 
     for (const subject of subjects) {
       await tx
         .insert(users)
-        .values({ id: subject, name: "User", email: subject, confirmed: true });
+        .values({ id: subject, name: "User", email: subject });
       await tx
         .insert(identities)
         .values({ provider: "supabase", subject, user: subject });
       await personal(tx, subject, true);
-      const actor = await current(tx, subject);
+      const actor = await getCurrentActor(tx, subject);
       await createRecipe(tx, actor, recipe);
     }
-    const [a, b] = await Promise.all(subjects.map((s) => current(tx, s)));
+    const [a, b] = await Promise.all(
+      subjects.map((s) => getCurrentActor(tx, s)),
+    );
     const rows = await tx.select().from(lines);
     assert.equal((await tx.select().from(ingredients)).length, 2);
     assert.equal(new Set(rows.map((r) => r.ingredient)).size, 2);
@@ -111,7 +111,10 @@ test("Drizzle conserve les libellés, isole les carnets et synchronise paniers, 
       [id],
     );
     await assert.rejects(getRecipe(tx, b, id));
-    await assert.rejects(current(tx, subjects[1], a.space));
+    await assert.rejects(
+      getCurrentActor(tx, subjects[1], a.space),
+      /carnet actif/,
+    );
     const token = v7();
     const toggle = () =>
       withIdempotency(tx, a, "favorite", { id }, token, () =>
@@ -165,11 +168,11 @@ test("Drizzle conserve les libellés, isole les carnets et synchronise paniers, 
     assert.deepEqual((await getBasket(tx, a.space, basket)).manualItems, [
       "Café moulu",
     ]);
-    const before = await current(tx, subjects[0]);
+    const before = await getCurrentActor(tx, subjects[0]);
     await deleteRecipe(tx, a, id);
     const delta = await snapshot(
       tx,
-      await current(tx, subjects[0]),
+      await getCurrentActor(tx, subjects[0]),
       a.space,
       before.revision,
     );

@@ -18,6 +18,16 @@ export async function insertPhoto(
   id: string,
   objectKey: string,
   sha256: string,
+  size: number,
+  createdBy: string,
 ) {
-  await db.insert(media).values({ book, id, objectKey, sha256 });
+  await db.insert(media).values({
+    book,
+    id,
+    objectKey,
+    sha256,
+    size,
+    createdBy,
+    mimeType: "image/webp",
+  });
 }

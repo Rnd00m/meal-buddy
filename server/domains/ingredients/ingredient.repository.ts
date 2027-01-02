@@ -18,7 +18,6 @@ export async function insertIngredientLines(
   book: string,
   recipe: string,
   items: Recipe["ingredients"],
-  allocate: (key: string) => Promise<string> = async () => v7(),
 ) {
   if (!items.length) return;
   const names = new Map<string, string>();
@@ -37,8 +36,7 @@ export async function insertIngredientLines(
   const ids = new Map((await find()).map((i) => [i.key, i.id]));
   const missing = [];
   for (const [key, name] of names) {
-    if (!ids.has(key))
-      missing.push({ book, key, name, id: await allocate(key) });
+    if (!ids.has(key)) missing.push({ book, key, name, id: v7() });
   }
   if (missing.length) {
     await db

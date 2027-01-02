@@ -7,13 +7,16 @@ import { examples } from "../server/seed.ts";
 // present in this browser context, even when the network returns.
 export async function testOfflineIdentity(browser: Browser, origin: string) {
   const page = await browser.newPage();
+  await page.route("https://images.unsplash.com/**", (route) => route.abort());
   page.setDefaultTimeout(8000);
   try {
     await page.goto(origin);
     await page.locator("#startup").waitFor({ state: "hidden" });
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.ready;
-    });
+    await page.waitForFunction(
+      () => navigator.serviceWorker.controller !== null,
+      undefined,
+      { timeout: 15000 },
+    );
     const owner = randomUUIDv7();
     const space = randomUUIDv7();
     const fixture = {

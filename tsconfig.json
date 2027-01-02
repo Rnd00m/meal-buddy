@@ -12,17 +12,18 @@
       "#supabase/server": [
         "./node_modules/@nuxtjs/supabase/dist/runtime/server/services/index.d.ts"
       ],
-      "@/*": ["./src/*"],
+      "@/*": ["./app/*"],
       "@shared/*": ["./shared/*"]
     }
   },
   "include": [
-    "src/**/*",
+    "app/**/*",
     "server/**/*",
     "shared/**/*",
     "tests/**/*",
-    "vite.legacy.ts",
-    "scripts/migration/v1-to-v2/**/*.ts",
-    "nuxt.config.ts"
-  ]
+    "scripts/database/**/*.ts",
+    "nuxt.config.ts",
+    "drizzle.config.ts"
+  ],
+  "exclude": ["app/plugins/*", "app/app.vue", "app/pages/*"]
 }

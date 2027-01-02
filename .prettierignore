@@ -10,3 +10,5 @@ supabase/.branches/
 .vercel/
 
 server/database/migrations/meta/
+
+archive/

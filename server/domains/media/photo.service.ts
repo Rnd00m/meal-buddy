@@ -21,6 +21,7 @@ export async function uploadPhoto(
   id: string,
   bytes: Buffer,
   files: Storage,
+  createdBy: string,
 ) {
   ensure(
     bytes.toString("ascii", 0, 4) === "RIFF" &&
@@ -28,7 +29,7 @@ export async function uploadPhoto(
     "Photo invalide.",
     422,
   );
-  return storePhoto(db, book, id, bytes, files);
+  return storePhoto(db, book, id, bytes, files, createdBy);
 }
 
 export async function copyPhoto(
@@ -36,9 +37,10 @@ export async function copyPhoto(
   book: string,
   source: string,
   files: Storage,
+  createdBy: string,
 ) {
   const bytes = await files.get(source);
-  return storePhoto(db, book, v7(), bytes, files);
+  return storePhoto(db, book, v7(), bytes, files, createdBy);
 }
 
 async function storePhoto(
@@ -47,9 +49,10 @@ async function storePhoto(
   id: string,
   bytes: Buffer,
   files: Storage,
+  createdBy: string,
 ) {
   const key = book + "/" + id + ".webp";
-  await insertPhoto(db, book, id, key, digest(bytes));
+  await insertPhoto(db, book, id, key, digest(bytes), bytes.length, createdBy);
   await files.put(key, bytes);
   return key;
 }

@@ -1,5 +1,4 @@
 import {
-  pgTable,
   integer,
   text,
   doublePrecision,
@@ -8,27 +7,30 @@ import {
   foreignKey,
   index,
 } from "drizzle-orm/pg-core";
-import { businessId, cascade } from "./columns.ts";
-import { books } from "./cookbooks.ts";
+import { mealBuddy, timestamps, businessId, cascade } from "./columns.ts";
+import { cookbooks } from "./cookbooks.ts";
 import { recipes } from "./recipes.ts";
 
-export const ingredients = pgTable(
+export const ingredients = mealBuddy.table(
   "ingredients",
   {
-    book: businessId("book").references(() => books.id, cascade),
+    book: businessId("cookbook_id")
+      .notNull()
+      .references(() => cookbooks.id, cascade),
     id: businessId("id").primaryKey(),
-    key: text().notNull(),
+    ...timestamps(),
+    key: text("normalized_name").notNull(),
     name: text().notNull(),
   },
   (t) => [unique().on(t.book, t.id), unique().on(t.book, t.key)],
 );
-export const lines = pgTable(
-  "lines",
+export const lines = mealBuddy.table(
+  "recipe_ingredients",
   {
-    book: businessId("book").notNull(),
-    recipe: businessId("recipe").notNull(),
+    book: businessId("cookbook_id").notNull(),
+    recipe: businessId("recipe_id").notNull(),
     position: integer().notNull(),
-    ingredient: businessId("ingredient").notNull(),
+    ingredient: businessId("ingredient_id").notNull(),
     name: text().notNull(),
     qty: doublePrecision(),
     unit: text().notNull(),

@@ -1,7 +1,7 @@
 import { ingredientCatalog, findIngredients } from "../../../shared/catalog.ts";
 import { ingredientKey } from "../../../shared/ingredients.ts";
 import type { Db } from "../../database/client.ts";
-import type { Actor } from "../sync/actor.ts";
+import type { Actor } from "../authorization/actor.ts";
 import { listRecipes } from "../recipes/recipe.repository.ts";
 import { ingredientNames, findIngredientId } from "./ingredient.repository.ts";
 

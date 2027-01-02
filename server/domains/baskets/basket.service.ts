@@ -1,7 +1,7 @@
 import type { Basket } from "../../../shared/model.ts";
 import type { Db } from "../../database/client.ts";
 import { v7 } from "../../ids.ts";
-import type { Actor } from "../sync/actor.ts";
+import type { Actor } from "../authorization/actor.ts";
 import { touch } from "../sync/snapshot.ts";
 import * as basketRepository from "./basket.repository.ts";
 
@@ -24,7 +24,7 @@ export async function createBasket(
   input: { title: string; defaultServings?: number | null },
 ) {
   const basket = emptyBasket(input.title, input.defaultServings);
-  await basketRepository.insertBasket(db, actor.space, basket);
+  await basketRepository.insertBasket(db, actor.space, basket, actor.person);
   return {
     basketId: basket.id,
     stamp: await touch(db, actor.space, "baskets", basket.id),

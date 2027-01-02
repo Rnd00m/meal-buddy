@@ -1,16 +1,9 @@
-import { compareMedia } from "../scripts/migration/v1-to-v2/media.ts";
+import { database } from "./fixture.ts";
+import { v7, digest } from "../server/ids.ts";
+import { users, identities, media } from "../server/database/schema/index.ts";
+import { eq } from "drizzle-orm";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { prepare, selectNext } from "../scripts/migration/v1-to-v2/import.ts";
-import {
-  sql,
-  v7,
-  one,
-  rows,
-  digest,
-} from "../scripts/migration/v1-to-v2/sql.ts";
 import { personal } from "../server/domains/families/family.repository.ts";
 import {
   removeAccount,
@@ -21,7 +14,7 @@ import {
   deleteFamily,
   removeFamilyMember,
 } from "../server/domains/families/family.service.ts";
-import { current } from "../server/domains/sync/actor.ts";
+import { getCurrentActor } from "../server/domains/authorization/actor.ts";
 import { snapshot } from "../server/domains/sync/snapshot.ts";
 import {
   uploadPhoto,
@@ -44,11 +37,8 @@ import {
 } from "../server/domains/shares/share.service.ts";
 import { examples } from "../server/seed.ts";
 import { getRecipe } from "../server/domains/recipes/recipe.repository.ts";
-test("V2 sans Supabase • partage, copie autonome, succession, déduplication et isolation", async (t) => {
-  const pg = new PGlite();
-  t.after(() => pg.close());
-  const db = drizzle(pg);
-  await db.transaction(prepare);
+test("Carnets sans Supabase • partage, copie autonome, succession, déduplication et isolation", async (t) => {
+  const { db } = await database(t);
   const objects = new Map<string, Buffer>();
   const store = {
     async get(k: string) {
@@ -65,30 +55,30 @@ test("V2 sans Supabase • partage, copie autonome, succession, déduplication e
     guest = v7(),
     other = v7();
   await db.transaction(async (tx) => {
-    await selectNext(tx);
     for (const id of [admin, guest, other]) {
-      await tx.execute(
-        sql`insert into users values(${id},'Utilisateur',${id},true)`,
-      );
-      await tx.execute(
-        sql`insert into user_identities values('supabase',${id},${id})`,
-      );
+      await tx.insert(users).values({ id, name: "Utilisateur", email: id });
+      await tx
+        .insert(identities)
+        .values({ provider: "supabase", subject: id, user: id });
       await personal(tx, id, true);
     }
-    const owner = await current(tx, admin);
+    const owner = await getCurrentActor(tx, admin);
     await createFamily(tx, owner, "F");
-    const a = await current(tx, admin);
+    const a = await getCurrentActor(tx, admin);
     const photo = v7(),
       image = a.space + "/" + photo + ".webp";
     const bytes = Buffer.from("RIFF....WEBPphoto");
     await assert.rejects(
-      uploadPhoto(tx, a.space, photo, Buffer.from("invalid"), store),
+      uploadPhoto(tx, a.space, photo, Buffer.from("invalid"), store, a.person),
       /Photo invalide/,
     );
-    assert.equal(await uploadPhoto(tx, a.space, photo, bytes, store), image);
+    assert.equal(
+      await uploadPhoto(tx, a.space, photo, bytes, store, a.person),
+      image,
+    );
     assert.deepEqual(await downloadPhoto(tx, a.space, image, store), bytes);
     await assert.rejects(
-      downloadPhoto(tx, (await current(tx, other)).space, image, store),
+      downloadPhoto(tx, (await getCurrentActor(tx, other)).space, image, store),
     );
     const { id } = await createRecipe(tx, a, { ...examples[0], image });
     await assert.rejects(
@@ -99,26 +89,13 @@ test("V2 sans Supabase • partage, copie autonome, succession, déduplication e
     assert.ok(id);
     await removePhotos(tx, a.space, [image]);
     assert.deepEqual(await downloadPhoto(tx, a.space, image, store), bytes);
-    await tx.execute(sql`create schema storage`);
-    await tx.execute(
-      sql`create table storage.objects(name text,bucket_id text,owner_id text)`,
-    );
-    await tx.execute(
-      sql`insert into storage.objects values(${image},'meal-photos','original')`,
-    );
-    const manifest = [{ key: image, owner: "original", sha256: digest(bytes) }];
-    assert.equal((await compareMedia(tx, store, manifest)).checked, 1);
-    await assert.rejects(
-      compareMedia(tx, store, [{ ...manifest[0], owner: "other" }]),
-      /Propriétaire/,
-    );
-    await assert.rejects(
-      compareMedia(tx, store, [{ ...manifest[0], sha256: "0".repeat(64) }]),
-      /Octets/,
-    );
+    const [photoRecord] = await tx.select().from(media);
+    assert.equal(photoRecord.sha256, digest(bytes));
+    assert.equal(photoRecord.createdBy, a.person);
+    assert.equal(photoRecord.size, bytes.length);
     const { token } = await createShare(tx, a, id);
     assert.ok(token);
-    const target = await current(tx, other);
+    const target = await getCurrentActor(tx, other);
     const result = await importSharedRecipe(tx, target, token, store);
     assert.deepEqual(
       await importSharedRecipe(tx, target, token, store),
@@ -127,18 +104,19 @@ test("V2 sans Supabase • partage, copie autonome, succession, déduplication e
     assert.equal(objects.size, 2);
     await revokeShare(tx, a, id);
     await assert.rejects(sharedRecipe(tx, token));
-    assert.notEqual(
-      (
-        await one(
-          tx,
-          sql`select object_key from media where book=${target.space}`,
-        )
-      ).object_key,
-      image,
-    );
+    const [copy] = await tx
+      .select()
+      .from(media)
+      .where(eq(media.book, target.space));
+    assert.notEqual(copy.objectKey, image);
+    assert.equal(copy.createdBy, target.person);
+    const shared = await getRecipe(tx, target, result.id);
+    assert.equal(shared.sourceType, "share");
+    assert.equal(shared.createdBy, target.person);
+    assert.equal(shared.sourceUrl, undefined);
     const { code } = await inviteFamilyMember(tx, a);
-    await joinFamily(tx, await current(tx, guest), code);
-    const member = await current(tx, guest);
+    await joinFamily(tx, await getCurrentActor(tx, guest), code);
+    const member = await getCurrentActor(tx, guest);
     await toggleFavorite(tx, member, id);
     assert.equal((await getRecipe(tx, member, id)).isFavorite, true);
     assert.equal((await getRecipe(tx, a, id)).isFavorite, false);
@@ -165,8 +143,9 @@ test("V2 sans Supabase • partage, copie autonome, succession, déduplication e
     await assert.rejects(inviteFamilyMember(tx, member));
     await assert.rejects(removeFamilyMember(tx, a, a.person));
     await removeAccount(tx, a);
-    const next = await current(tx, guest);
+    const next = await getCurrentActor(tx, guest);
     assert.equal(next.owner, true);
+    assert.equal((await getRecipe(tx, next, id)).createdBy, null);
     assert.equal(next.space, a.space);
     const state = await snapshot(tx, next);
     assert.ok(
@@ -177,10 +156,10 @@ test("V2 sans Supabase • partage, copie autonome, succession, déduplication e
         (c) => c.kind === "baskets" && c.body?.manualItems?.includes("Pain"),
       ),
     );
-    assert.equal((await rows(tx, sql`select from media`)).length, 2);
+    assert.equal((await tx.select().from(media)).length, 2);
     await assert.rejects(removeAccount(tx, next), /Dernier/);
     await deleteFamily(tx, next);
-    const privateBook = await current(tx, guest);
+    const privateBook = await getCurrentActor(tx, guest);
     assert.equal(privateBook.family, "");
     assert.equal(privateBook.space, next.space);
     assert.equal((await getRecipe(tx, privateBook, id)).isFavorite, true);

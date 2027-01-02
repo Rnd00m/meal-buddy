@@ -1,45 +1,140 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { readFile } from "node:fs/promises";
-import { prepare } from "../scripts/migration/v1-to-v2/import.ts";
-import { digest, sql, one, v7 } from "../scripts/migration/v1-to-v2/sql.ts";
-import { confirmReservation } from "../server/domains/families/invitations.ts";
-import { current } from "../server/domains/sync/actor.ts";
+import test from "node:test";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { eq } from "drizzle-orm";
+import { database } from "./fixture.ts";
+import { v7 } from "../server/ids.ts";
+import {
+  bootstrap,
+  initialize,
+  migrationConfig,
+} from "../scripts/database/setup.ts";
+import { confirmSession } from "../server/domains/accounts/account.service.ts";
+import { getCurrentActor } from "../server/domains/authorization/actor.ts";
+import {
+  changeRole,
+  changePermission,
+  listUsers,
+} from "../server/domains/authorization/authorization.service.ts";
+import {
+  issueSignupInvitation,
+  preview,
+} from "../server/domains/families/invitations.ts";
+import {
+  createFamily,
+  inviteFamilyMember,
+  removeAccount,
+  removeFamilyMember,
+} from "../server/domains/families/family.service.ts";
+import { UserPermission } from "../shared/enums/user-permission.enum.ts";
+import { UserRole } from "../shared/enums/user-role.enum.ts";
+import {
+  permissions,
+  appState,
+  users,
+} from "../server/database/schema/index.ts";
+import { CookbookRole } from "../shared/enums/cookbook-role.enum.ts";
 
-test("Inscription • réservation historique unique, maintenance et confirmation rejouable", async (t) => {
-  const pg = new PGlite();
-  t.after(() => pg.close());
-  const db = drizzle(pg);
-  await db.transaction(prepare);
-  await pg.exec(
-    "alter schema meal_buddy_next rename to meal_buddy; create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb);set search_path=meal_buddy,pg_catalog;",
+const person = (name: string) => ({
+  subject: v7(),
+  email: name + "@example.org",
+  name,
+});
+test("Initialisation à vide, invitations uniques et droits des comptes", async (t) => {
+  const { db } = await database(t);
+  const [initial] = await db.select().from(appState);
+  await migrate(db, migrationConfig);
+  await initialize(db);
+  assert.deepEqual(await db.select().from(appState), [initial]);
+  const first = person("admin"),
+    second = person("alice"),
+    third = person("bob");
+  const adminId = await db.transaction((tx) => bootstrap(tx, first));
+  assert.equal(await db.transaction((tx) => bootstrap(tx, first)), adminId);
+  await assert.rejects(
+    db.transaction((tx) => bootstrap(tx, second)),
+    /premier compte/,
   );
-  await pg.exec(
-    await readFile("scripts/migration/v1-to-v2/auth-adapter.sql", "utf8"),
+  const admin = await getCurrentActor(db, first.subject);
+  assert.equal(admin.role, UserRole.ADMIN);
+  assert.equal(admin.canInvite, true);
+  assert.deepEqual(admin.permissions, []);
+  const grant = UserPermission.INVITE_USERS;
+  await assert.rejects(
+    db.transaction((tx) => changeRole(tx, admin, admin.person, UserRole.USER)),
+    /dernier administrateur/,
   );
-  const code = v7(),
-    user = v7();
-  await db.execute(
-    sql`insert into invitations(digest,expires,allows_signup,legacy) values(${digest(code)},now()+interval '1 hour',true,true)`,
+  await assert.rejects(
+    db.transaction((tx) => removeAccount(tx, admin)),
+    /dernier administrateur/,
   );
-  const create = (id: string) =>
-    pg.query("insert into auth.users values($1,'test@example.org',null,$2)", [
-      id,
-      JSON.stringify({ name: "Test", signup_invitation: code }),
-    ]);
-  await assert.rejects(create(user));
-  await pg.exec("update deployment set opened=true");
-  await create(user);
-  await assert.rejects(create(v7()));
-  await assert.rejects(current(db, user));
-  await pg.exec("update auth.users set email_confirmed_at=now()");
-  await db.transaction((tx) => confirmReservation(tx, user));
-  await db.transaction((tx) => confirmReservation(tx, user));
-  assert.equal((await current(db, user)).canInvite, false);
-  assert.equal(
-    (await one(db, sql`select count(*)::text n from invitations`)).n,
-    "0",
+  await assert.rejects(
+    db.transaction((tx) => confirmSession(tx, second)),
+    /Invitation/,
   );
+  const code = await issueSignupInvitation(db, admin);
+  const signup = {
+    ...second,
+    signupInvitation: code,
+    role: UserRole.ADMIN,
+    permissions: [grant],
+  };
+  const id = await db.transaction((tx) => confirmSession(tx, signup));
+  assert.equal(await db.transaction((tx) => confirmSession(tx, signup)), id);
+  await assert.rejects(
+    db.transaction((tx) =>
+      confirmSession(tx, { ...third, signupInvitation: code }),
+    ),
+    /Invitation/,
+  );
+  const user = await getCurrentActor(db, second.subject);
+  assert.equal(user.role, UserRole.USER);
+  assert.equal(user.canInvite, false);
+  assert.equal(user.cookbookRole, CookbookRole.OWNER);
+  await assert.rejects(issueSignupInvitation(db, user));
+  await assert.rejects(
+    db.transaction((tx) => changePermission(tx, user, id, grant, true)),
+  );
+  await assert.rejects(
+    db.transaction((tx) => changeRole(tx, user, id, UserRole.ADMIN)),
+  );
+  await db.transaction((tx) => changePermission(tx, admin, id, grant, true));
+  const [permission] = await db
+    .select()
+    .from(permissions)
+    .where(eq(permissions.user, id));
+  assert.equal(permission.grantedBy, adminId);
+  const authorized = await getCurrentActor(db, second.subject);
+  assert.equal(authorized.role, UserRole.USER);
+  assert.equal(authorized.canInvite, true);
+  await assert.rejects(async () => listUsers(db, authorized));
+  await db.transaction((tx) => createFamily(tx, authorized, "Famille"));
+  const owner = await getCurrentActor(db, second.subject);
+  const { code: familyInvitation } = await inviteFamilyMember(db, owner);
+  assert.equal((await preview(db, familyInvitation))?.canSignup, true);
+  await db.transaction((tx) => changePermission(tx, admin, id, grant, false));
+  assert.equal((await preview(db, familyInvitation))?.canSignup, false);
+  await assert.rejects(
+    db.transaction((tx) => confirmSession(tx, { ...third, familyInvitation })),
+  );
+  await db.transaction((tx) => changePermission(tx, admin, id, grant, true));
+  await db.transaction((tx) =>
+    confirmSession(tx, { ...third, familyInvitation }),
+  );
+  const member = await getCurrentActor(db, third.subject);
+  assert.equal(member.space, owner.space);
+  assert.equal(member.cookbookRole, CookbookRole.MEMBER);
+  assert.equal(await preview(db, familyInvitation), null);
+  await db.transaction((tx) =>
+    changeRole(tx, admin, member.person, UserRole.ADMIN),
+  );
+  const promoted = await getCurrentActor(db, third.subject);
+  assert.equal(promoted.owner, false);
+  await assert.rejects(removeFamilyMember(db, promoted, id));
+  assert.equal((await listUsers(db, promoted)).length, 3);
+  await db.transaction((tx) => changeRole(tx, admin, adminId, UserRole.USER));
+  await assert.rejects(
+    db.transaction((tx) => changePermission(tx, admin, id, grant, false)),
+  );
+  assert.equal((await db.select().from(users)).length, 3);
 });

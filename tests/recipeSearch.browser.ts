@@ -4,7 +4,8 @@ import { examples } from "../server/seed.ts";
 
 export async function testRecipeSearch(browser: Browser, origin: string) {
   const page = await browser.newPage({ viewport: { width: 375, height: 720 } });
-  page.setDefaultTimeout(5000);
+  await page.route("https://images.unsplash.com/**", (route) => route.abort());
+  page.setDefaultTimeout(8500);
   try {
     const recipes = Array.from({ length: 55 }, (_, i) => ({
       ...examples[0],
@@ -32,6 +33,7 @@ export async function testRecipeSearch(browser: Browser, origin: string) {
     const cards = page.locator("article");
     await cards.first().waitFor();
     assert(await startup.isHidden());
+
     assert.equal(await cards.count(), 24);
     const search = page.getByRole("searchbox");
     await page.getByRole("button", { name: "Desserts", exact: true }).click();

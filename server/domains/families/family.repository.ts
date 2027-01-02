@@ -1,7 +1,8 @@
+import { CookbookType } from "../../../shared/enums/cookbook-type.enum.ts";
 import { and, eq, ne, inArray } from "drizzle-orm";
 import type { Db } from "../../database/client.ts";
 import {
-  books,
+  cookbooks,
   users,
   members,
   changes,
@@ -16,8 +17,8 @@ import { ensure, required } from "../../errors.ts";
 export async function personal(db: Db, person: string, active: boolean) {
   const book = v7();
   await db
-    .insert(books)
-    .values({ id: book, family: "", manager: person, stamp: v7() });
+    .insert(cookbooks)
+    .values({ id: book, family: "", ownerId: person, stamp: v7() });
   await db.insert(members).values({ book, person, personal: true, active });
   return book;
 }
@@ -54,7 +55,7 @@ export async function requireEmpty(db: Db, book: string) {
 export async function dissolve(db: Db, book: string, owner: string) {
   const hidden = await personalBook(db, owner);
   await requireEmpty(db, hidden);
-  await db.delete(books).where(eq(books.id, hidden));
+  await db.delete(cookbooks).where(eq(cookbooks.id, hidden));
   const former = await db
     .delete(members)
     .where(and(eq(members.book, book), ne(members.person, owner)))
@@ -76,7 +77,10 @@ export async function dissolve(db: Db, book: string, owner: string) {
     .update(members)
     .set({ personal: true })
     .where(eq(members.book, book));
-  await db.update(books).set({ family: "" }).where(eq(books.id, book));
+  await db
+    .update(cookbooks)
+    .set({ family: "", type: CookbookType.PERSONAL })
+    .where(eq(cookbooks.id, book));
   await db.delete(invitations).where(eq(invitations.book, book));
 }
 export async function transferOwnership(db: Db, book: string, person: string) {
@@ -87,7 +91,7 @@ export async function transferOwnership(db: Db, book: string, person: string) {
     .where(
       and(
         eq(members.book, book),
-        eq(users.confirmed, true),
+
         ne(members.person, person),
       ),
     )
@@ -96,9 +100,9 @@ export async function transferOwnership(db: Db, book: string, person: string) {
     .for("update");
   ensure(successor, "Dernier membre de la famille.", 409);
   await db
-    .update(books)
-    .set({ manager: successor.person, stamp: v7() })
-    .where(eq(books.id, book));
+    .update(cookbooks)
+    .set({ ownerId: successor.person, stamp: v7() })
+    .where(eq(cookbooks.id, book));
 }
 export async function deletePersonal(db: Db, book: string, person: string) {
   const files = await db
@@ -107,7 +111,7 @@ export async function deletePersonal(db: Db, book: string, person: string) {
     .where(eq(media.book, book));
   if (files.length)
     await db.insert(cleanup).values(files).onConflictDoNothing();
-  await db.delete(books).where(eq(books.id, book));
+  await db.delete(cookbooks).where(eq(cookbooks.id, book));
   await db.delete(users).where(eq(users.id, person));
 }
 
@@ -117,7 +121,10 @@ export async function convertPersonalBook(
   person: string,
   title: string,
 ) {
-  await db.update(books).set({ family: title }).where(eq(books.id, book));
+  await db
+    .update(cookbooks)
+    .set({ family: title, type: CookbookType.FAMILY })
+    .where(eq(cookbooks.id, book));
   await db
     .update(members)
     .set({ personal: false })
@@ -145,15 +152,25 @@ export async function detachMember(db: Db, book: string, person: string) {
 }
 
 export async function refreshFamily(db: Db, book: string) {
-  await db.update(books).set({ stamp: v7() }).where(eq(books.id, book));
+  await db.update(cookbooks).set({ stamp: v7() }).where(eq(cookbooks.id, book));
 }
 
 export async function lockBook(db: Db, book: string) {
   required(
     await db
-      .select({ id: books.id })
-      .from(books)
-      .where(eq(books.id, book))
+      .select({ id: cookbooks.id })
+      .from(cookbooks)
+      .where(eq(cookbooks.id, book))
       .for("update"),
   );
+}
+
+export async function activeMembers(db: Db, book: string) {
+  const rows = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .innerJoin(members, eq(members.person, users.id))
+    .where(and(eq(members.book, book), eq(members.active, true)))
+    .orderBy(users.name);
+  return rows.map((u) => ({ id: u.id, label: u.name + " · " + u.email }));
 }

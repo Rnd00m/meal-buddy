@@ -6,9 +6,9 @@ import {
 } from "../server/domains/imports/import.service.ts";
 import { formatDuration } from "../shared/durations.ts";
 import { shopping } from "../shared/model.ts";
-import { moveItem } from "../src/utils/moveItem.ts";
+import { moveItem } from "../app/utils/moveItem.ts";
 import { searchText } from "../shared/text.ts";
-import { menuTitle } from "../src/features/planning/menu.ts";
+import { menuTitle } from "../app/features/planning/menu.ts";
 test("Import JSON-LD et mise à l’échelle", () => {
   const r = extract(
     '<script type="application/ld+json">' +
@@ -42,7 +42,7 @@ test("Import JSON-LD et mise à l’échelle", () => {
         recipeId: "r",
       })),
     },
-    [{ ...r, id: "r", fans: [] }],
+    [{ ...r, id: "r" }],
   );
   assert.deepEqual(
     items.map((i) => i.text),

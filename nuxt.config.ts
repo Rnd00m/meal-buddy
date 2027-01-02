@@ -33,6 +33,7 @@ const pwa: Partial<ModuleOptions> = {
     navigateFallbackAllowlist: [/^\/$/],
     globPatterns: ["**/*.{html,js,css,woff2,svg,png}"],
     globIgnores: [
+      "**/repair.html",
       "**/*tesseract*",
       "**/*traineddata*",
       "**/share/**",
@@ -64,22 +65,54 @@ export default defineNuxtConfig({
       },
     ],
   ],
-  alias: { "@": dir("./src"), "@shared": dir("./shared") },
+  components: false,
+  alias: { "@": dir("./app"), "@shared": dir("./shared") },
   routeRules: { "/": { ssr: false, prerender: true } },
   app: {
     head: {
       title: "Meal Buddy · Carnet de recettes",
       htmlAttrs: { lang: "fr" },
       viewport: "width=device-width, initial-scale=1, viewport-fit=cover",
-      meta: [{ name: "theme-color", content: "#faf9f5" }],
-      link: [{ rel: "apple-touch-icon", href: "/apple-touch-icon.png" }],
+      meta: [
+        { name: "theme-color", content: "#faf9f5" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        {
+          name: "apple-mobile-web-app-status-bar-style",
+          content: "black-translucent",
+        },
+        { name: "apple-mobile-web-app-title", content: "Meal Buddy" },
+      ],
+      script: [
+        {
+          innerHTML: `// Set the initial scheme before loading Vue, including an offline launch.
+      try {
+        const saved = localStorage.getItem("meal-buddy:theme");
+        if (saved === "light" || saved === "dark")
+          document.documentElement.dataset.theme = saved;
+      } catch {
+        // Storage can be disabled.
+      }`,
+        },
+      ],
+      link: [
+        { rel: "manifest", href: "/manifest.webmanifest" },
+        { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      ],
     },
   },
   typescript: { strict: true },
   nitro: { devHandlers: [{ route: "/api/docs", handler: docs }] },
   vite: {
     server: {
-      fs: { deny: ["**/.env*", "**/.git/**", "**/server/**", "**/scripts/**"] },
+      fs: {
+        deny: [
+          "**/.env*",
+          "**/.git/**",
+          "**/server/**",
+          "**/scripts/**",
+          "**/archive/**",
+        ],
+      },
     },
   },
 });

@@ -1,3 +1,7 @@
+import { testRecipeSearch } from "./recipeSearch.browser.ts";
+import { testScreenWake } from "./screenWake.browser.ts";
+import { testSystemBars } from "./systemBars.browser.ts";
+import { testOfflineIdentity } from "./offlineIdentity.browser.ts";
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
@@ -46,6 +50,9 @@ try {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
+    await page.route("https://images.unsplash.com/**", (route) =>
+      route.abort(),
+    );
     page.on("pageerror", (e) => console.error(e.message));
     for (const path of [
       "",
@@ -70,9 +77,15 @@ try {
       await page.locator("article").count(),
     );
     if (!dev) {
-      await page.evaluate(async () => {
-        await navigator.serviceWorker.ready;
-      });
+      await testRecipeSearch(browser, origin);
+      await testScreenWake(browser, origin);
+      await testSystemBars(browser, origin);
+      await testOfflineIdentity(browser, origin);
+      await page.waitForFunction(
+        () => navigator.serviceWorker.controller !== null,
+        undefined,
+        { timeout: 15000 },
+      );
       await page.context().setOffline(true);
       await page.reload();
       await page.locator("#app").waitFor({ timeout: 7000 });

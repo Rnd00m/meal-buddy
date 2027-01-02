@@ -1,7 +1,7 @@
+import { RecipeSource } from "../../../shared/enums/recipe-source.enum.ts";
+import { users } from "./users.ts";
 import { sql } from "drizzle-orm";
 import {
-  pgTable,
-  pgView,
   integer,
   jsonb,
   text,
@@ -12,14 +12,31 @@ import {
   check,
 } from "drizzle-orm/pg-core";
 import type { Recipe } from "../../../shared/model.ts";
-import { businessId, cascade } from "./columns.ts";
-import { books, members } from "./cookbooks.ts";
+import {
+  mealBuddy,
+  creation,
+  timestamps,
+  businessId,
+  cascade,
+} from "./columns.ts";
+import { cookbooks, members } from "./cookbooks.ts";
 
-export const recipes = pgTable(
+export const recipeSource = mealBuddy.enum("recipe_source", RecipeSource);
+export const recipes = mealBuddy.table(
   "recipes",
   {
-    book: businessId("book").references(() => books.id, cascade),
+    book: businessId("cookbook_id")
+      .notNull()
+      .references(() => cookbooks.id, cascade),
     id: businessId("id").primaryKey(),
+    createdBy: businessId("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps(),
+    sourceUrl: text("source_url"),
+    sourceType: recipeSource("source_type")
+      .notNull()
+      .default(RecipeSource.MANUAL),
     title: text().notNull(),
     category: text().notNull(),
     servings: integer().notNull(),
@@ -31,13 +48,18 @@ export const recipes = pgTable(
   },
   (t) => [
     unique().on(t.book, t.id),
+    unique("recipe_source_per_cookbook").on(t.book, t.sourceUrl),
+    check(
+      "recipe_source_url",
+      sql`(${t.sourceType} = 'url') = (${t.sourceUrl} is not null)`,
+    ),
     check("positive_servings", sql`${t.servings}>0`),
   ],
 );
-export const steps = pgTable(
-  "steps",
+export const steps = mealBuddy.table(
+  "recipe_steps",
   {
-    recipe: businessId("recipe")
+    recipe: businessId("recipe_id")
       .notNull()
       .references(() => recipes.id, cascade),
     position: integer().notNull(),
@@ -45,12 +67,15 @@ export const steps = pgTable(
   },
   (t) => [primaryKey({ columns: [t.recipe, t.position] })],
 );
-export const tags = pgTable(
+export const tags = mealBuddy.table(
   "tags",
   {
-    book: businessId("book").references(() => books.id, cascade),
+    book: businessId("cookbook_id")
+      .notNull()
+      .references(() => cookbooks.id, cascade),
     id: businessId("id").primaryKey(),
     name: text().notNull(),
+    ...timestamps(),
     color: text().notNull(),
     position: integer(),
   },
@@ -59,12 +84,12 @@ export const tags = pgTable(
     uniqueIndex("unique_tag").on(t.book, sql`lower(${t.name})`),
   ],
 );
-export const recipeTags = pgTable(
+export const recipeTags = mealBuddy.table(
   "recipe_tags",
   {
-    book: businessId("book").notNull(),
-    recipe: businessId("recipe").notNull(),
-    tag: businessId("tag").notNull(),
+    book: businessId("cookbook_id").notNull(),
+    recipe: businessId("recipe_id").notNull(),
+    tag: businessId("tag_id").notNull(),
     position: integer().notNull(),
   },
   (t) => [
@@ -79,12 +104,13 @@ export const recipeTags = pgTable(
     }).onDelete("cascade"),
   ],
 );
-export const favorites = pgTable(
-  "favorites",
+export const favorites = mealBuddy.table(
+  "recipe_favorites",
   {
-    book: businessId("book").notNull(),
-    person: businessId("person").notNull(),
-    recipe: businessId("recipe").notNull(),
+    book: businessId("cookbook_id").notNull(),
+    ...creation(),
+    person: businessId("user_id").notNull(),
+    recipe: businessId("recipe_id").notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.person, t.recipe] }),
@@ -98,8 +124,10 @@ export const favorites = pgTable(
     }).onDelete("cascade"),
   ],
 );
-export const recipeView = pgView("recipe_view", {
-  book: businessId("book"),
-  id: businessId("id").notNull(),
-  data: jsonb().$type<Recipe>().notNull(),
-}).existing();
+export const recipeView = mealBuddy
+  .view("recipe_view", {
+    book: businessId("cookbook_id"),
+    id: businessId("id").notNull(),
+    data: jsonb().$type<Recipe>().notNull(),
+  })
+  .existing();

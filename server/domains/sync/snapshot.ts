@@ -2,7 +2,7 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import type { Db } from "../../database/client.ts";
 import {
   changes,
-  books,
+  cookbooks,
   basketView,
   recipeView,
   tags,
@@ -11,7 +11,8 @@ import {
 import type { Snapshot, Change } from "../../../shared/api.ts";
 import { v7 } from "../../ids.ts";
 import { required } from "../../errors.ts";
-import { activeMembers, type Actor } from "./actor.ts";
+import { activeMembers } from "../families/family.repository.ts";
+import type { Actor } from "../authorization/actor.ts";
 import { suggestions } from "../baskets/basket.repository.ts";
 import { ingredientNames } from "../ingredients/ingredient.repository.ts";
 
@@ -132,10 +133,10 @@ export async function touch(
   const stamp = v7();
   const { revision } = required(
     await db
-      .update(books)
-      .set({ revision: sql`${books.revision}+1`, stamp })
-      .where(eq(books.id, book))
-      .returning({ revision: books.revision }),
+      .update(cookbooks)
+      .set({ revision: sql`${cookbooks.revision}+1`, stamp })
+      .where(eq(cookbooks.id, book))
+      .returning({ revision: cookbooks.revision }),
   );
   await db
     .insert(changes)

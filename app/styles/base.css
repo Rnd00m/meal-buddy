@@ -1,0 +1,169 @@
+:root {
+  color-scheme: light dark;
+  --page-background: light-dark(#faf9f5, #121a18);
+  background: var(--page-background);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+#startup {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  overflow: auto;
+  background: var(--page-background);
+  padding: 1.5rem;
+  text-align: center;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+  color: light-dark(#203e34, #e9f2ed);
+}
+#startup strong {
+  font-size: 1.75rem;
+}
+#startup p {
+  margin: 0;
+}
+#startup::before {
+  content: "";
+  width: 76px;
+  height: 76px;
+  background: url("/favicon.svg") center / 48px no-repeat;
+  grid-area: 1 / 1;
+}
+#startup::after {
+  content: "";
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 76px;
+  height: 76px;
+  border: 3px solid light-dark(#f4ded4, #52382e);
+  border-top-color: light-dark(#df582e, #ffa47d);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #startup::after {
+    animation: startup-spin 1s linear infinite;
+  }
+}
+@keyframes startup-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+#startup a {
+  color: light-dark(#b2401e, #ffa47d);
+  font-weight: 600;
+}
+#startup div {
+  margin-top: 12px;
+  animation: show-retry 0s 6s backwards;
+}
+@keyframes show-retry {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+:root {
+  font:
+    16px "DM Sans Variable",
+    sans-serif;
+  color: var(--p-text-color);
+  --control-height: 44px;
+  --header-background: var(--p-content-background);
+  --accent-soft: light-dark(#e8f1e9, #2c463d);
+  --orange-soft: light-dark(var(--p-primary-50), #4a2a20);
+  --subtle-background: light-dark(#f5f6f2, #283a34);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --green: var(--p-text-hover-color);
+  --orange: var(--p-primary-color);
+  --line: light-dark(#e4e6df, #354941);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h3,
+p {
+  margin: 0;
+}
+:root.standalone body {
+  background: var(--page-background);
+  min-height: 100dvh;
+}
+:root.shared-bar-color {
+  --header-background: var(--page-background);
+}
+.shared-bar-color .page-nav.p-tablist,
+.shared-bar-color .page-nav .p-tablist-content,
+.shared-bar-color .page-nav .p-tab:not([aria-selected="true"]) {
+  background: transparent;
+}
+body {
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom)
+    env(safe-area-inset-left, 0px);
+}
+:root.standalone body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--safe-top);
+  background-color: var(--page-background);
+  pointer-events: none;
+  z-index: 3;
+}
+:root.standalone.header-visible body::before {
+  background-color: var(--header-background);
+}
+/* iOS uses white status icons in overlay mode. */
+@supports (-webkit-touch-callout: none) {
+  :root.standalone body::before {
+    background-image: linear-gradient(#0007, #0005 65%, transparent);
+  }
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0;
+}
+button:hover:where(:enabled) {
+  color: var(--orange);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  stroke-width: 1.9;
+}
+button .lucide-x {
+  color: var(--p-text-muted-color);
+}

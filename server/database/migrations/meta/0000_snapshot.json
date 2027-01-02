@@ -1,12 +1,12 @@
 {
-  "id": "bce4a4d5-7c6b-45b9-8768-32d3bd9e1f2b",
+  "id": "9b608674-c5d2-4c53-ad1f-4afece0f37f6",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.user_identities": {
+    "meal_buddy.user_identities": {
       "name": "user_identities",
-      "schema": "",
+      "schema": "meal_buddy",
       "columns": {
         "provider": {
           "name": "provider",
@@ -14,8 +14,15 @@
           "primaryKey": false,
           "notNull": true
         },
-        "subject": {
-          "name": "subject",
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "provider_user_id": {
+          "name": "provider_user_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -33,6 +40,7 @@
           "name": "user_identities_user_id_users_id_fk",
           "tableFrom": "user_identities",
           "tableTo": "users",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
             "user_id"
           ],
@@ -44,11 +52,11 @@
         }
       },
       "compositePrimaryKeys": {
-        "user_identities_provider_subject_pk": {
-          "name": "user_identities_provider_subject_pk",
+        "user_identities_provider_provider_user_id_pk": {
+          "name": "user_identities_provider_provider_user_id_pk",
           "columns": [
             "provider",
-            "subject"
+            "provider_user_id"
           ]
         }
       },
@@ -66,9 +74,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.permissions": {
-      "name": "permissions",
-      "schema": "",
+    "meal_buddy.user_permissions": {
+      "name": "user_permissions",
+      "schema": "meal_buddy",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -78,17 +86,31 @@
         },
         "permission": {
           "name": "permission",
-          "type": "text",
+          "type": "user_permission",
           "primaryKey": false,
           "notNull": true
+        },
+        "granted_by": {
+          "name": "granted_by",
+          "type": "business_id",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "permissions_user_id_users_id_fk": {
-          "name": "permissions_user_id_users_id_fk",
-          "tableFrom": "permissions",
+        "user_permissions_user_id_users_id_fk": {
+          "name": "user_permissions_user_id_users_id_fk",
+          "tableFrom": "user_permissions",
           "tableTo": "users",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
             "user_id"
           ],
@@ -97,11 +119,25 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "user_permissions_granted_by_users_id_fk": {
+          "name": "user_permissions_granted_by_users_id_fk",
+          "tableFrom": "user_permissions",
+          "tableTo": "users",
+          "schemaTo": "meal_buddy",
+          "columnsFrom": [
+            "granted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
-        "permissions_user_id_permission_pk": {
-          "name": "permissions_user_id_permission_pk",
+        "user_permissions_user_id_permission_pk": {
+          "name": "user_permissions_user_id_permission_pk",
           "columns": [
             "user_id",
             "permission"
@@ -113,9 +149,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.users": {
+    "meal_buddy.users": {
       "name": "users",
-      "schema": "",
+      "schema": "meal_buddy",
       "columns": {
         "id": {
           "name": "id",
@@ -135,11 +171,26 @@
           "primaryKey": false,
           "notNull": true
         },
-        "confirmed": {
-          "name": "confirmed",
-          "type": "boolean",
+        "role": {
+          "name": "role",
+          "type": "user_role",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "'user'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -150,9 +201,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.books": {
-      "name": "books",
-      "schema": "",
+    "meal_buddy.cookbooks": {
+      "name": "cookbooks",
+      "schema": "meal_buddy",
       "columns": {
         "id": {
           "name": "id",
@@ -160,14 +211,35 @@
           "primaryKey": true,
           "notNull": true
         },
-        "family": {
-          "name": "family",
+        "name": {
+          "name": "name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "manager": {
-          "name": "manager",
+        "type": {
+          "name": "type",
+          "type": "cookbook_type",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'personal'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "owner_id": {
+          "name": "owner_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -188,12 +260,13 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "books_manager_users_id_fk": {
-          "name": "books_manager_users_id_fk",
-          "tableFrom": "books",
+        "cookbooks_owner_id_users_id_fk": {
+          "name": "cookbooks_owner_id_users_id_fk",
+          "tableFrom": "cookbooks",
           "tableTo": "users",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "manager"
+            "owner_id"
           ],
           "columnsTo": [
             "id"
@@ -201,17 +274,18 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "books_id_manager_members_book_person_fk": {
-          "name": "books_id_manager_members_book_person_fk",
-          "tableFrom": "books",
-          "tableTo": "members",
+        "cookbooks_id_owner_id_cookbook_members_cookbook_id_user_id_fk": {
+          "name": "cookbooks_id_owner_id_cookbook_members_cookbook_id_user_id_fk",
+          "tableFrom": "cookbooks",
+          "tableTo": "cookbook_members",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
             "id",
-            "manager"
+            "owner_id"
           ],
           "columnsTo": [
-            "book",
-            "person"
+            "cookbook_id",
+            "user_id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -223,9 +297,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.invitations": {
+    "meal_buddy.invitations": {
       "name": "invitations",
-      "schema": "",
+      "schema": "meal_buddy",
       "columns": {
         "digest": {
           "name": "digest",
@@ -233,29 +307,23 @@
           "primaryKey": true,
           "notNull": true
         },
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": false
         },
-        "issuer": {
-          "name": "issuer",
+        "created_by": {
+          "name": "created_by",
           "type": "business_id",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires": {
-          "name": "expires",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
-        "reserved": {
-          "name": "reserved",
-          "type": "business_id",
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "allows_signup": {
           "name": "allows_signup",
@@ -269,22 +337,23 @@
           "primaryKey": false,
           "notNull": false
         },
-        "legacy": {
-          "name": "legacy",
-          "type": "boolean",
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": "now()"
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "invitations_book_books_id_fk": {
-          "name": "invitations_book_books_id_fk",
+        "invitations_cookbook_id_cookbooks_id_fk": {
+          "name": "invitations_cookbook_id_cookbooks_id_fk",
           "tableFrom": "invitations",
-          "tableTo": "books",
+          "tableTo": "cookbooks",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book"
+            "cookbook_id"
           ],
           "columnsTo": [
             "id"
@@ -292,25 +361,13 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "invitations_issuer_users_id_fk": {
-          "name": "invitations_issuer_users_id_fk",
+        "invitations_created_by_users_id_fk": {
+          "name": "invitations_created_by_users_id_fk",
           "tableFrom": "invitations",
           "tableTo": "users",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "issuer"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "invitations_reserved_users_id_fk": {
-          "name": "invitations_reserved_users_id_fk",
-          "tableFrom": "invitations",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reserved"
+            "created_by"
           ],
           "columnsTo": [
             "id"
@@ -322,26 +379,21 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "issuer_or_legacy": {
-          "name": "issuer_or_legacy",
-          "value": "\"invitations\".\"issuer\" is not null or (\"invitations\".\"legacy\" and \"invitations\".\"book\" is null)"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.members": {
-      "name": "members",
-      "schema": "",
+    "meal_buddy.cookbook_members": {
+      "name": "cookbook_members",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "person": {
-          "name": "person",
+        "user_id": {
+          "name": "user_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -358,8 +410,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "joined": {
-          "name": "joined",
+        "joined_at": {
+          "name": "joined_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -371,26 +423,27 @@
           "name": "active_book",
           "columns": [
             {
-              "expression": "person",
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"members\".\"active\"",
+          "where": "\"meal_buddy\".\"cookbook_members\".\"active\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "members_book_books_id_fk": {
-          "name": "members_book_books_id_fk",
-          "tableFrom": "members",
-          "tableTo": "books",
+        "cookbook_members_cookbook_id_cookbooks_id_fk": {
+          "name": "cookbook_members_cookbook_id_cookbooks_id_fk",
+          "tableFrom": "cookbook_members",
+          "tableTo": "cookbooks",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book"
+            "cookbook_id"
           ],
           "columnsTo": [
             "id"
@@ -398,12 +451,13 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "members_person_users_id_fk": {
-          "name": "members_person_users_id_fk",
-          "tableFrom": "members",
+        "cookbook_members_user_id_users_id_fk": {
+          "name": "cookbook_members_user_id_users_id_fk",
+          "tableFrom": "cookbook_members",
           "tableTo": "users",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "person"
+            "user_id"
           ],
           "columnsTo": [
             "id"
@@ -413,20 +467,20 @@
         }
       },
       "compositePrimaryKeys": {
-        "members_book_person_pk": {
-          "name": "members_book_person_pk",
+        "cookbook_members_cookbook_id_user_id_pk": {
+          "name": "cookbook_members_cookbook_id_user_id_pk",
           "columns": [
-            "book",
-            "person"
+            "cookbook_id",
+            "user_id"
           ]
         }
       },
       "uniqueConstraints": {
-        "members_person_personal_unique": {
-          "name": "members_person_personal_unique",
+        "cookbook_members_user_id_personal_unique": {
+          "name": "cookbook_members_user_id_personal_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "person",
+            "user_id",
             "personal"
           ]
         }
@@ -435,29 +489,36 @@
       "checkConstraints": {
         "personal_or_active": {
           "name": "personal_or_active",
-          "value": "\"members\".\"personal\" or \"members\".\"active\""
+          "value": "\"meal_buddy\".\"cookbook_members\".\"personal\" or \"meal_buddy\".\"cookbook_members\".\"active\""
         }
       },
       "isRLSEnabled": false
     },
-    "public.favorites": {
-      "name": "favorites",
-      "schema": "",
+    "meal_buddy.recipe_favorites": {
+      "name": "recipe_favorites",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "person": {
-          "name": "person",
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "user_id": {
+          "name": "user_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "recipe": {
-          "name": "recipe",
+        "recipe_id": {
+          "name": "recipe_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -465,31 +526,33 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "favorites_book_person_members_book_person_fk": {
-          "name": "favorites_book_person_members_book_person_fk",
-          "tableFrom": "favorites",
-          "tableTo": "members",
+        "recipe_favorites_cookbook_id_user_id_cookbook_members_cookbook_id_user_id_fk": {
+          "name": "recipe_favorites_cookbook_id_user_id_cookbook_members_cookbook_id_user_id_fk",
+          "tableFrom": "recipe_favorites",
+          "tableTo": "cookbook_members",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "person"
+            "cookbook_id",
+            "user_id"
           ],
           "columnsTo": [
-            "book",
-            "person"
+            "cookbook_id",
+            "user_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "favorites_book_recipe_recipes_book_id_fk": {
-          "name": "favorites_book_recipe_recipes_book_id_fk",
-          "tableFrom": "favorites",
+        "recipe_favorites_cookbook_id_recipe_id_recipes_cookbook_id_id_fk": {
+          "name": "recipe_favorites_cookbook_id_recipe_id_recipes_cookbook_id_id_fk",
+          "tableFrom": "recipe_favorites",
           "tableTo": "recipes",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "recipe"
+            "cookbook_id",
+            "recipe_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -497,11 +560,11 @@
         }
       },
       "compositePrimaryKeys": {
-        "favorites_person_recipe_pk": {
-          "name": "favorites_person_recipe_pk",
+        "recipe_favorites_user_id_recipe_id_pk": {
+          "name": "recipe_favorites_user_id_recipe_id_pk",
           "columns": [
-            "person",
-            "recipe"
+            "user_id",
+            "recipe_id"
           ]
         }
       },
@@ -510,24 +573,24 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.recipe_tags": {
+    "meal_buddy.recipe_tags": {
       "name": "recipe_tags",
-      "schema": "",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "recipe": {
-          "name": "recipe",
+        "recipe_id": {
+          "name": "recipe_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "tag": {
-          "name": "tag",
+        "tag_id": {
+          "name": "tag_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -541,31 +604,33 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "recipe_tags_book_recipe_recipes_book_id_fk": {
-          "name": "recipe_tags_book_recipe_recipes_book_id_fk",
+        "recipe_tags_cookbook_id_recipe_id_recipes_cookbook_id_id_fk": {
+          "name": "recipe_tags_cookbook_id_recipe_id_recipes_cookbook_id_id_fk",
           "tableFrom": "recipe_tags",
           "tableTo": "recipes",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "recipe"
+            "cookbook_id",
+            "recipe_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "recipe_tags_book_tag_tags_book_id_fk": {
-          "name": "recipe_tags_book_tag_tags_book_id_fk",
+        "recipe_tags_cookbook_id_tag_id_tags_cookbook_id_id_fk": {
+          "name": "recipe_tags_cookbook_id_tag_id_tags_cookbook_id_id_fk",
           "tableFrom": "recipe_tags",
           "tableTo": "tags",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "tag"
+            "cookbook_id",
+            "tag_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -573,11 +638,11 @@
         }
       },
       "compositePrimaryKeys": {
-        "recipe_tags_recipe_tag_pk": {
-          "name": "recipe_tags_recipe_tag_pk",
+        "recipe_tags_recipe_id_tag_id_pk": {
+          "name": "recipe_tags_recipe_id_tag_id_pk",
           "columns": [
-            "recipe",
-            "tag"
+            "recipe_id",
+            "tag_id"
           ]
         }
       },
@@ -586,21 +651,54 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.recipes": {
+    "meal_buddy.recipes": {
       "name": "recipes",
-      "schema": "",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "id": {
           "name": "id",
           "type": "business_id",
           "primaryKey": true,
           "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "business_id",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_type": {
+          "name": "source_type",
+          "type": "recipe_source",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'manual'"
         },
         "title": {
           "name": "title",
@@ -653,46 +751,73 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "recipes_book_books_id_fk": {
-          "name": "recipes_book_books_id_fk",
+        "recipes_cookbook_id_cookbooks_id_fk": {
+          "name": "recipes_cookbook_id_cookbooks_id_fk",
           "tableFrom": "recipes",
-          "tableTo": "books",
+          "tableTo": "cookbooks",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book"
+            "cookbook_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "recipes_created_by_users_id_fk": {
+          "name": "recipes_created_by_users_id_fk",
+          "tableFrom": "recipes",
+          "tableTo": "users",
+          "schemaTo": "meal_buddy",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "recipes_book_id_unique": {
-          "name": "recipes_book_id_unique",
+        "recipes_cookbook_id_id_unique": {
+          "name": "recipes_cookbook_id_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "book",
+            "cookbook_id",
             "id"
+          ]
+        },
+        "recipe_source_per_cookbook": {
+          "name": "recipe_source_per_cookbook",
+          "nullsNotDistinct": false,
+          "columns": [
+            "cookbook_id",
+            "source_url"
           ]
         }
       },
       "policies": {},
       "checkConstraints": {
+        "recipe_source_url": {
+          "name": "recipe_source_url",
+          "value": "(\"meal_buddy\".\"recipes\".\"source_type\" = 'url') = (\"meal_buddy\".\"recipes\".\"source_url\" is not null)"
+        },
         "positive_servings": {
           "name": "positive_servings",
-          "value": "\"recipes\".\"servings\">0"
+          "value": "\"meal_buddy\".\"recipes\".\"servings\">0"
         }
       },
       "isRLSEnabled": false
     },
-    "public.steps": {
-      "name": "steps",
-      "schema": "",
+    "meal_buddy.recipe_steps": {
+      "name": "recipe_steps",
+      "schema": "meal_buddy",
       "columns": {
-        "recipe": {
-          "name": "recipe",
+        "recipe_id": {
+          "name": "recipe_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -712,12 +837,13 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "steps_recipe_recipes_id_fk": {
-          "name": "steps_recipe_recipes_id_fk",
-          "tableFrom": "steps",
+        "recipe_steps_recipe_id_recipes_id_fk": {
+          "name": "recipe_steps_recipe_id_recipes_id_fk",
+          "tableFrom": "recipe_steps",
           "tableTo": "recipes",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "recipe"
+            "recipe_id"
           ],
           "columnsTo": [
             "id"
@@ -727,10 +853,10 @@
         }
       },
       "compositePrimaryKeys": {
-        "steps_recipe_position_pk": {
-          "name": "steps_recipe_position_pk",
+        "recipe_steps_recipe_id_position_pk": {
+          "name": "recipe_steps_recipe_id_position_pk",
           "columns": [
-            "recipe",
+            "recipe_id",
             "position"
           ]
         }
@@ -740,15 +866,15 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.tags": {
+    "meal_buddy.tags": {
       "name": "tags",
-      "schema": "",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "id": {
           "name": "id",
@@ -761,6 +887,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "color": {
           "name": "color",
@@ -780,7 +920,7 @@
           "name": "unique_tag",
           "columns": [
             {
-              "expression": "book",
+              "expression": "cookbook_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -799,12 +939,13 @@
         }
       },
       "foreignKeys": {
-        "tags_book_books_id_fk": {
-          "name": "tags_book_books_id_fk",
+        "tags_cookbook_id_cookbooks_id_fk": {
+          "name": "tags_cookbook_id_cookbooks_id_fk",
           "tableFrom": "tags",
-          "tableTo": "books",
+          "tableTo": "cookbooks",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book"
+            "cookbook_id"
           ],
           "columnsTo": [
             "id"
@@ -815,11 +956,11 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "tags_book_id_unique": {
-          "name": "tags_book_id_unique",
+        "tags_cookbook_id_id_unique": {
+          "name": "tags_cookbook_id_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "book",
+            "cookbook_id",
             "id"
           ]
         }
@@ -828,15 +969,15 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.ingredients": {
+    "meal_buddy.ingredients": {
       "name": "ingredients",
-      "schema": "",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "id": {
           "name": "id",
@@ -844,8 +985,22 @@
           "primaryKey": true,
           "notNull": true
         },
-        "key": {
-          "name": "key",
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "normalized_name": {
+          "name": "normalized_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -859,12 +1014,13 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "ingredients_book_books_id_fk": {
-          "name": "ingredients_book_books_id_fk",
+        "ingredients_cookbook_id_cookbooks_id_fk": {
+          "name": "ingredients_cookbook_id_cookbooks_id_fk",
           "tableFrom": "ingredients",
-          "tableTo": "books",
+          "tableTo": "cookbooks",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book"
+            "cookbook_id"
           ],
           "columnsTo": [
             "id"
@@ -875,20 +1031,20 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "ingredients_book_id_unique": {
-          "name": "ingredients_book_id_unique",
+        "ingredients_cookbook_id_id_unique": {
+          "name": "ingredients_cookbook_id_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "book",
+            "cookbook_id",
             "id"
           ]
         },
-        "ingredients_book_key_unique": {
-          "name": "ingredients_book_key_unique",
+        "ingredients_cookbook_id_normalized_name_unique": {
+          "name": "ingredients_cookbook_id_normalized_name_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "book",
-            "key"
+            "cookbook_id",
+            "normalized_name"
           ]
         }
       },
@@ -896,18 +1052,18 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.lines": {
-      "name": "lines",
-      "schema": "",
+    "meal_buddy.recipe_ingredients": {
+      "name": "recipe_ingredients",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "recipe": {
-          "name": "recipe",
+        "recipe_id": {
+          "name": "recipe_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -918,8 +1074,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "ingredient": {
-          "name": "ingredient",
+        "ingredient_id": {
+          "name": "ingredient_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -948,7 +1104,7 @@
           "name": "by_ingredient",
           "columns": [
             {
-              "expression": "ingredient",
+              "expression": "ingredient_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -961,31 +1117,33 @@
         }
       },
       "foreignKeys": {
-        "lines_book_ingredient_ingredients_book_id_fk": {
-          "name": "lines_book_ingredient_ingredients_book_id_fk",
-          "tableFrom": "lines",
+        "recipe_ingredients_cookbook_id_ingredient_id_ingredients_cookbook_id_id_fk": {
+          "name": "recipe_ingredients_cookbook_id_ingredient_id_ingredients_cookbook_id_id_fk",
+          "tableFrom": "recipe_ingredients",
           "tableTo": "ingredients",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "ingredient"
+            "cookbook_id",
+            "ingredient_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "lines_book_recipe_recipes_book_id_fk": {
-          "name": "lines_book_recipe_recipes_book_id_fk",
-          "tableFrom": "lines",
+        "recipe_ingredients_cookbook_id_recipe_id_recipes_cookbook_id_id_fk": {
+          "name": "recipe_ingredients_cookbook_id_recipe_id_recipes_cookbook_id_id_fk",
+          "tableFrom": "recipe_ingredients",
           "tableTo": "recipes",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "recipe"
+            "cookbook_id",
+            "recipe_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -993,10 +1151,10 @@
         }
       },
       "compositePrimaryKeys": {
-        "lines_recipe_position_pk": {
-          "name": "lines_recipe_position_pk",
+        "recipe_ingredients_recipe_id_position_pk": {
+          "name": "recipe_ingredients_recipe_id_position_pk",
           "columns": [
-            "recipe",
+            "recipe_id",
             "position"
           ]
         }
@@ -1006,9 +1164,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.cleanup": {
-      "name": "cleanup",
-      "schema": "",
+    "meal_buddy.media_cleanup": {
+      "name": "media_cleanup",
+      "schema": "meal_buddy",
       "columns": {
         "object_key": {
           "name": "object_key",
@@ -1016,8 +1174,8 @@
           "primaryKey": true,
           "notNull": true
         },
-        "queued": {
-          "name": "queued",
+        "queued_at": {
+          "name": "queued_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -1032,24 +1190,31 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.imports": {
-      "name": "imports",
-      "schema": "",
+    "meal_buddy.recipe_imports": {
+      "name": "recipe_imports",
+      "schema": "meal_buddy",
       "columns": {
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "digest": {
           "name": "digest",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "recipe": {
-          "name": "recipe",
+        "recipe_id": {
+          "name": "recipe_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -1057,16 +1222,17 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "imports_book_recipe_recipes_book_id_fk": {
-          "name": "imports_book_recipe_recipes_book_id_fk",
-          "tableFrom": "imports",
+        "recipe_imports_cookbook_id_recipe_id_recipes_cookbook_id_id_fk": {
+          "name": "recipe_imports_cookbook_id_recipe_id_recipes_cookbook_id_id_fk",
+          "tableFrom": "recipe_imports",
           "tableTo": "recipes",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "recipe"
+            "cookbook_id",
+            "recipe_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -1074,11 +1240,11 @@
         }
       },
       "compositePrimaryKeys": {
-        "imports_digest_book_pk": {
-          "name": "imports_digest_book_pk",
+        "recipe_imports_digest_cookbook_id_pk": {
+          "name": "recipe_imports_digest_cookbook_id_pk",
           "columns": [
             "digest",
-            "book"
+            "cookbook_id"
           ]
         }
       },
@@ -1087,21 +1253,41 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.media": {
+    "meal_buddy.media": {
       "name": "media",
-      "schema": "",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "id": {
           "name": "id",
           "type": "business_id",
           "primaryKey": true,
           "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "business_id",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "object_key": {
           "name": "object_key",
@@ -1113,22 +1299,49 @@
           "name": "sha256",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "media_book_books_id_fk": {
-          "name": "media_book_books_id_fk",
+        "media_cookbook_id_cookbooks_id_fk": {
+          "name": "media_cookbook_id_cookbooks_id_fk",
           "tableFrom": "media",
-          "tableTo": "books",
+          "tableTo": "cookbooks",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book"
+            "cookbook_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "media_created_by_users_id_fk": {
+          "name": "media_created_by_users_id_fk",
+          "tableFrom": "media",
+          "tableTo": "users",
+          "schemaTo": "meal_buddy",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -1141,11 +1354,11 @@
             "object_key"
           ]
         },
-        "media_book_id_unique": {
-          "name": "media_book_id_unique",
+        "media_cookbook_id_id_unique": {
+          "name": "media_cookbook_id_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "book",
+            "cookbook_id",
             "id"
           ]
         }
@@ -1154,18 +1367,18 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.photos": {
-      "name": "photos",
-      "schema": "",
+    "meal_buddy.recipe_photos": {
+      "name": "recipe_photos",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "recipe": {
-          "name": "recipe",
+        "recipe_id": {
+          "name": "recipe_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -1176,8 +1389,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "media": {
-          "name": "media",
+        "media_id": {
+          "name": "media_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -1185,31 +1398,33 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "photos_book_recipe_recipes_book_id_fk": {
-          "name": "photos_book_recipe_recipes_book_id_fk",
-          "tableFrom": "photos",
+        "recipe_photos_cookbook_id_recipe_id_recipes_cookbook_id_id_fk": {
+          "name": "recipe_photos_cookbook_id_recipe_id_recipes_cookbook_id_id_fk",
+          "tableFrom": "recipe_photos",
           "tableTo": "recipes",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "recipe"
+            "cookbook_id",
+            "recipe_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "photos_book_media_media_book_id_fk": {
-          "name": "photos_book_media_media_book_id_fk",
-          "tableFrom": "photos",
+        "recipe_photos_cookbook_id_media_id_media_cookbook_id_id_fk": {
+          "name": "recipe_photos_cookbook_id_media_id_media_cookbook_id_id_fk",
+          "tableFrom": "recipe_photos",
           "tableTo": "media",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "media"
+            "cookbook_id",
+            "media_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "no action",
@@ -1217,20 +1432,20 @@
         }
       },
       "compositePrimaryKeys": {
-        "photos_recipe_position_pk": {
-          "name": "photos_recipe_position_pk",
+        "recipe_photos_recipe_id_position_pk": {
+          "name": "recipe_photos_recipe_id_position_pk",
           "columns": [
-            "recipe",
+            "recipe_id",
             "position"
           ]
         }
       },
       "uniqueConstraints": {
-        "photos_media_unique": {
-          "name": "photos_media_unique",
+        "recipe_photos_media_id_unique": {
+          "name": "recipe_photos_media_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "media"
+            "media_id"
           ]
         }
       },
@@ -1238,30 +1453,37 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.shares": {
-      "name": "shares",
-      "schema": "",
+    "meal_buddy.recipe_shares": {
+      "name": "recipe_shares",
+      "schema": "meal_buddy",
       "columns": {
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "digest": {
           "name": "digest",
           "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "recipe": {
-          "name": "recipe",
+        "recipe_id": {
+          "name": "recipe_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "issuer": {
-          "name": "issuer",
+        "created_by": {
+          "name": "created_by",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -1269,31 +1491,33 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "shares_book_issuer_members_book_person_fk": {
-          "name": "shares_book_issuer_members_book_person_fk",
-          "tableFrom": "shares",
-          "tableTo": "members",
+        "recipe_shares_cookbook_id_created_by_cookbook_members_cookbook_id_user_id_fk": {
+          "name": "recipe_shares_cookbook_id_created_by_cookbook_members_cookbook_id_user_id_fk",
+          "tableFrom": "recipe_shares",
+          "tableTo": "cookbook_members",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "issuer"
+            "cookbook_id",
+            "created_by"
           ],
           "columnsTo": [
-            "book",
-            "person"
+            "cookbook_id",
+            "user_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "shares_book_recipe_recipes_book_id_fk": {
-          "name": "shares_book_recipe_recipes_book_id_fk",
-          "tableFrom": "shares",
+        "recipe_shares_cookbook_id_recipe_id_recipes_cookbook_id_id_fk": {
+          "name": "recipe_shares_cookbook_id_recipe_id_recipes_cookbook_id_id_fk",
+          "tableFrom": "recipe_shares",
           "tableTo": "recipes",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "recipe"
+            "cookbook_id",
+            "recipe_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -1302,12 +1526,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "shares_book_recipe_unique": {
-          "name": "shares_book_recipe_unique",
+        "recipe_shares_cookbook_id_recipe_id_unique": {
+          "name": "recipe_shares_cookbook_id_recipe_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "book",
-            "recipe"
+            "cookbook_id",
+            "recipe_id"
           ]
         }
       },
@@ -1315,21 +1539,41 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.baskets": {
+    "meal_buddy.baskets": {
       "name": "baskets",
-      "schema": "",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "id": {
           "name": "id",
           "type": "business_id",
           "primaryKey": true,
           "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "business_id",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "title": {
           "name": "title",
@@ -1358,27 +1602,42 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "baskets_book_books_id_fk": {
-          "name": "baskets_book_books_id_fk",
+        "baskets_cookbook_id_cookbooks_id_fk": {
+          "name": "baskets_cookbook_id_cookbooks_id_fk",
           "tableFrom": "baskets",
-          "tableTo": "books",
+          "tableTo": "cookbooks",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book"
+            "cookbook_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "baskets_created_by_users_id_fk": {
+          "name": "baskets_created_by_users_id_fk",
+          "tableFrom": "baskets",
+          "tableTo": "users",
+          "schemaTo": "meal_buddy",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "baskets_book_id_unique": {
-          "name": "baskets_book_id_unique",
+        "baskets_cookbook_id_id_unique": {
+          "name": "baskets_cookbook_id_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "book",
+            "cookbook_id",
             "id"
           ]
         }
@@ -1387,21 +1646,35 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.history": {
-      "name": "history",
-      "schema": "",
+    "meal_buddy.shopping_history": {
+      "name": "shopping_history",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "position": {
-          "name": "position",
-          "type": "integer",
+        "normalized_name": {
+          "name": "normalized_name",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "usage_count": {
+          "name": "usage_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "name": {
           "name": "name",
@@ -1412,12 +1685,13 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "history_book_books_id_fk": {
-          "name": "history_book_books_id_fk",
-          "tableFrom": "history",
-          "tableTo": "books",
+        "shopping_history_cookbook_id_cookbooks_id_fk": {
+          "name": "shopping_history_cookbook_id_cookbooks_id_fk",
+          "tableFrom": "shopping_history",
+          "tableTo": "cookbooks",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book"
+            "cookbook_id"
           ],
           "columnsTo": [
             "id"
@@ -1427,11 +1701,11 @@
         }
       },
       "compositePrimaryKeys": {
-        "history_book_position_pk": {
-          "name": "history_book_position_pk",
+        "shopping_history_cookbook_id_normalized_name_pk": {
+          "name": "shopping_history_cookbook_id_normalized_name_pk",
           "columns": [
-            "book",
-            "position"
+            "cookbook_id",
+            "normalized_name"
           ]
         }
       },
@@ -1440,18 +1714,18 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.meals": {
-      "name": "meals",
-      "schema": "",
+    "meal_buddy.basket_meals": {
+      "name": "basket_meals",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "basket": {
-          "name": "basket",
+        "basket_id": {
+          "name": "basket_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -1462,8 +1736,8 @@
           "primaryKey": true,
           "notNull": true
         },
-        "recipe": {
-          "name": "recipe",
+        "recipe_id": {
+          "name": "recipe_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -1495,31 +1769,33 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "meals_book_basket_baskets_book_id_fk": {
-          "name": "meals_book_basket_baskets_book_id_fk",
-          "tableFrom": "meals",
+        "basket_meals_cookbook_id_basket_id_baskets_cookbook_id_id_fk": {
+          "name": "basket_meals_cookbook_id_basket_id_baskets_cookbook_id_id_fk",
+          "tableFrom": "basket_meals",
           "tableTo": "baskets",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "basket"
+            "cookbook_id",
+            "basket_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "meals_book_recipe_recipes_book_id_fk": {
-          "name": "meals_book_recipe_recipes_book_id_fk",
-          "tableFrom": "meals",
+        "basket_meals_cookbook_id_recipe_id_recipes_cookbook_id_id_fk": {
+          "name": "basket_meals_cookbook_id_recipe_id_recipes_cookbook_id_id_fk",
+          "tableFrom": "basket_meals",
           "tableTo": "recipes",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "recipe"
+            "cookbook_id",
+            "recipe_id"
           ],
           "columnsTo": [
-            "book",
+            "cookbook_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -1528,12 +1804,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "meals_basket_recipe_unique": {
-          "name": "meals_basket_recipe_unique",
+        "basket_meals_basket_id_recipe_id_unique": {
+          "name": "basket_meals_basket_id_recipe_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "basket",
-            "recipe"
+            "basket_id",
+            "recipe_id"
           ]
         }
       },
@@ -1541,17 +1817,17 @@
       "checkConstraints": {
         "positive_portions": {
           "name": "positive_portions",
-          "value": "\"meals\".\"portions\">0"
+          "value": "\"meal_buddy\".\"basket_meals\".\"portions\">0"
         }
       },
       "isRLSEnabled": false
     },
-    "public.shopping": {
-      "name": "shopping",
-      "schema": "",
+    "meal_buddy.shopping_items": {
+      "name": "shopping_items",
+      "schema": "meal_buddy",
       "columns": {
-        "basket": {
-          "name": "basket",
+        "basket_id": {
+          "name": "basket_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -1577,12 +1853,13 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "shopping_basket_baskets_id_fk": {
-          "name": "shopping_basket_baskets_id_fk",
-          "tableFrom": "shopping",
+        "shopping_items_basket_id_baskets_id_fk": {
+          "name": "shopping_items_basket_id_baskets_id_fk",
+          "tableFrom": "shopping_items",
           "tableTo": "baskets",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "basket"
+            "basket_id"
           ],
           "columnsTo": [
             "id"
@@ -1592,10 +1869,10 @@
         }
       },
       "compositePrimaryKeys": {
-        "shopping_basket_kind_position_pk": {
-          "name": "shopping_basket_kind_position_pk",
+        "shopping_items_basket_id_kind_position_pk": {
+          "name": "shopping_items_basket_id_kind_position_pk",
           "columns": [
-            "basket",
+            "basket_id",
             "kind",
             "position"
           ]
@@ -1606,17 +1883,55 @@
       "checkConstraints": {
         "shopping_kind": {
           "name": "shopping_kind",
-          "value": "\"shopping\".\"kind\" in ('checked','shoppingOrder','manualItems')"
+          "value": "\"meal_buddy\".\"shopping_items\".\"kind\" in ('checked','shoppingOrder','manualItems')"
         }
       },
       "isRLSEnabled": false
     },
-    "public.changes": {
-      "name": "changes",
-      "schema": "",
+    "meal_buddy.app_state": {
+      "name": "app_state",
+      "schema": "meal_buddy",
       "columns": {
-        "book": {
-          "name": "book",
+        "singleton": {
+          "name": "singleton",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "generation": {
+          "name": "generation",
+          "type": "business_id",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "singleton": {
+          "name": "singleton",
+          "value": "\"meal_buddy\".\"app_state\".\"singleton\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "meal_buddy.sync_changes": {
+      "name": "sync_changes",
+      "schema": "meal_buddy",
+      "columns": {
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -1640,8 +1955,8 @@
           "notNull": true,
           "identity": {
             "type": "byDefault",
-            "name": "changes_created_seq",
-            "schema": "public",
+            "name": "sync_changes_created_seq",
+            "schema": "meal_buddy",
             "increment": "1",
             "startWith": "1",
             "minValue": "1",
@@ -1668,7 +1983,7 @@
           "name": "sync",
           "columns": [
             {
-              "expression": "book",
+              "expression": "cookbook_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1687,12 +2002,13 @@
         }
       },
       "foreignKeys": {
-        "changes_book_books_id_fk": {
-          "name": "changes_book_books_id_fk",
-          "tableFrom": "changes",
-          "tableTo": "books",
+        "sync_changes_cookbook_id_cookbooks_id_fk": {
+          "name": "sync_changes_cookbook_id_cookbooks_id_fk",
+          "tableFrom": "sync_changes",
+          "tableTo": "cookbooks",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book"
+            "cookbook_id"
           ],
           "columnsTo": [
             "id"
@@ -1702,10 +2018,10 @@
         }
       },
       "compositePrimaryKeys": {
-        "changes_book_id_pk": {
-          "name": "changes_book_id_pk",
+        "sync_changes_cookbook_id_id_pk": {
+          "name": "sync_changes_cookbook_id_id_pk",
           "columns": [
-            "book",
+            "cookbook_id",
             "id"
           ]
         }
@@ -1715,146 +2031,23 @@
       "checkConstraints": {
         "change_kind": {
           "name": "change_kind",
-          "value": "\"changes\".\"kind\" in ('recipes','baskets','tags')"
+          "value": "\"meal_buddy\".\"sync_changes\".\"kind\" in ('recipes','baskets','tags')"
         }
       },
       "isRLSEnabled": false
     },
-    "public.deployment": {
-      "name": "deployment",
-      "schema": "",
+    "meal_buddy.sync_operations": {
+      "name": "sync_operations",
+      "schema": "meal_buddy",
       "columns": {
-        "singleton": {
-          "name": "singleton",
-          "type": "boolean",
-          "primaryKey": true,
-          "notNull": true,
-          "default": true
-        },
-        "generation": {
-          "name": "generation",
+        "user_id": {
+          "name": "user_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
         },
-        "opened": {
-          "name": "opened",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "first_write": {
-          "name": "first_write",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "singleton": {
-          "name": "singleton",
-          "value": "\"deployment\".\"singleton\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.fingerprints": {
-      "name": "fingerprints",
-      "schema": "",
-      "columns": {
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "hash": {
-          "name": "hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.mapping": {
-      "name": "mapping",
-      "schema": "",
-      "columns": {
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "legacy": {
-          "name": "legacy",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target": {
-          "name": "target",
-          "type": "business_id",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "mapping_source_kind_legacy_pk": {
-          "name": "mapping_source_kind_legacy_pk",
-          "columns": [
-            "source",
-            "kind",
-            "legacy"
-          ]
-        }
-      },
-      "uniqueConstraints": {
-        "mapping_target_unique": {
-          "name": "mapping_target_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "target"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.operations": {
-      "name": "operations",
-      "schema": "",
-      "columns": {
-        "person": {
-          "name": "person",
-          "type": "business_id",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
@@ -1864,6 +2057,13 @@
           "type": "business_id",
           "primaryKey": false,
           "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "fingerprint": {
           "name": "fingerprint",
@@ -1880,28 +2080,29 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "operations_book_person_members_book_person_fk": {
-          "name": "operations_book_person_members_book_person_fk",
-          "tableFrom": "operations",
-          "tableTo": "members",
+        "sync_operations_cookbook_id_user_id_cookbook_members_cookbook_id_user_id_fk": {
+          "name": "sync_operations_cookbook_id_user_id_cookbook_members_cookbook_id_user_id_fk",
+          "tableFrom": "sync_operations",
+          "tableTo": "cookbook_members",
+          "schemaTo": "meal_buddy",
           "columnsFrom": [
-            "book",
-            "person"
+            "cookbook_id",
+            "user_id"
           ],
           "columnsTo": [
-            "book",
-            "person"
+            "cookbook_id",
+            "user_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
-        "operations_person_book_token_pk": {
-          "name": "operations_person_book_token_pk",
+        "sync_operations_user_id_cookbook_id_token_pk": {
+          "name": "sync_operations_user_id_cookbook_id_token_pk",
           "columns": [
-            "person",
-            "book",
+            "user_id",
+            "cookbook_id",
             "token"
           ]
         }
@@ -1912,16 +2113,52 @@
       "isRLSEnabled": false
     }
   },
-  "enums": {},
-  "schemas": {},
+  "enums": {
+    "meal_buddy.user_permission": {
+      "name": "user_permission",
+      "schema": "meal_buddy",
+      "values": [
+        "invite_users"
+      ]
+    },
+    "meal_buddy.user_role": {
+      "name": "user_role",
+      "schema": "meal_buddy",
+      "values": [
+        "user",
+        "admin"
+      ]
+    },
+    "meal_buddy.cookbook_type": {
+      "name": "cookbook_type",
+      "schema": "meal_buddy",
+      "values": [
+        "personal",
+        "family"
+      ]
+    },
+    "meal_buddy.recipe_source": {
+      "name": "recipe_source",
+      "schema": "meal_buddy",
+      "values": [
+        "manual",
+        "url",
+        "ocr",
+        "share"
+      ]
+    }
+  },
+  "schemas": {
+    "meal_buddy": "meal_buddy"
+  },
   "sequences": {},
   "roles": {},
   "policies": {},
   "views": {
-    "public.recipe_view": {
+    "meal_buddy.recipe_view": {
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": false
@@ -1940,14 +2177,14 @@
         }
       },
       "name": "recipe_view",
-      "schema": "public",
+      "schema": "meal_buddy",
       "isExisting": true,
       "materialized": false
     },
-    "public.basket_view": {
+    "meal_buddy.basket_view": {
       "columns": {
-        "book": {
-          "name": "book",
+        "cookbook_id": {
+          "name": "cookbook_id",
           "type": "business_id",
           "primaryKey": false,
           "notNull": false
@@ -1966,7 +2203,7 @@
         }
       },
       "name": "basket_view",
-      "schema": "public",
+      "schema": "meal_buddy",
       "isExisting": true,
       "materialized": false
     }

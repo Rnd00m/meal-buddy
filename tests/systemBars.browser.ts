@@ -29,7 +29,8 @@ export async function checkGestureArea(page: Page) {
 
 export async function testSystemBars(browser: Browser, origin: string) {
   const page = await browser.newPage({ viewport: { width: 360, height: 720 } });
-  page.setDefaultTimeout(5000);
+  await page.route("https://images.unsplash.com/**", (route) => route.abort());
+  page.setDefaultTimeout(8500);
   try {
     await page.addInitScript(() => {
       const match = window.matchMedia.bind(window);

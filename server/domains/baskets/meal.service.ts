@@ -3,7 +3,7 @@ import type { Basket, Meal } from "../../../shared/model.ts";
 import type { Db } from "../../database/client.ts";
 import { v7 } from "../../ids.ts";
 import { ensure } from "../../errors.ts";
-import type { Actor } from "../sync/actor.ts";
+import type { Actor } from "../authorization/actor.ts";
 import { touch } from "../sync/snapshot.ts";
 import { emptyBasket } from "./basket.service.ts";
 import {
@@ -24,7 +24,7 @@ export async function addMealToLatestBasket(
   const latest = await latestBasketId(db, actor.space);
   if (latest) return addMeal(db, actor, { ...input, basket: latest });
   const basket = withMeal(emptyBasket(input.title), input);
-  await insertBasket(db, actor.space, basket);
+  await insertBasket(db, actor.space, basket, actor.person);
   return {
     basketId: basket.id,
     stamp: await touch(db, actor.space, "baskets", basket.id),

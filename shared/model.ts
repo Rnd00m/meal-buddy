@@ -1,3 +1,8 @@
+import type { UserRole } from "./enums/user-role.enum.ts";
+import type { UserPermission } from "./enums/user-permission.enum.ts";
+import type { CookbookRole } from "./enums/cookbook-role.enum.ts";
+import type { CookbookType } from "./enums/cookbook-type.enum.ts";
+import { RecipeSource } from "./enums/recipe-source.enum.ts";
 import {
   capitalizeItem,
   pluralProduct,
@@ -18,7 +23,17 @@ export const photoSource = z.union([
   z.url({ protocol: /^https$/ }).max(MAX_IMPORT_URL_LENGTH),
 ]);
 const duration = z.int().min(0).max(10000);
+export const sourceUrl = z
+  .url({ protocol: /^https?$/ })
+  .max(MAX_IMPORT_URL_LENGTH)
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return !url.username && !url.password;
+  });
 export const recipe = z.object({
+  sourceUrl: sourceUrl.optional(),
+  sourceType: z.enum(RecipeSource).optional(),
   title: label,
   description: z.string().trim().max(maxDescriptionLength).optional(),
   descriptionHtml: z.string().max(64000).optional(),
@@ -54,7 +69,9 @@ export function recipePhotos(recipe: Recipe) {
 export type Card = Recipe & {
   id: string;
   isFavorite?: boolean;
-  fans?: string[];
+  createdBy?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 };
 export type Meal = {
   id: string;
@@ -87,6 +104,10 @@ export type State = {
   ingredientHistory?: string[];
   shoppingHistory?: string[];
   tags: RecipeTag[];
+  role?: UserRole;
+  permissions?: UserPermission[];
+  cookbookRole?: CookbookRole;
+  cookbookType?: CookbookType;
   owner?: boolean;
   canInvite?: boolean;
   name: string;

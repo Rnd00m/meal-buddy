@@ -15,7 +15,7 @@ import { recipePhotos, type Recipe, type Card } from "../../../shared/model.ts";
 import { splitSteps } from "../../../shared/steps.ts";
 import { required, ensure } from "../../errors.ts";
 import { insertIngredientLines } from "../ingredients/ingredient.repository.ts";
-import type { Actor } from "../sync/actor.ts";
+import type { Actor } from "../authorization/actor.ts";
 
 export async function listRecipes(
   db: Db,
@@ -111,10 +111,18 @@ export async function insertRecipe(
   book: string,
   id: string,
   recipe: Recipe,
-  ingredientId?: (key: string) => Promise<string>,
+  origin: Pick<
+    typeof recipes.$inferInsert,
+    "createdBy" | "sourceUrl" | "sourceType"
+  >,
 ) {
-  await db.insert(recipes).values({ book, id, ...recipeFields(recipe) });
-  await insertContents(db, book, id, recipe, ingredientId);
+  const inserted = await db
+    .insert(recipes)
+    .values({ book, id, ...origin, ...recipeFields(recipe) })
+    .onConflictDoNothing({ target: [recipes.book, recipes.sourceUrl] })
+    .returning({ id: recipes.id });
+  ensure(inserted.length, "Cette URL a déjà été importée dans ce carnet.", 409);
+  await insertContents(db, book, id, recipe);
 }
 
 export async function updateRecipe(
@@ -151,9 +159,8 @@ async function insertContents(
   book: string,
   id: string,
   recipe: Recipe,
-  ingredientId?: (key: string) => Promise<string>,
 ) {
-  await insertIngredientLines(db, book, id, recipe.ingredients, ingredientId);
+  await insertIngredientLines(db, book, id, recipe.ingredients);
   const instructions = splitSteps(recipe.steps).map((body, position) => ({
     recipe: id,
     position,

@@ -1,39 +1,49 @@
-// Synthetic V1 only, on a fresh isolated local cluster with no existing roles.
+// Isolated PostgreSQL instance used exclusively for local HTTP tests.
 import { Client } from "pg";
-import { readFile, readdir } from "node:fs/promises";
-import { examples } from "../server/seed.ts";
 import { randomUUID } from "node:crypto";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import {
+  initialize,
+  bootstrap,
+  migrationConfig,
+} from "../scripts/database/setup.ts";
+import { confirmedAccount } from "../scripts/database/supabase.ts";
+import { getCurrentActor } from "../server/domains/authorization/actor.ts";
+import { createRecipe } from "../server/domains/recipes/recipe.service.ts";
+import { examples } from "../server/seed.ts";
 const options = { host: "127.0.0.1", port: 5489, user: "tester" };
 const admin = new Client({ ...options, database: "postgres" });
-const db = new Client({ ...options, database: "meal_buddy_rehearsal" });
 await admin.connect();
 try {
-  await admin.query("create database meal_buddy_rehearsal");
+  await admin.query("create database meal_buddy_test");
   await admin.query(
-    "comment on database meal_buddy_rehearsal is 'meal-buddy:disposable:v2'",
+    "comment on database meal_buddy_test is 'meal-buddy:disposable'",
   );
 } finally {
   await admin.end();
 }
-await db.connect();
+const client = new Client({ ...options, database: "meal_buddy_test" });
+await client.connect();
 try {
-  await db.query(await readFile("tests/fixtures/provider.sql", "utf8"));
-  const id = randomUUID();
-  for (const file of (await readdir("supabase/migrations"))
-    .filter((f) => f.endsWith(".sql"))
-    .sort()) {
-    if (file.endsWith("_invitation_only_signup.sql"))
-      await db.query(
-        "insert into auth.users values($1,'test@example.org','{}',now())",
-        [id],
-      );
-    await db.query(await readFile("supabase/migrations/" + file, "utf8"));
-  }
-  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [id]);
-  await db.query("select public.meal_change('save',$1,$2)", [
-    { recipe: { ...examples[0], image: "" } },
-    id,
-  ]);
+  await client.query(
+    "create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz)",
+  );
+  await client.query(
+    "insert into auth.users values($1,'test@example.org',now())",
+    [randomUUID()],
+  );
+  const db = drizzle(client);
+  await migrate(db, migrationConfig);
+  await initialize(db);
+  await db.transaction(async (tx) => {
+    const account = await confirmedAccount(tx, "test@example.org");
+    await bootstrap(tx, account);
+    await createRecipe(tx, await getCurrentActor(tx, account.subject), {
+      ...examples[0],
+      image: "",
+    });
+  });
 } finally {
-  await db.end();
+  await client.end();
 }

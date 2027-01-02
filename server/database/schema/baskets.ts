@@ -1,7 +1,6 @@
+import { users } from "./users.ts";
 import { sql } from "drizzle-orm";
 import {
-  pgTable,
-  pgView,
   jsonb,
   integer,
   text,
@@ -11,15 +10,27 @@ import {
   check,
 } from "drizzle-orm/pg-core";
 import type { Basket } from "../../../shared/model.ts";
-import { businessId, cascade } from "./columns.ts";
-import { books } from "./cookbooks.ts";
+import {
+  mealBuddy,
+  instant,
+  timestamps,
+  businessId,
+  cascade,
+} from "./columns.ts";
+import { cookbooks } from "./cookbooks.ts";
 import { recipes } from "./recipes.ts";
 
-export const baskets = pgTable(
+export const baskets = mealBuddy.table(
   "baskets",
   {
-    book: businessId("book").references(() => books.id, cascade),
+    book: businessId("cookbook_id")
+      .notNull()
+      .references(() => cookbooks.id, cascade),
     id: businessId("id").primaryKey(),
+    createdBy: businessId("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps(),
     title: text().notNull(),
     servings: integer(),
     starts: text(),
@@ -27,13 +38,13 @@ export const baskets = pgTable(
   },
   (t) => [unique().on(t.book, t.id)],
 );
-export const meals = pgTable(
-  "meals",
+export const meals = mealBuddy.table(
+  "basket_meals",
   {
-    book: businessId("book").notNull(),
-    basket: businessId("basket").notNull(),
+    book: businessId("cookbook_id").notNull(),
+    basket: businessId("basket_id").notNull(),
     id: businessId("id").primaryKey(),
-    recipe: businessId("recipe").notNull(),
+    recipe: businessId("recipe_id").notNull(),
     portions: integer().notNull(),
     day: text(),
     slot: text(),
@@ -57,10 +68,10 @@ export const shoppingKinds = [
   "shoppingOrder",
   "manualItems",
 ] as const;
-export const shopping = pgTable(
-  "shopping",
+export const shopping = mealBuddy.table(
+  "shopping_items",
   {
-    basket: businessId("basket")
+    basket: businessId("basket_id")
       .notNull()
       .references(() => baskets.id, cascade),
     kind: text({ enum: shoppingKinds }).notNull(),
@@ -75,19 +86,23 @@ export const shopping = pgTable(
     ),
   ],
 );
-export const history = pgTable(
-  "history",
+export const history = mealBuddy.table(
+  "shopping_history",
   {
-    book: businessId("book")
+    book: businessId("cookbook_id")
       .notNull()
-      .references(() => books.id, cascade),
-    position: integer().notNull(),
+      .references(() => cookbooks.id, cascade),
+    key: text("normalized_name").notNull(),
+    usageCount: integer("usage_count").notNull().default(1),
+    lastUsedAt: instant("last_used_at").notNull().defaultNow(),
     name: text().notNull(),
   },
-  (t) => [primaryKey({ columns: [t.book, t.position] })],
+  (t) => [primaryKey({ columns: [t.book, t.key] })],
 );
-export const basketView = pgView("basket_view", {
-  book: businessId("book"),
-  id: businessId("id").notNull(),
-  data: jsonb().$type<Omit<Basket, "id">>().notNull(),
-}).existing();
+export const basketView = mealBuddy
+  .view("basket_view", {
+    book: businessId("cookbook_id"),
+    id: businessId("id").notNull(),
+    data: jsonb().$type<Omit<Basket, "id">>().notNull(),
+  })
+  .existing();

@@ -1,6 +1,6 @@
+import { CookbookType } from "../../../shared/enums/cookbook-type.enum.ts";
 import { sql } from "drizzle-orm";
 import {
-  pgTable,
   text,
   boolean,
   bigint,
@@ -11,17 +11,26 @@ import {
   foreignKey,
   type ForeignKeyBuilder,
 } from "drizzle-orm/pg-core";
-import { businessId, instant, cascade } from "./columns.ts";
+import {
+  mealBuddy,
+  creation,
+  timestamps,
+  businessId,
+  instant,
+  cascade,
+} from "./columns.ts";
 import { users } from "./users.ts";
 
-// The baseline defers both manager constraints until commit so that the
-// book and its first member can be created in a single transaction.
-export const books = pgTable(
-  "books",
+export const cookbookType = mealBuddy.enum("cookbook_type", CookbookType);
+// The owner must be a member by the end of the transaction.
+export const cookbooks = mealBuddy.table(
+  "cookbooks",
   {
     id: businessId("id").primaryKey(),
-    family: text().notNull(),
-    manager: businessId("manager")
+    family: text("name").notNull(),
+    type: cookbookType().notNull().default(CookbookType.PERSONAL),
+    ...timestamps(),
+    ownerId: businessId("owner_id")
       .notNull()
       .references(() => users.id),
     revision: bigint({ mode: "number" }).notNull().default(0),
@@ -29,23 +38,23 @@ export const books = pgTable(
   },
   (t): ForeignKeyBuilder[] => [
     foreignKey({
-      columns: [t.id, t.manager],
+      columns: [t.id, t.ownerId],
       foreignColumns: [members.book, members.person],
     }),
   ],
 );
-export const members = pgTable(
-  "members",
+export const members = mealBuddy.table(
+  "cookbook_members",
   {
-    book: businessId("book")
+    book: businessId("cookbook_id")
       .notNull()
-      .references(() => books.id, cascade),
-    person: businessId("person")
+      .references(() => cookbooks.id, cascade),
+    person: businessId("user_id")
       .notNull()
       .references(() => users.id, cascade),
     personal: boolean().notNull(),
     active: boolean().notNull(),
-    joined: instant("joined")
+    joined: instant("joined_at")
       .notNull()
       .default(sql`clock_timestamp()`),
   },
@@ -58,22 +67,14 @@ export const members = pgTable(
     check("personal_or_active", sql`${t.personal} or ${t.active}`),
   ],
 );
-export const invitations = pgTable(
-  "invitations",
-  {
-    digest: text().primaryKey(),
-    book: businessId("book").references(() => books.id, cascade),
-    issuer: businessId("issuer").references(() => users.id, cascade),
-    expires: instant("expires").notNull(),
-    reserved: businessId("reserved").references(() => users.id, cascade),
-    allowsSignup: boolean("allows_signup").notNull(),
-    email: text(),
-    legacy: boolean().notNull().default(false),
-  },
-  (t) => [
-    check(
-      "issuer_or_legacy",
-      sql`${t.issuer} is not null or (${t.legacy} and ${t.book} is null)`,
-    ),
-  ],
-);
+export const invitations = mealBuddy.table("invitations", {
+  digest: text().primaryKey(),
+  book: businessId("cookbook_id").references(() => cookbooks.id, cascade),
+  issuer: businessId("created_by")
+    .notNull()
+    .references(() => users.id, cascade),
+  expires: instant("expires_at").notNull(),
+  allowsSignup: boolean("allows_signup").notNull(),
+  email: text(),
+  ...creation(),
+});

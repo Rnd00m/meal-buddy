@@ -4,7 +4,7 @@ import { clean } from "../../../shared/text.ts";
 import type { Db } from "../../database/client.ts";
 import { ensure } from "../../errors.ts";
 import { v7 } from "../../ids.ts";
-import type { Actor } from "../sync/actor.ts";
+import type { Actor } from "../authorization/actor.ts";
 import { touch } from "../sync/snapshot.ts";
 import { listRecipes } from "../recipes/recipe.repository.ts";
 import { getBasket, replaceShopping, remember } from "./basket.repository.ts";

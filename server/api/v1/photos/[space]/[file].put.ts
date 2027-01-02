@@ -18,7 +18,7 @@ export default defineWriteHandler(
     );
     const id = z.uuidv7().parse(file.slice(0, -5));
     const bytes = await readBytes(event, maxPhotoBytes);
-    await uploadPhoto(db, actor.space, id, bytes, objects());
+    await uploadPhoto(db, actor.space, id, bytes, objects(), actor.person);
     setResponseStatus(event, 204);
     return null;
   },

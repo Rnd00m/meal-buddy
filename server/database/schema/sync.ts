@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  pgTable,
   boolean,
   text,
   bigint,
@@ -11,24 +10,23 @@ import {
   check,
 } from "drizzle-orm/pg-core";
 import type { ChangeResult } from "../../../shared/api.ts";
-import { businessId, instant, cascade } from "./columns.ts";
-import { books, members } from "./cookbooks.ts";
-export const deployment = pgTable(
-  "deployment",
+import { mealBuddy, creation, businessId, cascade } from "./columns.ts";
+import { cookbooks, members } from "./cookbooks.ts";
+export const appState = mealBuddy.table(
+  "app_state",
   {
     singleton: boolean().primaryKey().default(true),
     generation: businessId("generation").notNull(),
-    opened: boolean().notNull().default(false),
-    firstWrite: instant("first_write"),
+    ...creation(),
   },
   (t) => [check("singleton", sql`${t.singleton}`)],
 );
-export const changes = pgTable(
-  "changes",
+export const changes = mealBuddy.table(
+  "sync_changes",
   {
-    book: businessId("book")
+    book: businessId("cookbook_id")
       .notNull()
-      .references(() => books.id, cascade),
+      .references(() => cookbooks.id, cascade),
     kind: text({ enum: ["recipes", "baskets", "tags"] }).notNull(),
     id: businessId("id").notNull(),
     created: bigint({ mode: "number" }).generatedByDefaultAsIdentity(),
@@ -41,12 +39,13 @@ export const changes = pgTable(
     check("change_kind", sql`${t.kind} in ('recipes','baskets','tags')`),
   ],
 );
-export const operations = pgTable(
-  "operations",
+export const operations = mealBuddy.table(
+  "sync_operations",
   {
-    person: businessId("person").notNull(),
-    book: businessId("book").notNull(),
+    person: businessId("user_id").notNull(),
+    book: businessId("cookbook_id").notNull(),
     token: businessId("token").notNull(),
+    ...creation(),
     fingerprint: text().notNull(),
     result: jsonb().$type<ChangeResult>().notNull(),
   },
@@ -58,17 +57,3 @@ export const operations = pgTable(
     }).onDelete("cascade"),
   ],
 );
-export const mapping = pgTable(
-  "mapping",
-  {
-    source: text().notNull(),
-    kind: text().notNull(),
-    legacy: text().notNull(),
-    target: businessId("target").unique().notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.source, t.kind, t.legacy] })],
-);
-export const fingerprints = pgTable("fingerprints", {
-  name: text().primaryKey(),
-  hash: text().notNull(),
-});
